@@ -1,7 +1,6 @@
 version: 2
 updates:
   # Python deps: app (/requirements.txt) and E2E suite (/e2e/requirements.txt).
-  # Listing both directories explicitly guarantees playwright (pinned in e2e) is tracked.
   - package-ecosystem: "pip"
     directories:
       - "/"
@@ -12,8 +11,8 @@ updates:
     reviewers:
       - "patrickuhlmann"
 
-  # Docker base image for the E2E playwright container (compose-e2e.yml). Keeps the
-  # image tag bumpable so it can be lifted together with the playwright pip pin.
+  # Image des E2E-Playwright-Containers (compose-e2e.yml). Sein Tag ist die einzige Quelle der
+  # Playwright-Version (Python-Paket und Browser); e2e/requirements.txt pinnt playwright nicht.
   - package-ecosystem: "docker-compose"
     directory: "/e2e"
     schedule:

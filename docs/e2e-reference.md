@@ -536,6 +536,9 @@ page.wait_for_load_state("networkidle")
 - **`/my/cancel/membership` gibt 404.** Neu ist die gemeinsame Seite `/my/cancellation`. Vorauswahl des
   Radio `account` ist "Mitglied nach der Kündigung löschen" → in Tests immer `account=True` wählen, sonst
   löscht ein erfolgreicher Submit das geteilte E2E-Mitglied. Abo behalten: `primary_subscription_<id>=keep`.
+  Die Zahlungsangaben (IBAN, Adresse) blendet die Seite per JS aus, sobald nichts zurückzuzahlen ist
+  (z.B. 0 Anteilscheine gekündigt). Das IBAN-Feld nur füllen, wenn es sichtbar ist (`is_visible()`), sonst
+  läuft `fill` je nach Timing in den 30-s-Timeout ("element is not visible").
 - **Tätigkeitsbereich beitreten/verlassen nur noch per POST** (`@require_POST`, CSRF). `goto(".../join")`
   gibt 405 und ändert nichts. Über das Label `label[for='area<id>']` klicken (das Input des CSS-Switches
   liegt ausserhalb des Klickbereichs; `check(force=True)` meldet "did not change its state") und mit

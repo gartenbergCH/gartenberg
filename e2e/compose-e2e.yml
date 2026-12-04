@@ -28,8 +28,9 @@ services:
       - "8025:8025"
 
   playwright:
-    # Keep this tag in sync with the playwright pin in requirements.txt.
-    image: mcr.microsoft.com/playwright/python:v1.65.2-noble
+    # Einzige Quelle der Playwright-Version: Das Image enthält das Python-Paket und die Browser
+    # (requirements.txt pinnt playwright absichtlich nicht). Dependabot aktualisiert den Tag.
+    image: mcr.microsoft.com/playwright/python:v1.65.3-noble
     working_dir: /e2e
     volumes:
       - .:/e2e
@@ -38,7 +39,7 @@ services:
       - MAILHOG_URL=http://mailhog:8025
     command: >
       bash -c "pip install -r requirements.txt --quiet &&
-               playwright install chromium &&
+               python -c 'import importlib.metadata as m; print(\"playwright\", m.version(\"playwright\"))' &&
                pytest tests/ -v --html=report.html --self-contained-html"
     depends_on:
       juntagrico:

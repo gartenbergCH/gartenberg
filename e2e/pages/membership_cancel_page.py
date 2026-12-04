@@ -1,4 +1,4 @@
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 
 class MembershipCancelPage:
@@ -38,14 +38,21 @@ class MembershipCancelPage:
         for _ in range(50):
             current = int(shares.input_value() or 0)
             if current == count:
+                # Der change-Handler (cancellationForm.js) blendet die Zahlungsangaben ein/aus und
+                # aktualisiert "Du behältst N". Darauf warten, sonst ist die Sichtbarkeit der IBAN
+                # beim nächsten Schritt noch nicht entschieden.
+                remaining = int(shares.get_attribute("max")) - count
+                expect(self.page.locator(".remaining-shares").first).to_have_text(str(remaining))
                 return
             (decrement if current > count else increment).click()
         raise AssertionError(f"Anteilscheine liessen sich nicht auf {count} stellen")
 
     def fill_payment_details(self, iban: str):
-        # IBAN ist im Formular als required markiert, sonst blockiert der Browser den Submit
+        # IBAN ist im Formular als required markiert, sonst blockiert der Browser den Submit.
+        # juntagrico blendet die Zahlungsangaben per JS aus, wenn nichts zurückzuzahlen ist
+        # (z.B. 0 Anteilscheine gekündigt); dann ist das Feld unsichtbar und nicht nötig.
         iban_field = self.page.locator("input[name='iban']")
-        if not iban_field.input_value():
+        if iban_field.is_visible() and not iban_field.input_value():
             iban_field.fill(iban)
 
     def submit(self):
