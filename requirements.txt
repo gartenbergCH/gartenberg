@@ -6,7 +6,7 @@ psycopg==3.3.9
 whitenoise==6.12.0
 django-axes==9.1.0  # sperrt IPs nach fehlgeschlagenen Logins (Brute-Force-Schutz)
 juntagrico-assignment-request==2.0.1
-juntagrico-billing==2.0.1
+juntagrico-billing==2.1.1
 juntagrico-pg==2.0.1  # SQL-Konsole, standardmässig deaktiviert (siehe README)
 
 # requests wird von juntagrico-billing (util/bexio_api.py) benutzt und von dessen Release 2.0.1
