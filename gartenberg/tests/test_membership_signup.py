@@ -1,8 +1,11 @@
 from importlib import import_module
 
 from django.apps import apps
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.urls import reverse
 from juntagrico.config import Config
+from juntagrico.entity.depot import Depot
+from juntagrico.entity.location import Location
 from juntagrico.entity.subtypes import SubscriptionBundle, SubscriptionType
 
 migration = import_module('gartenberg.migrations.0005_trial_types_without_membership')
@@ -28,3 +31,50 @@ class MembershipSignupTest(TestCase):
         trial.refresh_from_db()
         self.assertTrue(regular.requires_membership)
         self.assertFalse(trial.requires_membership)
+
+
+# Ohne collectstatic fehlt das Manifest, die Seite rendert sonst nicht
+@override_settings(STORAGES={
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+})
+class SignupSummaryTest(TestCase):
+    """UC-001 Schritt 12: Zusammenfassung, wenn der Anteilschein-Schritt übersprungen wurde.
+
+    Probekorb und Hofprodukte verlangen keine Anteilscheine, juntagrico überspringt deshalb
+    Schritt 11 und legt keine Anteilscheine in der Sitzung ab (Backport in gartenberg.views).
+    """
+
+    def test_zusammenfassung_mit_mitbezueger_ohne_anteilschein_schritt(self):
+        bundle = SubscriptionBundle.objects.create(long_name='Gemüse')
+        trial = SubscriptionType.objects.create(
+            name='Probe ganz', bundle=bundle, price=1, required_assignments=0, trial_days=90,
+            shares=0, requires_membership=False,
+        )
+        depot = Depot.objects.create(name='Depot', weekday=2, location=Location.objects.create(name='Hof'))
+
+        def person(email):
+            return {
+                'last_name': 'Muster', 'first_name': 'Anna', 'addr_street': 'Weg 1', 'addr_zipcode': '5000',
+                'addr_location': 'Aarau', 'phone': '062', 'mobile_phone': '', 'email': email,
+                'birthday': '', 'agb': 'on',
+            }
+
+        session = self.client.session
+        session['signup'] = {
+            'main_member': person('anna@example.com'),
+            'subscriptions': {str(trial.id): 1},
+            'extras': {},
+            'depot': depot.id,
+            'start_date': '2027-01-01',
+            'co_members': [person('ben@example.com')],
+            'co_members_done': True,
+            'membership': False,
+        }
+        session.save()
+
+        self.assertRedirects(self.client.get(reverse('cs-co-members') + '?next=1'), reverse('cs-summary'))
+        response = self.client.get(reverse('cs-summary'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['co_members'][0]['new_shares'], 0)
