@@ -17,6 +17,13 @@ Assertions, sondern um einen schnellen Überblick, was grob getestet wird.
   Zusammenfassung, Welcome-Seite.
 - **Eingeloggt nach Signup**: gültige Session und korrekt befülltes Profil direkt nach der
   Registrierung.
+- **Anmeldung mit Probeabo** (`test_signup_variants.py`): Der Schritt "Mitglied werden" und der
+  Anteilschein-Schritt erscheinen nicht (UC-001 A6, GR-002); nach der Anmeldung zeigt das Profil
+  "kein Mitglied" statt einer beantragten Mitgliedschaft (GR-007).
+- **Anmeldung mit Mitbezüger/in** (`test_signup_variants.py`): Mitbezügerin erfassen (UC-001
+  Schritt 9) zusammen mit einem Probeabo; sie erscheint in der Zusammenfassung und erhält eine
+  Einladung per Mail. Deckt den Absturz der Zusammenfassung bei übersprungenem
+  Anteilschein-Schritt ab (juntagrico-Fix, Backport `SummaryView`).
 - **Mitgliedschaft kündigen** (`test_membership_cancel.py`): Auf der gemeinsamen Kündigungsseite
   (`/my/cancellation`, seit juntagrico 2.1) wird die Kündigung der Mitgliedschaft abgewiesen, solange
   ein behaltenes Abo sie erfordert (UC-011 A1); die Mitgliedschaft bleibt ungekündigt.

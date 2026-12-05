@@ -18,6 +18,9 @@ RUN pip install --no-cache-dir -r requirements.txt \
 	# Impersonate ist auf die Gruppe «impersonators» beschränkt (siehe settings.py)
 	&& ./manage.py shell -c "from django.contrib.auth.models import Group, User; User.objects.get(username='$juntagrico_username').groups.add(Group.objects.get_or_create(name='impersonators')[0])" \
 	&& ./manage.py generate_testdata \
+	# generate_testdata legt das Probe-Abo "Normales Abo (Probe)" nach Migration 0005 an; wie in der
+	# Produktion verlangt ein Probe-Abo keine Beitrittserklärung (UC-001 GR-007, A6).
+	&& ./manage.py shell -c "from juntagrico.entity.subtypes import SubscriptionType; SubscriptionType.objects.filter(trial_days__gt=0).update(requires_membership=False)" \
 	# Settings-Singleton, Zahlungstyp und Geschäftsjahr für juntagrico-billing; ohne
 	# diese Objekte schlägt die Rechnungsseite der Mitglieder (/jb/user_bills) fehl.
 	&& ./manage.py generate_billing_testdata \
