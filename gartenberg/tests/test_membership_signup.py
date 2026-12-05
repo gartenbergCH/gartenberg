@@ -19,6 +19,48 @@ class MembershipSignupTest(TestCase):
         self.assertEqual(Config.membership('required_shares'), 0)
         self.assertEqual(Config.membership('fee'), 0)
 
+    def _signup_session(self, sub_type):
+        depot = Depot.objects.create(name='Depot', weekday=2, location=Location.objects.create(name='Hof'))
+        session = self.client.session
+        session['signup'] = {
+            'main_member': {
+                'last_name': 'Muster', 'first_name': 'Anna', 'addr_street': 'Weg 1', 'addr_zipcode': '5000',
+                'addr_location': 'Aarau', 'phone': '062', 'mobile_phone': '', 'email': 'anna@example.com',
+                'birthday': '', 'agb': 'on',
+            },
+            'subscriptions': {str(sub_type.id): 1},
+            'extras': {},
+            'depot': depot.id,
+            'start_date': '2027-01-01',
+            'co_members_done': True,
+        }
+        session.save()
+
+    def test_beitrittserklaerung_bei_probe_abo_nicht_angeboten(self):
+        # UC-001 A6: nur Probe-Varianten, die Beitrittserklärung wird übersprungen
+        bundle = SubscriptionBundle.objects.create(long_name='Gemüse')
+        trial = SubscriptionType.objects.create(
+            name='Probe ganz', bundle=bundle, price=1, required_assignments=0, trial_days=90,
+            shares=0, requires_membership=False,
+        )
+        self._signup_session(trial)
+
+        response = self.client.get(reverse('cs-co-members') + '?next=1')
+
+        self.assertRedirects(response, reverse('cs-summary'), fetch_redirect_response=False)
+
+    def test_beitrittserklaerung_bei_regulaerem_abo_angezeigt(self):
+        # UC-001 Schritt 10 / GR-007: reguläre Abo-Bestandteile verlangen die Beitrittserklärung
+        bundle = SubscriptionBundle.objects.create(long_name='Mehl')
+        regular = SubscriptionType.objects.create(
+            name='Ruch 1kg', bundle=bundle, price=1, required_assignments=0, shares=0, requires_membership=True,
+        )
+        self._signup_session(regular)
+
+        response = self.client.get(reverse('cs-co-members') + '?next=1')
+
+        self.assertRedirects(response, reverse('cs-membership'), fetch_redirect_response=False)
+
     def test_probe_typen_ohne_pflicht_zur_beitrittserklaerung(self):
         bundle = SubscriptionBundle.objects.create(long_name='Gemüse')
         regular = SubscriptionType.objects.create(name='Ganz', bundle=bundle, price=1, required_assignments=0)

@@ -25,7 +25,7 @@
 7. Das System zeigt das reguläre Startdatum zum nächsten Geschäftsjahr an und erläutert, dass wegen freier Plätze auch ein Start auf den nächsten Monatsbeginn möglich ist.
 8. Die Interessentin trägt das gewünschte Startdatum ein.
 9. Die Interessentin erfasst optional Mitbezüger/innen oder fährt ohne solche fort.
-10. Das System zeigt die Beitrittserklärung zur Genossenschaft an und weist darauf hin, ob sie für die gewählten Abo-Bestandteile erforderlich oder freiwillig ist; die Interessentin bestätigt die Beitrittserklärung.
+10. Das System zeigt die Beitrittserklärung zur Genossenschaft an und weist darauf hin, dass sie für die gewählten Abo-Bestandteile erforderlich ist; die Interessentin bestätigt die Beitrittserklärung.
 11. Die Interessentin bestellt die für ihre Abo-Bestandteile benötigten Anteilscheine; bei einer Probe-Mitgliedschaft bleibt die Anzahl bei null.
 12. Das System zeigt eine Zusammenfassung der Bestellung.
 13. Die Interessentin bestätigt die Bestellung verbindlich.
@@ -80,10 +80,10 @@
 
 ### A6: Probe-Mitgliedschaft ohne Beitrittserklärung
 
-**Auslöser:** Die Interessentin hat ausschliesslich Probe-Varianten gewählt und bestätigt die freiwillige Beitrittserklärung nicht (Schritt 10)  
+**Auslöser:** Die Interessentin hat ausschliesslich Probe-Varianten gewählt (Schritt 10)  
 **Ablauf:**
 
-1. Das System führt die Anmeldung ohne Beitrittserklärung weiter.
+1. Das System bietet die Beitrittserklärung nicht an und führt die Anmeldung ohne sie weiter.
 2. Der Use Case wird bei Schritt 11 fortgesetzt.
 
 ## Nachbedingungen
@@ -129,4 +129,4 @@ Vor dem Absenden der Personendaten müssen Statuten und Betriebsreglement zur Ke
 
 ### GR-007: Beitrittserklärung
 
-Wer reguläre Abo-Bestandteile bestellt, muss die Beitrittserklärung zur Genossenschaft bestätigen. Bei einer Probe-Mitgliedschaft ist sie freiwillig. Die Beitrittserklärung selbst verlangt keinen zusätzlichen Anteilschein (siehe GR-002) und keinen Jahresbeitrag.
+Wer reguläre Abo-Bestandteile bestellt, muss die Beitrittserklärung zur Genossenschaft bestätigen. Bei einer Probe-Mitgliedschaft wird sie nicht angeboten; wer nur Probe-Varianten bestellt, wird bei der Anmeldung nicht Mitglied der Genossenschaft. Die Beitrittserklärung selbst verlangt keinen zusätzlichen Anteilschein (siehe GR-002) und keinen Jahresbeitrag.

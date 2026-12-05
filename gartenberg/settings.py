@@ -258,10 +258,12 @@ REQUIRED_SHARES = 0
 # Mitgliedschaft (seit juntagrico 2.1, im Anmeldeprozess der Schritt "Mitglied werden"):
 # Die Beitrittserklärung verlangt keinen zusätzlichen Anteilschein und keinen Jahresbeitrag
 # (UC-001 GR-002, GR-007). Pflicht ist sie über SubscriptionType.requires_membership, das für
-# Probe-Abo-Typen ausgeschaltet ist (Migration 0005).
+# Probe-Abo-Typen ausgeschaltet ist (Migration 0005). Wo sie nicht Pflicht ist (nur Probe-Abos),
+# wird der Schritt gar nicht angezeigt (UC-001 A6).
 MEMBERSHIP = {
     'required_shares': 0,
     'fee': 0,
+    'skip_if_optional': True,
 }
 
 # Wie ein Abo-Bestandteil (SubscriptionPart) angezeigt wird, z.B. in der Liste der
