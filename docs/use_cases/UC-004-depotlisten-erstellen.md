@@ -21,7 +21,7 @@
 2. Das System zeigt die verfügbaren Listen an: die Hauptliste, die Depot- und die Mengenübersicht sowie je eine eigene Liste für Kartoffeln, Mehl und Glarner Alpkäse.
 3. Die Administratorin trägt den Stichtag ein, für den die Listen gelten sollen.
 4. Die Administratorin löst die Erzeugung aus.
-5. Das System ermittelt je Liste die Abos, die am Stichtag einen aktiven Bestandteil des jeweiligen Produkts enthalten, und beschränkt die Spalten auf die Produktgrössen dieses Produkts.
+5. Das System ermittelt je Liste die Abos, die am Stichtag einen aktiven Bestandteil des jeweiligen Produkts enthalten und keine Absenz haben, und beschränkt die Spalten auf die Produktgrössen dieses Produkts.
 6. Das System erzeugt die Listen als druckfertige Dokumente, gruppiert nach Depot mit Abholtag, Adresse, Kontakt und Abholzeitfenster, listet die Abos innerhalb eines Depots alphabetisch auf und weist je Produktgrösse die Anzahl der am Stichtag aktiven Bestandteile dieser Grösse pro Abo sowie eine Gesamtsumme aus.
 7. Das System meldet die erfolgreiche Erzeugung und stellt die Listen zum Abruf bereit.
 8. Die Administratorin ruft die gewünschte Liste ab und druckt sie für die Verteilung aus.
@@ -108,6 +108,8 @@ Auf einer Liste erscheint ein Abo nur, wenn es am gewählten Stichtag einen akti
 | Gekündigt, noch nicht deaktiviert                      | Ja                       |
 | Gekündigt, Deaktivierung am oder nach dem Stichtag     | Ja                       |
 | Deaktiviert vor dem Stichtag                           | Nein                     |
+
+Hat ein Abo am Stichtag eine Absenz (Abo-Unterbruch, z.B. Ferienstopp), erscheint es auf keiner Liste und wird in keiner Summe gezählt, auch wenn seine Bestandteile aktiv sind. Die Absenz gilt von ihrem ersten bis und mit ihrem letzten Tag.
 
 Das Erstellungsdatum und der Stichtag werden auf jeder Liste ausgewiesen.
 

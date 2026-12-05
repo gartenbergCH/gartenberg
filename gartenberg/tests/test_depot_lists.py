@@ -13,7 +13,7 @@ from django.test import TestCase, override_settings
 from juntagrico.entity.depot import Depot
 from juntagrico.entity.location import Location
 from juntagrico.entity.member import Member
-from juntagrico.entity.subs import Subscription, SubscriptionPart
+from juntagrico.entity.subs import Subscription, SubscriptionAbsence, SubscriptionPart
 from juntagrico.entity.subtypes import (
     ProductSize, SubscriptionBundle, SubscriptionBundleProductSize, SubscriptionCategory, SubscriptionProduct,
     SubscriptionType,
@@ -252,6 +252,61 @@ class DepotListPartStateTest(TestCase):
         )
         self.assertEqual(html.count('Gemischt'), 1)
         self.assertRegex(html, r'Gemischt[\s\S]*?<td class="top-border left-border right-border">1</td>')
+
+
+    # --- Absenzen (UC-004 GR-006, Abo-Unterbruch z.B. Ferienstopp) ---------------------------
+
+    def _active_subscription(self, first_name):
+        return self._subscription_with_mehl_part(first_name, activation_date=self.STICHTAG - datetime.timedelta(days=30))
+
+    def _absence(self, subscription, start_offset, end_offset):
+        SubscriptionAbsence.objects.create(
+            subscription=subscription,
+            start_date=self.STICHTAG + datetime.timedelta(days=start_offset),
+            end_date=self.STICHTAG + datetime.timedelta(days=end_offset),
+        )
+
+    def _gemuese_subscriptions(self):
+        context = {'date': self.STICHTAG}
+        return list(DEPOT_LISTS['depotlist']['extra_context'](context)['subscriptions'])
+
+    def test_abo_mit_absenz_am_stichtag_erscheint_auf_keiner_liste(self):
+        sub = self._active_subscription('Ferien')
+        self._absence(sub, -7, 7)
+        self.assertEqual(self._mehl_subscriptions(), [])
+        self.assertEqual(self._gemuese_subscriptions(), [])
+
+    def test_absenz_gilt_am_ersten_und_letzten_tag(self):
+        beginnt = self._active_subscription('Beginnt')
+        self._absence(beginnt, 0, 7)
+        endet = self._active_subscription('Endet')
+        self._absence(endet, -7, 0)
+        self.assertEqual(self._mehl_subscriptions(), [])
+
+    def test_absenz_ausserhalb_des_stichtags_erscheint(self):
+        vorbei = self._active_subscription('Vorbei')
+        self._absence(vorbei, -14, -1)
+        kommend = self._active_subscription('Kommend')
+        self._absence(kommend, 1, 14)
+        self.assertEqual(sorted(s.pk for s in self._mehl_subscriptions()), sorted([vorbei.pk, kommend.pk]))
+
+    def test_zwei_absenzen_um_den_stichtag_herum_erscheint(self):
+        # Eine Absenz endet vor, eine beginnt nach dem Stichtag: keine deckt ihn ab
+        sub = self._active_subscription('Luecke')
+        self._absence(sub, -14, -1)
+        self._absence(sub, 1, 14)
+        self.assertEqual(self._mehl_subscriptions(), [sub])
+
+    def test_abo_mit_absenz_wird_in_der_mengenuebersicht_nicht_gezaehlt(self):
+        self._active_subscription('Anwesend')
+        abwesend = self._active_subscription('Abwesend')
+        self._absence(abwesend, -7, 7)
+        context = {'date': self.STICHTAG, 'depots': [self.depot], 'messages': []}
+        html = get_template('exports/depotlist_compact.html').render(
+            context | DEPOT_LISTS['depotlist_mehl']['extra_context'](context)
+        )
+        self.assertIn('Anwesend', html)
+        self.assertNotIn('Abwesend', html)
 
 
 @override_settings(DEPOT_LISTS=DEPOT_LISTS)

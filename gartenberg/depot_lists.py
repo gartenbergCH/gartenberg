@@ -9,7 +9,7 @@ MAIN_PRODUCT_NAME = 'Gemüse'
 def _product_depotlist_context(product_name):
     """Builds an extra_context function that restricts a depotlist.html export to one product."""
     def extra_context(context):
-        from juntagrico.entity.subs import Subscription, SubscriptionPart
+        from juntagrico.entity.subs import Subscription, SubscriptionAbsence, SubscriptionPart
         from juntagrico.entity.subtypes import SubscriptionProduct
 
         from gartenberg.templatetags.gartenberg.depot_extras import ambiguous_types
@@ -22,7 +22,14 @@ def _product_depotlist_context(product_name):
         active_parts = SubscriptionPart.objects.filter(
             type__bundle__product_sizes__product__name=product_name,
             type__bundle__product_sizes__show_on_depot_list=True,
-        ).served_on(context['date'])
+        ).served_on(context['date']).exclude(
+            # Abo-Unterbruch (Absenz, z.B. Ferienstopp) am Stichtag: Abo erscheint nicht (UC-004 GR-006).
+            # SubscriptionPart.served_on() kennt Absenzen nicht, nur Subscription.served_on(). Die Absenz
+            # wird als Ganzes geprüft, damit zwei Absenzen vor und nach dem Stichtag nicht zusammen greifen.
+            subscription__in=SubscriptionAbsence.objects.filter(
+                start_date__lte=context['date'], end_date__gte=context['date'],
+            ).values('subscription_id'),
+        )
         subscriptions = Subscription.objects.filter(
             id__in=active_parts.values('subscription_id'),
         ).order_by(

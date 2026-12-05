@@ -1,3 +1,5 @@
+import re
+
 from playwright.sync_api import Page
 
 
@@ -50,3 +52,44 @@ class AdminSubscriptionPendingPage:
 
     def tbody_text(self) -> str:
         return self.page.locator("#filter-table tbody").inner_text()
+
+
+class AdminSubscriptionChangePage:
+    """Abo im Django-Admin bearbeiten (/admin/juntagrico/subscription/<id>/change/)."""
+
+    def __init__(self, page: Page):
+        self.page = page
+
+    def open_for_member(self, last_name: str):
+        self.page.goto(f"/admin/juntagrico/subscription/?q={last_name}")
+        self.page.wait_for_load_state("networkidle")
+        self.page.locator("#result_list tbody tr th a").first.click()
+        # Django hängt ?_changelist_filters=... an, deshalb Regex statt Glob
+        self.page.wait_for_url(re.compile(r"/admin/juntagrico/subscription/\d+/change/"))
+        self.page.wait_for_load_state("networkidle")
+
+    def add_absence(self, start: str, end: str):
+        """Absenz (Abo-Unterbruch) über das Inline "Absenzen" erfassen; Datum im Format TT.MM.JJJJ."""
+        group = self.page.locator("#absences-group")
+        group.locator(".add-row a").click()
+        # die neue Zeile ist die letzte; die leere Vorlage (__prefix__) ausklammern
+        group.locator("input[name$='-start_date']:not([name*='__prefix__'])").last.fill(start)
+        group.locator("input[name$='-end_date']:not([name*='__prefix__'])").last.fill(end)
+        self.save_and_continue()
+
+    def remove_absences(self):
+        boxes = self.page.locator("#absences-group input[name$='-DELETE']")
+        for i in range(boxes.count()):
+            boxes.nth(i).check()
+        self.save_and_continue()
+
+    def save_and_continue(self):
+        with self.page.expect_navigation():
+            self.page.locator("input[name='_continue']").click()
+        self.page.wait_for_load_state("networkidle")
+
+    def errors(self) -> list:
+        return self.page.locator(".errornote, .errorlist").all_text_contents()
+
+    def was_saved(self) -> bool:
+        return self.page.locator(".messagelist .success").count() > 0

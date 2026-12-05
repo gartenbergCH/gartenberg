@@ -1,4 +1,7 @@
+import io
+
 from playwright.sync_api import Page
+from pypdf import PdfReader
 
 
 class AdminListPage:
@@ -36,3 +39,10 @@ class AdminListPage:
 
     def is_accessible(self) -> bool:
         return self.page.locator("body").is_visible() and "404" not in self.page.title()
+
+    def list_text(self, name: str) -> str:
+        """Text der erzeugten Liste /list/<name> (PDF), mit der Sitzung der Seite geladen."""
+        response = self.page.request.get(f"/list/{name}")
+        assert response.ok, f"Liste '{name}' nicht abrufbar: HTTP {response.status}"
+        reader = PdfReader(io.BytesIO(response.body()))
+        return "\n".join(page.extract_text() or "" for page in reader.pages)

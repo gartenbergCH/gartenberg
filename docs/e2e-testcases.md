@@ -90,6 +90,9 @@ Assertions, sondern um einen schnellen Überblick, was grob getestet wird.
   die Adressen der nicht deaktivierten Abos unter 100 %, berücksichtigt den Schalter für Mitbezüger/innen und ist ohne
   Treffer deaktiviert (UC-013).
 - **Depot-Listen** (`test_admin_list.py`): Depot-Listen erzeugen und abrufen.
+- **Absenz auf der Depotliste** (`test_depot_list_absence.py`): Im Admin beim Abo eine Absenz
+  (Abo-Unterbruch, z.B. Ferienstopp) erfassen; das Abo fehlt danach auf der Depotliste zum Stichtag,
+  ein Abo ohne Absenz bleibt drauf (UC-004 GR-006). Der PDF-Inhalt wird mit `pypdf` geprüft.
 - **E-Mail-Versand** (`test_admin_mail.py`): realer Mailversand inkl. Regressionsschutz für den
   `EmailAuditMiddleware` (Eintrag im EmailAuditLog). Zusätzlich Versand an eine Abokategorie
   (UC-005 GR-007): Feld «Kategorien» wählbar, Versand erreicht die Bestätigungsseite und die

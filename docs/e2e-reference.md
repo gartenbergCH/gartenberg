@@ -429,6 +429,21 @@ eine Klasse verwenden:
 page.locator(".menu-job-participants:visible").first.click()
 ```
 
+## Django-Admin: Change-URL hat einen Query-String
+
+Wer im Admin aus einer gefilterten Changelist (`?q=...`) ein Objekt öffnet, landet auf
+`/admin/.../<id>/change/?_changelist_filters=q%3D...`. Das Glob `wait_for_url("**/change/")` passt
+darauf nicht und läuft in den 30-s-Timeout.
+
+**Fix:** Mit Regex warten: `page.wait_for_url(re.compile(r"/admin/juntagrico/subscription/\d+/change/"))`.
+
+## Depotlisten inhaltlich prüfen (PDF)
+
+Die erzeugten Listen sind PDFs unter `/list/<name>` (z.B. `/list/depotlist`). Mit der Sitzung der Seite
+laden (`page.request.get(...)`) und mit `pypdf` den Text auslesen (`AdminListPage.list_text`).
+Ein Name steht nicht nur in den Abo-Zeilen, sondern evtl. auch im Depot-Kopf als Kontaktperson
+(`Kontakt: Boro Sadler` in den Testdaten). Für "Abo erscheint (nicht)" nur Zeilen ohne `Kontakt:` prüfen.
+
 # Juntagrico 2.0 Upgrade (von 1.7)
 
 Erkenntnisse aus der Migration der E2E-Tests von Juntagrico 1.7.x auf 2.0.7.
