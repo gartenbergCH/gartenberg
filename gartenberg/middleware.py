@@ -6,6 +6,23 @@ import re
 EMAIL_SEND_PATH_RE = re.compile(r'^/email/(write|to/\d+|depot/\d+|area/\d+|job/\d+)/$')
 
 
+# (Bedingung auf dem POST, Bezeichnung der Empfängergruppe), in Anzeigereihenfolge
+_RECIPIENT_GROUPS = (
+    (lambda post: 'all_subscriptions' in post.getlist('to_list'), 'Abo-BezieherInnen'),
+    (lambda post: post.getlist('to_categories'), 'Abo-BezieherInnen nach Abokategorie'),
+    (lambda post: 'all_shares' in post.getlist('to_list'), 'Anteilsschein-BesitzerInnen'),
+    (lambda post: post.getlist('to_members'), 'Einzelne Mitglieder'),
+    (lambda post: post.getlist('to_areas'), 'Tätigkeitsbereiche'),
+    (lambda post: post.getlist('to_jobs'), 'Einsätze'),
+    (lambda post: post.getlist('to_depots'), 'Depots'),
+    (lambda post: post.get('copy') == 'on', 'Kopie an Absender'),
+)
+
+
+def _recipient_groups(post):
+    return [label for matches, label in _RECIPIENT_GROUPS if matches(post)]
+
+
 class EmailAuditMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
@@ -17,26 +34,9 @@ class EmailAuditMiddleware:
         if (request.method == 'POST'
                 and EMAIL_SEND_PATH_RE.match(request.path)
                 and 'submit' in request.POST):
+            groups = _recipient_groups(request.POST)
             sender = request.POST.get('from_email', '–')
             subject = request.POST.get('subject', '–')
-            groups = []
-            to_list = request.POST.getlist('to_list')
-            if 'all_subscriptions' in to_list:
-                groups.append('Abo-BezieherInnen')
-            if request.POST.getlist('to_categories'):
-                groups.append('Abo-BezieherInnen nach Abokategorie')
-            if 'all_shares' in to_list:
-                groups.append('Anteilsschein-BesitzerInnen')
-            if request.POST.getlist('to_members'):
-                groups.append('Einzelne Mitglieder')
-            if request.POST.getlist('to_areas'):
-                groups.append('Tätigkeitsbereiche')
-            if request.POST.getlist('to_jobs'):
-                groups.append('Einsätze')
-            if request.POST.getlist('to_depots'):
-                groups.append('Depots')
-            if request.POST.get('copy') == 'on':
-                groups.append('Kopie an Absender')
             try:
                 from gartenberg.models import EmailAuditLog
                 EmailAuditLog.objects.create(
