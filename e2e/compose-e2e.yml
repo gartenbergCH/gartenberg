@@ -30,7 +30,7 @@ services:
   playwright:
     # Einzige Quelle der Playwright-Version: Das Image enthält das Python-Paket und die Browser
     # (requirements.txt pinnt playwright absichtlich nicht). Dependabot aktualisiert den Tag.
-    image: mcr.microsoft.com/playwright/python:v1.65.3-noble
+    image: mcr.microsoft.com/playwright/python:v1.66.0-noble
     working_dir: /e2e
     volumes:
       - .:/e2e
