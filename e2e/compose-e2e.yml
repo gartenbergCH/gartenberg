@@ -28,9 +28,9 @@ services:
       - "8025:8025"
 
   playwright:
-    # Einzige Quelle der Playwright-Version: Das Image enthält das Python-Paket und die Browser
-    # (requirements.txt pinnt playwright absichtlich nicht). Dependabot aktualisiert den Tag.
-    image: mcr.microsoft.com/playwright/python:v1.66.0-noble
+    # Die Playwright-Version steht nur in requirements.txt (Dependabot/pip). run.sh liest sie und
+    # setzt PLAYWRIGHT_VERSION, damit Image (Browser) und Python-Paket immer zusammenpassen.
+    image: mcr.microsoft.com/playwright/python:v${PLAYWRIGHT_VERSION:?Bitte über e2e/run.sh starten}-noble
     working_dir: /e2e
     volumes:
       - .:/e2e

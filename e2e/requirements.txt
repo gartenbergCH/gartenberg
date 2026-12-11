@@ -1,8 +1,8 @@
 pytest==9.2.0
 pytest-playwright==0.10.0
-# playwright bewusst NICHT pinnen: Das Image mcr.microsoft.com/playwright/python (compose-e2e.yml)
-# bringt das Paket samt passenden Browsern in der Version seines Tags mit; pip lässt es stehen.
-# Einzige Versionsquelle ist damit der Image-Tag, den Dependabot (docker-compose) aktualisiert.
+# Einzige Quelle der Playwright-Version: run.sh leitet daraus den Tag des Docker-Images
+# (mcr.microsoft.com/playwright/python, enthält die passenden Browser) ab. Dependabot hebt nur diese Zeile an.
+playwright==1.66.0
 pytest-html==4.2.0
 requests==2.34.2
 pypdf==7.2.0  # Depotlisten (PDF) inhaltlich prüfen

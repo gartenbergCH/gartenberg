@@ -11,16 +11,6 @@ updates:
     reviewers:
       - "patrickuhlmann"
 
-  # Image des E2E-Playwright-Containers (compose-e2e.yml). Sein Tag ist die einzige Quelle der
-  # Playwright-Version (Python-Paket und Browser); e2e/requirements.txt pinnt playwright nicht.
-  - package-ecosystem: "docker-compose"
-    directory: "/e2e"
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 10
-    reviewers:
-      - "patrickuhlmann"
-
   # Base image of the app's Dockerfiles. Dependabot matches any filename containing
   # "dockerfile" (case-insensitive), so this also covers DockerfileTestsystem.
   - package-ecosystem: "docker"
