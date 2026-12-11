@@ -1,5 +1,5 @@
 @font-face {
-    font-family: Symbola, "Symbola";
+    font-family: Symbola;
     src: url(/code/static/juntagrico/fonts/Symbola.ttf);
 }
 
@@ -10,7 +10,6 @@
         width: 782pt;
         top: 40pt;
         height: 480pt;
-/*        -pdf-frame-border: 1;    */    /* for debugging the layout */
     }
 
     @frame header_frame {
@@ -33,7 +32,7 @@
 }
 
 body {
-    font-family: Symbola;
+    font-family: Symbola, sans-serif;
 }
 
 table {

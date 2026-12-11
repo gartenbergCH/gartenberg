@@ -51,7 +51,7 @@
                     <td>{{ row.job.occupied_slots }}&nbsp;/&nbsp;{{ row.job.slots_display }}</td>
                     <td class="job-participants">
                         {% if row.participants %}
-                            <table class="table table-sm mb-0">
+                            <table class="table table-sm mb-0" role="presentation">
                                 <tbody>
                                     {% for participant in row.participants %}
                                         <tr>
