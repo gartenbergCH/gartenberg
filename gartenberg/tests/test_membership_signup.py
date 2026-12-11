@@ -84,7 +84,7 @@ class SignupSummaryTest(TestCase):
     """UC-001 Schritt 12: Zusammenfassung, wenn der Anteilschein-Schritt übersprungen wurde.
 
     Probekorb und Hofprodukte verlangen keine Anteilscheine, juntagrico überspringt deshalb
-    Schritt 11 und legt keine Anteilscheine in der Sitzung ab (Backport in gartenberg.views).
+    Schritt 11 und legt keine Anteilscheine in der Sitzung ab (Fix in juntagrico seit 2.1.2).
     """
 
     def test_zusammenfassung_mit_mitbezueger_ohne_anteilschein_schritt(self):

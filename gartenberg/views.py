@@ -9,12 +9,9 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
-from juntagrico.config import Config
-from juntagrico.dao.activityareadao import ActivityAreaDao
 from juntagrico.entity.jobs import ActivityArea, Job, JobType
 from juntagrico.util.string import int_array_decompress
 from juntagrico.view_decorators import any_permission_required, requires_permission_to_contact
-from juntagrico.views import create_subscription
 from juntagrico.views.email import count_recipients, email_view
 from juntagrico_assignment_request.models import AssignmentRequest
 
@@ -127,29 +124,3 @@ def email_write(request):
 def email_count_recipients(request):
     form = CategoryRecipientsForm(request.user.member, data=request.GET or request.POST)
     return count_recipients(request, form)
-
-
-# --- Zusammenfassung der Anmeldung (UC-001 Schritt 12) -------------------------------------
-# Backport des Fixes juntagrico Branch fix/summary-skipped-shares-with-co-members: juntagrico
-# 2.1.1 überspringt den Anteilschein-Schritt, wenn keine Anteilscheine nötig sind (z.B. nur
-# Probekorb und Hofprodukte). Mit Mitbezüger/innen stürzt die Zusammenfassung dann mit
-# KeyError 'shares' ab. Entfernen, sobald der Fix in einem juntagrico-Release enthalten ist.
-class SummaryView(create_subscription.SummaryView):
-    def get_context_data(self, **kwargs):
-        # Inhalt von juntagrico.views.create_subscription.SummaryView.get_context_data (2.1.1),
-        # einzig der Zugriff auf die Anteilscheine ist gegen den fehlenden Eintrag abgesichert.
-        args = super(create_subscription.SummaryView, self).get_context_data(**kwargs)
-        args.update(self.signup_manager.data.copy())
-        if Config.enable_shares():
-            shares = args.get('shares') or {}
-            for i, co_member in enumerate(args.get('co_members', [])):
-                co_member['new_shares'] = int(shares.get(f'of_co_member[{i}]', 0) or 0)
-        args['subscriptions'] = self.signup_manager.subscriptions()
-        args['show_extras'] = self.signup_manager.extras_enabled()
-        args['extras'] = self.signup_manager.extras()
-        args['depot'] = self.signup_manager.depot()
-        args['membership_fee'] = Config.membership('fee')
-        args['requires_membership'] = self.signup_manager.requires_membership()
-        if args['subscriptions']:
-            args['activity_areas'] = ActivityAreaDao.all_auto_add_members_areas()
-        return args
