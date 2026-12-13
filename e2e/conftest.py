@@ -167,7 +167,7 @@ def member_context(playwright: Playwright) -> BrowserContext:
     page.wait_for_url("**/subscription/create/comembers/")
     page.locator("a[href='?next']").first.click()
 
-    # Step 5b: Beitrittserklärung (seit juntagrico 2.1, UC-001 GR-007) — für reguläre Abo-Typen
+    # Step 5b: Beitrittserklärung (seit juntagrico 2.1) — für reguläre Abo-Typen
     # wie 'Normales Abo' Pflicht. Checkbox ist wie 'agb' visuell versteckt.
     page.wait_for_url("**/subscription/create/membership/")
     page.locator("input[name='membership']").check(force=True)

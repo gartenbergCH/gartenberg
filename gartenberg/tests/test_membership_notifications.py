@@ -12,7 +12,7 @@ def _permission(codename):
 
 
 class MembershipNotificationPermissionTest(TestCase):
-    """UC-001 Nachbedingung / UC-011 GR-008: Die Koordination wird über beantragte und gekündigte
+    """Die Koordination wird über beantragte und gekündigte
     Mitgliedschaften informiert (Datenmigration 0006)."""
 
     def test_gruppe_mit_abo_benachrichtigung_erhaelt_mitgliedschafts_benachrichtigungen(self):

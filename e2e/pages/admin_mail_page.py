@@ -38,7 +38,7 @@ class AdminMailPage:
         return "/email/sent" in self.page.url
 
     def select_first_category(self):
-        # UC-005 GR-007: gartenberg-eigenes Select2-Mehrfachfeld "Kategorien".
+        # gartenberg-eigenes Select2-Mehrfachfeld "Kategorien".
         container = self.page.locator("#div_id_to_categories")
         container.locator(".select2-selection").click()
         option = self.page.locator(".select2-results__option").first

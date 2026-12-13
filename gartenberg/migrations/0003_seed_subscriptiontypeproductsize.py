@@ -1,6 +1,6 @@
 from django.db import migrations
 
-# Stand der Abo-Typen vom 16.09.2026 (UC-004 GR-008). Pakete "Mehl" und "Glarner Alpkäse"
+# Stand der Abo-Typen vom 16.09.2026. Pakete "Mehl" und "Glarner Alpkäse"
 # enthalten alle Grössen ihres Produkts; die bestellte Grösse steckt nur im Typ-Namen.
 # Neue oder umbenannte Typen werden im Admin beim Abo-Typ zugeordnet.
 MAPPING = {

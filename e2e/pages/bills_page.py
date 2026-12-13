@@ -3,7 +3,7 @@ from playwright.sync_api import Page
 
 class BillsPage:
     """
-    Mitglieder-Sicht auf die eigenen Rechnungen (UC-012).
+    Mitglieder-Sicht auf die eigenen Rechnungen.
 
     Der Menüeintrag wird nur gerendert, wenn BILLS_USERMENU = True gesetzt ist.
     """

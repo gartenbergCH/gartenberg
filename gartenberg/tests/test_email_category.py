@@ -17,7 +17,7 @@ DAY = datetime.timedelta(days=1)
 
 
 class MembersInCategoryTest(TestCase):
-    """UC-005 GR-007 / FR-057: Empfänger/innen nach Abokategorie."""
+    """Empfänger/innen nach Abokategorie."""
 
     @classmethod
     def setUpTestData(cls):

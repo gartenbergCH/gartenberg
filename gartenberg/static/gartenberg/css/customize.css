@@ -6,7 +6,7 @@
     height: 300px;
 }
 
-/* Einsatz-Teilnehmerliste (UC-010): die Eingeschriebenen stehen als verschachtelte
+/* Einsatz-Teilnehmerliste: die Eingeschriebenen stehen als verschachtelte
    Tabelle in der letzten Spalte. Ohne diese Regeln bricht die Telefonnummer über
    mehrere Zeilen um und die doppelten Zellrahmen machen die Zeile unruhig. */
 #job-participants-table > tbody > tr > td {

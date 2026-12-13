@@ -96,7 +96,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'juntagrico.context_processors.vocabulary',
             ],
-            # Zählt auf den Depotlisten die Zuordnung Abo-Typ → Produktgrösse mit (UC-004 GR-008),
+            # Zählt auf den Depotlisten die Zuordnung Abo-Typ → Produktgrösse mit.
             # siehe gartenberg/templatetags/gartenberg/depot_extras.py
             'libraries': {
                 'juntagrico.depot_extras': 'gartenberg.templatetags.gartenberg.depot_extras',
@@ -259,10 +259,10 @@ ALLOW_JOB_UNSUBSCRIBE = False
 # Wieviele Anteilscheine werden bei einer Anmeldung zwingend benötigt (unabhängig von der notwendigen Anzahl für ein Abo)?
 REQUIRED_SHARES = 0
 # Mitgliedschaft (seit juntagrico 2.1, im Anmeldeprozess der Schritt "Mitglied werden"):
-# Die Beitrittserklärung verlangt keinen zusätzlichen Anteilschein und keinen Jahresbeitrag
-# (UC-001 GR-002, GR-007). Pflicht ist sie über SubscriptionType.requires_membership, das für
+# Die Beitrittserklärung verlangt keinen zusätzlichen Anteilschein und keinen Jahresbeitrag.
+# Pflicht ist sie über SubscriptionType.requires_membership, das für
 # Probe-Abo-Typen ausgeschaltet ist (Migration 0005). Wo sie nicht Pflicht ist (nur Probe-Abos),
-# wird der Schritt gar nicht angezeigt (UC-001 A6).
+# wird der Schritt gar nicht angezeigt.
 MEMBERSHIP = {
     'required_shares': 0,
     'fee': 0,

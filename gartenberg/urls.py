@@ -22,7 +22,7 @@ urlpatterns = [
     re_path(r'^admin/', admin.site.urls),
     # GartenBerg-eigene Seiten vor dem juntagrico-Catch-all (r'^')
     path('einsatzliste/', job_participants, name='job-participants'),
-    # Rundmail mit Empfängerauswahl nach Abokategorie (UC-005); überschreibt juntagrico
+    # Rundmail mit Empfängerauswahl nach Abokategorie; überschreibt juntagrico
     path('email/write/', email_write, name='email-write'),
     path('email/write/recipients/count', email_count_recipients, name='gartenberg-email-count-recipients'),
     re_path(r'^', include('juntagrico.urls')),

@@ -1,8 +1,8 @@
 """Ersetzt die juntagrico-Library 'juntagrico.depot_extras' (siehe TEMPLATES in settings.py).
 
 Alle Filter und Tags werden übernommen. Angepasst sind parts_by_size, das die Zuordnung
-Abo-Typ → Produktgrösse berücksichtigt (UC-004 GR-008), und count_units, das nur die
-Einheiten des Hauptprodukts zählt (UC-004 GR-002). Über die Library statt über eigene
+Abo-Typ → Produktgrösse berücksichtigt, und count_units, das nur die
+Einheiten des Hauptprodukts zählt. Über die Library statt über eigene
 Template-Kopien, damit auch die unveränderten juntagrico-Templates (Kartoffeln-Liste,
 Depot- und Mengenübersicht) korrekt zählen.
 """

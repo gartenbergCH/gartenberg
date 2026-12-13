@@ -1,4 +1,4 @@
-"""Einsatzliste mit den eingeschriebenen Personen (UC-010).
+"""Einsatzliste mit den eingeschriebenen Personen.
 
 juntagrico zeigt die Angemeldeten eines Einsatzes nur im Detail dieses einen Einsatzes.
 Für die Koordination der Ernteverteilung (Abpacken, Leitung Abpacken, Verteilfahrten) und
@@ -18,7 +18,7 @@ from juntagrico_assignment_request.models import AssignmentRequest
 from gartenberg.email_forms import CategoryEmailForm, CategoryRecipientsForm
 
 # Präfixe der Filterwerte im Auswahlfeld. Tätigkeitsbereiche und Einsatzarten teilen sich
-# ein einziges Feld (GR-003), deshalb muss der Wert seine Art mittragen.
+# ein einziges Feld, deshalb muss der Wert seine Art mittragen.
 AREA_SCOPE = 'area'
 TYPE_SCOPE = 'type'
 
@@ -53,7 +53,7 @@ def _scope_choices():
     """Auswahl für das Filterfeld: erst die Tätigkeitsbereiche, dann die Einsatzarten.
 
     Die Einträge stammen aus der Datenbank statt aus einer Liste im Code, damit eine
-    umbenannte oder neue Einsatzart die Liste nicht stillschweigend leert (GR-003).
+    umbenannte oder neue Einsatzart die Liste nicht stillschweigend leert.
     """
     areas = ActivityArea.objects.order_by('sort_order', 'name')
     job_types = (
@@ -103,7 +103,7 @@ def job_participants(request):
     })
 
 
-# --- Rundmail nach Abokategorie (UC-005, FR-057) ---------------------------------------
+# --- Rundmail nach Abokategorie ---------------------------------------
 
 @requires_permission_to_contact
 @csrf_exempt

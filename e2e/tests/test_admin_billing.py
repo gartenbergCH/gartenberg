@@ -23,7 +23,7 @@ def test_admin_can_view_pending_bills(admin_page):
 
 
 def test_admin_can_bill_and_collect_payment(admin_page):
-    """UC-007: Geschäftsjahr anlegen, Rechnungen erzeugen, freigeben und eine
+    """Geschäftsjahr anlegen, Rechnungen erzeugen, freigeben und eine
     Zahlung verbuchen — der Rechnungslauf von der Pendenz bis zur bezahlten Rechnung."""
     page = AdminBillingPage(admin_page)
 

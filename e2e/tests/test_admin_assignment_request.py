@@ -12,7 +12,7 @@ _JOB_TIME = date.today().strftime("%Y-%m-%dT00:00")
 
 
 def _report_assignment(member_page, description: str) -> AssignmentRequestPage:
-    """Das Mitglied meldet einen selbständig geleisteten Einsatz (UC-003)."""
+    """Das Mitglied meldet einen selbständig geleisteten Einsatz."""
     page = AssignmentRequestPage(member_page)
     page.navigate()
     page.submit_request(job_time=_JOB_TIME, description=description)
@@ -22,7 +22,7 @@ def _report_assignment(member_page, description: str) -> AssignmentRequestPage:
 
 
 def test_approver_confirms_reported_assignment(member_page, admin_page):
-    """UC-009: Verantwortliche Person bestätigt eine gemeldete Arbeit; daraus entsteht
+    """Verantwortliche Person bestätigt eine gemeldete Arbeit; daraus entsteht
     die Anrechnung, und das Mitglied sieht Entscheid samt Rückmeldung."""
     description = f"E2E UC009 Bestaetigung {uuid.uuid4().hex[:8]}"
     response_text = "Danke, der Einsatz wird dir angerechnet."
@@ -61,7 +61,7 @@ def test_approver_confirms_reported_assignment(member_page, admin_page):
 
 
 def test_approver_rejects_reported_assignment(member_page, admin_page):
-    """UC-009 A1: Verantwortliche Person lehnt eine gemeldete Arbeit ab — es entsteht
+    """Verantwortliche Person lehnt eine gemeldete Arbeit ab — es entsteht
     keine Anrechnung, das Mitglied sieht die Begründung."""
     description = f"E2E UC009 Ablehnung {uuid.uuid4().hex[:8]}"
     response_text = "Diese Arbeit war nicht abgesprochen."

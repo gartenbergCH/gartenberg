@@ -2,7 +2,7 @@ from playwright.sync_api import Page
 
 
 class AdminAssignmentRequestPage:
-    """Sicht der/des Einsatzverantwortlichen auf gemeldete Einsätze (UC-009)."""
+    """Sicht der/des Einsatzverantwortlichen auf gemeldete Einsätze."""
 
     def __init__(self, page: Page):
         self.page = page

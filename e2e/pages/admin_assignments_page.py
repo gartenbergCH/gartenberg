@@ -2,7 +2,7 @@ from playwright.sync_api import Page
 
 
 class AdminAssignmentsPage:
-    """Einsatzübersicht der Verwaltung mit "E-Mails unter 100 % kopieren" (UC-013)."""
+    """Einsatzübersicht der Verwaltung mit "E-Mails unter 100 % kopieren"."""
 
     URL = "/manage/assignments"
     # Spalten "Abo-Status" und "Arbeitseinsätze Status" im juntagrico-Template

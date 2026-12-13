@@ -83,7 +83,7 @@ class DepotListsPerCategoryTest(TestCase):
         return subscription
 
     def test_subscriptions_sind_alphabetisch_sortiert(self):
-        # FR-052 / UC-004 GR-007: Bezüger/innen je Depot alphabetisch.
+        # Bezüger/innen je Depot alphabetisch.
         # Regression: der produktgefilterte extra_context überschreibt den Basis-Kontext von
         # juntagrico.util.depot_list.depot_list_data und verlor dabei dessen Sortierung, wodurch
         # die Personenliste pro Depot in beliebiger DB-Reihenfolge erschien.
@@ -153,7 +153,7 @@ class DepotListsPerCategoryTest(TestCase):
 
 @override_settings(DEPOT_LISTS=DEPOT_LISTS)
 class DepotListPartStateTest(TestCase):
-    """FR-053 / UC-004 GR-006: Auf einer Produktliste erscheint ein Abo nur, wenn ein Bestandteil dieses
+    """Auf einer Produktliste erscheint ein Abo nur, wenn ein Bestandteil dieses
     Produkts am Stichtag aktiv ist. Regression: bisher genügte ein aktives Abo, womit Abos mit
     nur bestelltem oder bereits deaktiviertem Mehl-Bestandteil als leere Zeile erschienen."""
 
@@ -254,7 +254,7 @@ class DepotListPartStateTest(TestCase):
         self.assertRegex(html, r'Gemischt[\s\S]*?<td class="top-border left-border right-border">1</td>')
 
 
-    # --- Absenzen (UC-004 GR-006, Abo-Unterbruch z.B. Ferienstopp) ---------------------------
+    # --- Absenzen (Abo-Unterbruch z.B. Ferienstopp) ---------------------------
 
     def _active_subscription(self, first_name):
         return self._subscription_with_mehl_part(first_name, activation_date=self.STICHTAG - datetime.timedelta(days=30))
@@ -311,7 +311,7 @@ class DepotListPartStateTest(TestCase):
 
 @override_settings(DEPOT_LISTS=DEPOT_LISTS)
 class DepotListProductSizeTest(TestCase):
-    """FR-054, FR-055 / UC-004 GR-008, GR-009: Ein Bestandteil zählt nur in der Spalte seiner Produktgrösse.
+    """Ein Bestandteil zählt nur in der Spalte seiner Produktgrösse.
     Regression: Das Paket "Mehl" enthält alle Mehl-Grössen, weshalb juntagrico jeden
     Mehl-Bestandteil in jeder Mehl-Spalte zählte (4 Bestandteile → überall eine 4)."""
 
@@ -425,7 +425,7 @@ class DepotListProductSizeTest(TestCase):
         self.assertEqual(extra_context['messages'], ['Bitte Taschen zurückbringen'])
 
     def test_einheiten_der_mengenuebersicht_zaehlen_nur_gemuese(self):
-        # UC-004 GR-002: Das Total der Mengenübersicht zählte bisher auch die Hofprodukte, und
+        # Das Total der Mengenübersicht zählte bisher auch die Hofprodukte, und
         # zwar je Mehl-Bestandteil die Einheiten aller Grössen im Paket (hier 4 × 4 + 1 = 17).
         context = {'date': self.STICHTAG, 'tours': [], 'tour_days': {}}
         extra_context = DEPOT_LISTS['amount_overview']['extra_context'](context)

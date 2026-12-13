@@ -2,7 +2,7 @@ from playwright.sync_api import Page
 
 
 class AdminJobParticipantsPage:
-    """Einsatz-Teilnehmerliste (UC-010): künftige Einsätze mit den Eingeschriebenen."""
+    """Einsatz-Teilnehmerliste: künftige Einsätze mit den Eingeschriebenen."""
 
     URL = "/einsatzliste/"
 

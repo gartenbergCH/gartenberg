@@ -1,9 +1,9 @@
 """
-Anmeldevarianten von UC-001 (Mitgliedschaft beantragen), die das member_context-Fixture nicht abdeckt:
+Anmeldevarianten bei der Mitgliedschaftsbeantragung, die das member_context-Fixture nicht abdeckt:
 
-- Probeabo: Die Beitrittserklärung wird nicht angeboten (UC-001 A6, GR-007), es braucht keine
-  Anteilscheine (GR-002, GR-004) und die Person ist nach der Anmeldung nicht Mitglied.
-- Mitbezüger/in (UC-001 Schritt 9) zusammen mit einem Probeabo: Der Anteilschein-Schritt wird
+- Probeabo: Die Beitrittserklärung wird nicht angeboten, es braucht keine
+  Anteilscheine und die Person ist nach der Anmeldung nicht Mitglied.
+- Mitbezüger/in zusammen mit einem Probeabo: Der Anteilschein-Schritt wird
   übersprungen; genau dieser Weg liess die Zusammenfassung in juntagrico 2.1.1 mit
   KeyError 'shares' abstürzen (Backport in gartenberg.views.SummaryView).
 
@@ -67,7 +67,7 @@ def test_signup_probeabo_ohne_beitrittserklaerung(playwright: Playwright):
         shot(page, "signup_probe_01_co_members")
 
         wizard.finish_co_members()
-        # UC-001 A6: kein Schritt "Mitglied werden", GR-002: kein Anteilschein-Schritt
+        # Kein Schritt "Mitglied werden", kein Anteilschein-Schritt
         wizard.wait_for_summary()
         shot(page, "signup_probe_02_summary")
         assert "/subscription/create/membership/" not in page.url
@@ -80,7 +80,7 @@ def test_signup_probeabo_ohne_beitrittserklaerung(playwright: Playwright):
         page.wait_for_load_state("networkidle")
         shot(page, "signup_probe_04_profile")
 
-        # GR-007: Wer nur Probe-Varianten bestellt, wird bei der Anmeldung nicht Mitglied
+        # Wer nur Probe-Varianten bestellt, wird bei der Anmeldung nicht Mitglied
         status = page.locator(".membership-status")
         status_text = status.inner_text()
         assert "beantragt" not in status_text.lower(), \
@@ -95,7 +95,7 @@ def test_signup_mit_mitbezueger(playwright: Playwright):
     with _anon_page(playwright) as page:
         wizard = _signup_trial_until_co_members(page, email, last_name="Mitbezug")
 
-        # UC-001 Schritt 9: Mitbezüger/in erfassen
+        # Mitbezüger/in erfassen
         wizard.add_co_member("Mia", "Mitbezügerin", co_member_email)
         shot(page, "signup_comember_01_added")
         assert "Mia Mitbezügerin" in page.content(), "Erfasste Mitbezügerin fehlt in der Liste"

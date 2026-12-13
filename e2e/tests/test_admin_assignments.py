@@ -15,8 +15,7 @@ def test_kopiert_e_mails_der_abos_unter_100_prozent(admin_page):
     expected = _expected(rows)
     assert expected, f"Die Testdaten sollten Abos unter 100 % enthalten: {rows}"
 
-    # EX-AA01: Kopiert genau die Adressen der Abos unter 100 %, ausser bereits deaktivierte
-    # (UC-013 Hauptablauf, GR-003)
+    # Kopiert genau die Adressen der Abos unter 100 %, ausser bereits deaktivierte
     copied = page.copy_incomplete_emails()
     shot(admin_page, "admin_assignments_02_copied")
     assert copied == expected, f"Kopiert: {copied}, erwartet: {expected}"
@@ -24,14 +23,14 @@ def test_kopiert_e_mails_der_abos_unter_100_prozent(admin_page):
     assert not (copied & (excluded - expected)), \
         "Abos mit 100 % oder mehr und deaktivierte Abos dürfen nicht dabei sein"
 
-    # EX-AA02: Mit eingeschaltetem Schalter kommen die Mitbezüger/innen dazu (GR-002)
+    # Mit eingeschaltetem Schalter kommen die Mitbezüger/innen dazu
     page.show_co_members()
     with_co_members = _expected(page.rows())
     assert with_co_members >= expected
     assert page.copy_incomplete_emails() == with_co_members
     shot(admin_page, "admin_assignments_03_co_members")
 
-    # EX-AA03: Ohne berücksichtigte Abos unter 100 % ist die Schaltfläche deaktiviert (A2)
+    # Ohne berücksichtigte Abos unter 100 % ist die Schaltfläche deaktiviert
     page.search("keine-treffer-e2e")
     shot(admin_page, "admin_assignments_04_no_rows")
     assert page.copy_button().is_disabled(), "Ohne Treffer sollte die Schaltfläche deaktiviert sein"

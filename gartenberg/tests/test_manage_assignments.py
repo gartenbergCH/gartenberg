@@ -22,7 +22,7 @@ from juntagrico.util.temporal import start_of_business_year
     },
 )
 class ManageAssignmentsViewTest(TestCase):
-    """Einsatzübersicht der Verwaltung mit "E-Mails unter 100 % kopieren" (UC-013)."""
+    """Einsatzübersicht der Verwaltung mit "E-Mails unter 100 % kopieren"."""
 
     url = '/manage/assignments'
 
@@ -45,7 +45,7 @@ class ManageAssignmentsViewTest(TestCase):
         _, cls.gekuendigt = cls._make_subscriber('Gerda', 'Kuendig', depot, sub_type, start)
         cls.gekuendigt.cancellation_date = today
         cls.gekuendigt.save()
-        # Bereits deaktiviert: mit dem Mitglied direkt gelöst (GR-003)
+        # Bereits deaktiviert: mit dem Mitglied direkt gelöst
         _, cls.deaktiviert = cls._make_subscriber('Dieter', 'Weg', depot, sub_type, start)
         cls.deaktiviert.cancellation_date = today - datetime.timedelta(days=1)
         cls.deaktiviert.deactivation_date = today - datetime.timedelta(days=1)
@@ -95,7 +95,7 @@ class ManageAssignmentsViewTest(TestCase):
     def test_spalten_liegen_an_den_im_skript_erwarteten_positionen(self):
         # Das Skript liest die Abo-Id aus dem Admin-Link der 3. Spalte (Index 2) und den Status
         # aus der 6. Spalte (Index 5) mit deutschem Dezimalkomma. Ändert juntagrico das
-        # Template, soll dieser Test anschlagen (GR-001, GR-003).
+        # Template, soll dieser Test anschlagen.
         content = self._content()
         self.assertIn('const status_column = 2', content)
         self.assertIn('const progress_column = 5', content)
@@ -107,7 +107,7 @@ class ManageAssignmentsViewTest(TestCase):
         self.assertEqual(cells[5].strip(), '37,5%')
 
     def test_nur_bereits_deaktivierte_abos_werden_ausgenommen(self):
-        # GR-003: deaktiviert -> ausgenommen, gekündigt oder aktiv -> weiterhin dabei
+        # Deaktiviert -> ausgenommen, gekündigt oder aktiv -> weiterhin dabei
         content = self._content()
         deactivated = re.search(r'const deactivated_subscriptions = new Set\(\[(.*?)\]\)', content).group(1)
         self.assertEqual(re.findall(r"'(\d+)'", deactivated), [str(self.deaktiviert.id)])

@@ -1,7 +1,7 @@
 from django.contrib.auth.management import create_permissions
 from django.db import migrations
 
-# UC-001 Nachbedingung, UC-011 GR-008: Die Koordination wird über beantragte und gekündigte
+# Die Koordination wird über beantragte und gekündigte
 # Mitgliedschaften informiert. juntagrico 2.1 verschickt dafür eigene Mails an Inhaber/innen von
 # notified_on_membership_creation bzw. _cancellation; diese neuen Berechtigungen hängen an keiner
 # Gruppe. Sie gehen an jede Gruppe, die schon über neue Abos informiert wird.

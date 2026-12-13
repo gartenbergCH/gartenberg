@@ -38,7 +38,7 @@ def test_admin_can_send_email(admin_page):
 
 
 def test_admin_can_send_email_to_subscription_category(admin_page):
-    """UC-005 GR-007 / FR-057: Empfängerauswahl nach Abokategorie, protokolliert im Audit-Log."""
+    """Empfängerauswahl nach Abokategorie, protokolliert im Audit-Log."""
     subject = "E2E Testmail Kategorie"
     page = AdminMailPage(admin_page)
     page.navigate()

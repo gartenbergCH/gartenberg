@@ -3,7 +3,7 @@ from pages.membership_cancel_page import MembershipCancelPage
 
 
 def test_mitgliedschaft_nicht_kuendbar_solange_behaltenes_abo_sie_erfordert(member_page):
-    # UC-011 A1 / GR-003: Das E2E-Mitglied hat ein künftiges Abo (Start 2027-01-01) mit einem
+    # Das E2E-Mitglied hat ein künftiges Abo (Start 2027-01-01) mit einem
     # regulären Abo-Typ, der eine Mitgliedschaft erfordert. Wer die Mitgliedschaft kündigt und
     # das Abo behält, wird zurückgewiesen; es wird nichts gekündigt.
     cancel = MembershipCancelPage(member_page)

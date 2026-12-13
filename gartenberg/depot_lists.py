@@ -2,7 +2,7 @@ from django.db.models.functions import Lower
 
 from juntagrico import defaults
 
-# Produkt der Haupt-, Depot- und Mengenübersicht (UC-004 GR-002)
+# Produkt der Haupt-, Depot- und Mengenübersicht
 MAIN_PRODUCT_NAME = 'Gemüse'
 
 
@@ -23,7 +23,7 @@ def _product_depotlist_context(product_name):
             type__bundle__product_sizes__product__name=product_name,
             type__bundle__product_sizes__show_on_depot_list=True,
         ).served_on(context['date']).exclude(
-            # Abo-Unterbruch (Absenz, z.B. Ferienstopp) am Stichtag: Abo erscheint nicht (UC-004 GR-006).
+            # Abo-Unterbruch (Absenz, z.B. Ferienstopp) am Stichtag: Abo erscheint nicht.
             # SubscriptionPart.served_on() kennt Absenzen nicht, nur Subscription.served_on(). Die Absenz
             # wird als Ganzes geprüft, damit zwei Absenzen vor und nach dem Stichtag nicht zusammen greifen.
             subscription__in=SubscriptionAbsence.objects.filter(

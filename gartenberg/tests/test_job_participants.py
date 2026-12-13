@@ -20,7 +20,7 @@ from juntagrico_assignment_request.models import AssignmentRequest
     },
 )
 class JobParticipantsViewTest(TestCase):
-    """Einsatzliste mit den eingeschriebenen Personen (UC-010)."""
+    """Einsatzliste mit den eingeschriebenen Personen."""
 
     url = '/einsatzliste/'
 
@@ -83,7 +83,7 @@ class JobParticipantsViewTest(TestCase):
         return [row['job'] for row in response.context['rows']]
 
     def test_ohne_berechtigung_kein_zugriff(self):
-        # Kontaktangaben der Eingeschriebenen sind nur für Berechtigte sichtbar (GR-004)
+        # Kontaktangaben der Eingeschriebenen sind nur für Berechtigte sichtbar
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 302)
 
@@ -91,7 +91,7 @@ class JobParticipantsViewTest(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 302)
 
     def test_zeigt_nur_kuenftige_einsaetze_chronologisch(self):
-        # GR-001 (nur künftige Einsätze) und GR-002 (chronologisch)
+        # Nur künftige Einsätze, chronologisch
         response = self._get()
         self.assertEqual(
             self._listed_jobs(response),
@@ -111,13 +111,13 @@ class JobParticipantsViewTest(TestCase):
         self.assertIn('079 111 11 11', content)
 
     def test_einsatz_ohne_anmeldungen_bleibt_sichtbar(self):
-        # A1: offene Termine müssen auffallen, nicht verschwinden
+        # offene Termine müssen auffallen, nicht verschwinden
         response = self._get()
         self.assertEqual(response.context['rows'][2]['participants'], [])
         self.assertIn('noch niemand eingeschrieben', response.content.decode())
 
     def test_abgesagter_einsatz_wird_gekennzeichnet(self):
-        # A2: der Termin bleibt sichtbar, damit die Koordination die Absage bemerkt
+        # der Termin bleibt sichtbar, damit die Koordination die Absage bemerkt
         self.job_verteilfahrt.canceled = True
         self.job_verteilfahrt.save()
         response = self._get()
@@ -148,7 +148,7 @@ class JobParticipantsViewTest(TestCase):
                     self.assertEqual(response.context['selected_scope'], '')
 
     def test_auswahl_stammt_aus_der_datenbank(self):
-        # GR-003: keine im Code verdrahteten Einsatzarten
+        # Keine im Code verdrahteten Einsatzarten
         response = self._get()
         areas, job_types = response.context['scope_choices']
         self.assertEqual(

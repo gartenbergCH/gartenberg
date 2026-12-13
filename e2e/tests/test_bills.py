@@ -1,4 +1,4 @@
-"""UC-012 / FR-051: Mitglieder sehen ihre eigenen Rechnungen."""
+"""Mitglieder sehen ihre eigenen Rechnungen."""
 
 from datetime import date
 
@@ -13,7 +13,7 @@ _PAYMENT_TYPE = "E2E Bank"
 
 def _ensure_published_bills(billing: AdminBillingPage):
     """Stellt freigegebene Rechnungen sicher — unabhängig davon, ob der Rechnungslauf
-    aus test_admin_billing.py (UC-007) vorher gelaufen ist.
+    aus test_admin_billing.py vorher gelaufen ist.
 
     Alle Schritte sind idempotent: die Stammdaten werden nur angelegt, wenn sie fehlen,
     und erzeugt wird nur, solange die Liste anstehende Rechnungen ausweist."""
@@ -29,7 +29,7 @@ def _ensure_published_bills(billing: AdminBillingPage):
 
 
 def test_member_sees_bills_entry_in_user_menu(member_page):
-    """UC-012 Schritt 1: Der Zugang zu den Rechnungen steht im Menü des Mitglieds."""
+    """Der Zugang zu den Rechnungen steht im Menü des Mitglieds."""
     page = BillsPage(member_page)
     page.navigate_profile()
     shot(member_page, "bills_01_usermenu")
@@ -41,7 +41,7 @@ def test_member_sees_bills_entry_in_user_menu(member_page):
 
 
 def test_member_opens_bills_page_from_menu(member_page):
-    """UC-012 Schritt 1-2: Der Menüeintrag führt auf die eigene Rechnungsliste."""
+    """Der Menüeintrag führt auf die eigene Rechnungsliste."""
     page = BillsPage(member_page)
     page.navigate_profile()
     page.click_menu_entry()
@@ -56,10 +56,10 @@ def test_member_opens_bills_page_from_menu(member_page):
 
 
 def test_bills_page_renders_bill_table(member_page):
-    """UC-012 Schritt 2 / A1: Die Rechnungsliste rendert mit ihren Spalten.
+    """Die Rechnungsliste rendert mit ihren Spalten.
 
     Für das frisch angelegte Testmitglied ist sie leer (das Abo startet erst im nächsten
-    Geschäftsjahr, es besteht also keine freigegebene Rechnung — Alternativablauf A1).
+    Geschäftsjahr, es besteht also keine freigegebene Rechnung).
     Fehlen die Buchhaltungs-Einstellungen mit Standard-Zahlungsart, antwortet die Seite
     mit HTTP 500 statt der Liste.
     """
@@ -75,14 +75,14 @@ def test_bills_page_renders_bill_table(member_page):
 
 
 def test_member_sees_own_published_bill(admin_page):
-    """UC-012 Hauptablauf: Ein Mitglied mit einer freigegebenen Rechnung sieht sie in
+    """Ein Mitglied mit einer freigegebenen Rechnung sieht sie in
     seiner Rechnungsliste, öffnet sie mit Einzahlungsschein und offenem Betrag und kann
     sie als PDF beziehen.
 
     Das per Signup angelegte Testmitglied hat noch keine Rechnung (sein Abo startet erst
     im nächsten Geschäftsjahr). Geprüft wird deshalb an einem verrechneten Mitglied aus
     den Testdaten, dessen Sitzung über den Impersonate-Link der Rechnungszeile übernommen
-    wird (UC-008 FR-045)."""
+    wird."""
     billing = AdminBillingPage(admin_page)
     _ensure_published_bills(billing)
 
@@ -118,7 +118,7 @@ def test_member_sees_own_published_bill(admin_page):
         assert bills.shows_open_amount(), \
             "Detailseite sollte den noch offenen Betrag ausweisen"
         assert bills.shows_payment_slip(), \
-            "Zur unbezahlten Rechnung sollte der QR-Einzahlungsschein angezeigt werden (GR-003)"
+            "Zur unbezahlten Rechnung sollte der QR-Einzahlungsschein angezeigt werden"
 
         pdf = bills.pdf_response(bill_id)
         assert pdf.status == 200, f"PDF-Abruf sollte mit 200 antworten, war: {pdf.status}"

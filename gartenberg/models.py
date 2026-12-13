@@ -17,7 +17,7 @@ class EmailAuditLog(models.Model):
 
 
 class SubscriptionTypeProductSize(models.Model):
-    """Produktgrösse, die ein Abo-Typ auf den Depotlisten bezieht (UC-004 GR-008).
+    """Produktgrösse, die ein Abo-Typ auf den Depotlisten bezieht.
 
     juntagrico zählt einen Bestandteil in jeder Produktgrösse seines Abo-Pakets. Die Pakete
     "Mehl" und "Glarner Alpkäse" enthalten alle Grössen, die bestellte Grösse steckt nur im

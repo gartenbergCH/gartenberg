@@ -2,7 +2,7 @@ from playwright.sync_api import Page, expect
 
 
 class MembershipCancelPage:
-    """Gemeinsame Kündigungsseite für Abo, Mitgliedschaft und Anteilscheine (UC-011, seit juntagrico 2.1)."""
+    """Gemeinsame Kündigungsseite für Abo, Mitgliedschaft und Anteilscheine (seit juntagrico 2.1)."""
 
     URL = "/my/cancellation"
 

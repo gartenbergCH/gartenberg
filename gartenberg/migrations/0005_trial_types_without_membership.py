@@ -1,7 +1,7 @@
 from django.db import migrations
 
 
-# UC-001 GR-007: Die Beitrittserklärung ist nur bei regulären Abos Pflicht. juntagrico legt
+# Die Beitrittserklärung ist nur bei regulären Abos Pflicht. juntagrico legt
 # SubscriptionType.requires_membership standardmässig auf True; Probe-Abo-Typen erkennt man an
 # ihrer Probedauer. Später erfasste Probe-Typen werden im Admin entsprechend eingestellt.
 def trial_types_without_membership(apps, schema_editor):

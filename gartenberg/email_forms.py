@@ -1,4 +1,4 @@
-"""Rundmail an Abo-BezieherInnen einer Abokategorie (UC-005, FR-057).
+"""Rundmail an Abo-BezieherInnen einer Abokategorie.
 
 juntagrico kennt im Formular unter /email/write/ nur "alle mit aktivem Abo" oder einzelne
 Depots. GartenBerg unterscheidet die Kategorien Gemüse und Hofprodukte und will gezielt
@@ -22,7 +22,7 @@ from juntagrico.forms.email import EmailForm, RecipientsForm
 def members_with_active_subscription_in_categories(categories, on_date=None):
     """Aktive Mitglieder mit aktivem Abo, das einen aktiven Bestandteil aus einer der Kategorien hat.
 
-    UC-005 GR-007. Ein gekündigtes Abo zählt bis zu seiner Deaktivierung, ein wartendes
+    Ein gekündigtes Abo zählt bis zu seiner Deaktivierung, ein wartendes
     Abo bzw. ein wartender Bestandteil (noch nicht aktiviert) zählt nicht.
     """
     on_date = on_date or datetime.date.today()

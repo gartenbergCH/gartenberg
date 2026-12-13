@@ -12,7 +12,7 @@ migration = import_module('gartenberg.migrations.0005_trial_types_without_member
 
 
 class MembershipSignupTest(TestCase):
-    """UC-001 GR-002 / GR-007: Beitrittserklärung im Anmeldeprozess (seit juntagrico 2.1)."""
+    """Beitrittserklärung im Anmeldeprozess (seit juntagrico 2.1)."""
 
     def test_beitrittserklaerung_ohne_anteilschein_und_jahresbeitrag(self):
         self.assertTrue(Config.membership('enable'))
@@ -37,7 +37,7 @@ class MembershipSignupTest(TestCase):
         session.save()
 
     def test_beitrittserklaerung_bei_probe_abo_nicht_angeboten(self):
-        # UC-001 A6: nur Probe-Varianten, die Beitrittserklärung wird übersprungen
+        # Nur Probe-Varianten, die Beitrittserklärung wird übersprungen
         bundle = SubscriptionBundle.objects.create(long_name='Gemüse')
         trial = SubscriptionType.objects.create(
             name='Probe ganz', bundle=bundle, price=1, required_assignments=0, trial_days=90,
@@ -50,7 +50,7 @@ class MembershipSignupTest(TestCase):
         self.assertRedirects(response, reverse('cs-summary'), fetch_redirect_response=False)
 
     def test_beitrittserklaerung_bei_regulaerem_abo_angezeigt(self):
-        # UC-001 Schritt 10 / GR-007: reguläre Abo-Bestandteile verlangen die Beitrittserklärung
+        # Reguläre Abo-Bestandteile verlangen die Beitrittserklärung
         bundle = SubscriptionBundle.objects.create(long_name='Mehl')
         regular = SubscriptionType.objects.create(
             name='Ruch 1kg', bundle=bundle, price=1, required_assignments=0, shares=0, requires_membership=True,
@@ -81,7 +81,7 @@ class MembershipSignupTest(TestCase):
     'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
 })
 class SignupSummaryTest(TestCase):
-    """UC-001 Schritt 12: Zusammenfassung, wenn der Anteilschein-Schritt übersprungen wurde.
+    """Zusammenfassung, wenn der Anteilschein-Schritt übersprungen wurde.
 
     Probekorb und Hofprodukte verlangen keine Anteilscheine, juntagrico überspringt deshalb
     Schritt 11 und legt keine Anteilscheine in der Sitzung ab (Fix in juntagrico seit 2.1.2).

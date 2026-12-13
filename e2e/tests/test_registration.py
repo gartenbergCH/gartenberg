@@ -37,7 +37,7 @@ def test_member_is_logged_in_after_signup(member_context: BrowserContext):
             f"E-Mail '{MEMBER_EMAIL}' fehlt auf der Profilseite nach dem Signup"
 
         # EX-R02: membership-status block exists and shows the requested membership
-        # (UC-001 Nachbedingung: bestätigte Beitrittserklärung = beantragte Mitgliedschaft;
+        # (bestätigte Beitrittserklärung = beantragte Mitgliedschaft;
         # seit juntagrico 2.1 aktiviert die Administration sie erst)
         status = page.locator(".membership-status")
         assert status.count() > 0, "Membership-Status-Block fehlt auf der Profilseite"

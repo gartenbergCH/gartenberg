@@ -1,5 +1,5 @@
 """
-UC-004 GR-006: Ein Abo mit einer Absenz (Abo-Unterbruch, z.B. Ferienstopp) am Stichtag erscheint
+Ein Abo mit einer Absenz (Abo-Unterbruch, z.B. Ferienstopp) am Stichtag erscheint
 auf keiner Depotliste. Die Absenz wird wie im Betrieb im Django-Admin beim Abo erfasst.
 
 Testdaten aus generate_testdata: Boro Sadler und Deepak Olvirsson haben je ein aktives Gemüse-Abo.
