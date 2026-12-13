@@ -14,6 +14,8 @@ case "$CMD" in
       -v "${PROJECT_ROOT}:/opt" \
       -w /opt \
       -e JUNTAGRICO_SECRET_KEY=dummy \
+      -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
+      -e PATH=/tmp/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin \
       python:3.11 \
       sh -c "pip install --quiet -r requirements.txt && python manage.py test gartenberg"
     ;;
@@ -24,6 +26,8 @@ case "$CMD" in
       -v "${PROJECT_ROOT}:/opt" \
       -w /opt \
       -e JUNTAGRICO_SECRET_KEY=dummy \
+      -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
+      -e PATH=/tmp/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin \
       python:3.11 \
       sh -c "pip install --quiet -r requirements.txt && python manage.py ${*:2}"
     ;;

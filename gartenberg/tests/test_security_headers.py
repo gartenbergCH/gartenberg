@@ -1,5 +1,6 @@
 import os
 import runpy
+import warnings
 from unittest import mock
 
 from django.test import TestCase, override_settings
@@ -29,7 +30,10 @@ class SecureCookieSettingsTest(TestCase):
                 if key not in env:
                     os.environ.pop(key, None)
             # frischer Namensraum, damit keine Werte eines früheren Imports übrig bleiben
-            return runpy.run_module('gartenberg.settings')
+            with warnings.catch_warnings():
+                # runpy warnt, weil gartenberg.settings bereits importiert ist (hier gewollt)
+                warnings.simplefilter('ignore', RuntimeWarning)
+                return runpy.run_module('gartenberg.settings')
 
     def test_secure_cookies_by_default(self):
         settings = self.load_settings()
