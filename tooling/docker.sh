@@ -31,14 +31,29 @@ case "$CMD" in
       python:3.11 \
       sh -c "pip install --quiet -r requirements.txt && python manage.py ${*:2}"
     ;;
+  demo)
+    # Instanz mit Demodaten (Dockerfile: Migration, generate_testdata, Benutzer test/test) samt
+    # MailHog im Hintergrund starten; Stand der Daten ist der des Image-Builds.
+    cd "${PROJECT_ROOT}"
+    docker compose up --build -d
+    echo ""
+    echo "GartenBerg: http://localhost:8000 (Benutzer test / Passwort test)"
+    echo "MailHog:    http://localhost:8025"
+    echo "Stoppen:    $0 demo-stop"
+    ;;
+  demo-stop)
+    cd "${PROJECT_ROOT}"
+    docker compose down
+    ;;
   *)
-    echo "Usage: $0 {test|manage <django-command> [args...]}"
+    echo "Usage: $0 {test|manage <django-command> [args...]|demo|demo-stop}"
     echo ""
     echo "Examples:"
     echo "  $0 test"
     echo "  $0 manage makemigrations gartenberg"
     echo "  $0 manage migrate"
     echo "  $0 manage showmigrations"
+    echo "  $0 demo"
     exit 1
     ;;
 esac
