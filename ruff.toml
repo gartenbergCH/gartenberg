@@ -1,0 +1,6 @@
+# Wie juntagrico: pycodestyle-Fehler, pyflakes und flake8-bugbear; Zeilenlänge wird nicht geprüft.
+extend-exclude = [".docker-cache", ".reference-src", "dump", "data"]
+
+[lint]
+select = ["E", "F", "B"]
+ignore = ["E501"]

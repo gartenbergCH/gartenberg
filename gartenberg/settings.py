@@ -8,7 +8,7 @@ from datetime import timedelta
 from juntagrico import defaults
 from juntagrico.defaults import richtextfield_config
 
-from gartenberg.depot_lists import DEPOT_LISTS
+from gartenberg.depot_lists import DEPOT_LISTS  # noqa: F401 (von juntagrico aus den Settings gelesen)
 
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

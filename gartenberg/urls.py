@@ -14,7 +14,6 @@ Including another URLconf
 """
 from django.urls import include, re_path, path
 from django.contrib import admin
-import juntagrico
 
 from gartenberg.views import (
     SubscriptionExportView, job_participants, email_write, email_count_recipients,

@@ -27,6 +27,7 @@ directly. This ensures a consistent environment without requiring a local Python
 
 Available commands:
 - `tooling/docker.sh test`            — run the Django test suite
+- `tooling/docker.sh lint [args]`     — Ruff-Prüfung (`ruff.toml`, Regeln E/F/B wie juntagrico); `--fix` für automatische Korrekturen; läuft auch in der GitHub-Pipeline
 - `tooling/docker.sh manage ...`      — arbitrary Django management command
 - `tooling/docker.sh python|pip|ruff|bash ...` — Befehl im venv des Projekts
 - `tooling/docker.sh runserver [port]` — Entwicklungsserver (DEBUG) mit eigener SQLite-DB; vorher einmal `manage migrate`

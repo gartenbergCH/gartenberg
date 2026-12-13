@@ -33,14 +33,14 @@ py_run() {
     "${PYTHON_IMAGE}" "$@"
 }
 
-# Abhängigkeiten nur installieren, wenn sich requirements.txt seit der letzten Installation geändert hat.
+# Abhängigkeiten (requirements.txt und requirements-dev.txt) nur installieren, wenn sich diese seit der letzten Installation geändert hat.
 ensure_deps() {
   local stamp="${CACHE_DIR}/venv/.requirements.sha256" hash
   mkdir -p "${CACHE_DIR}/venv" "${CACHE_DIR}/pip" "${CACHE_DIR}/data"
-  hash="$(sha256sum "${PROJECT_ROOT}/requirements.txt" | cut -d' ' -f1)-${PYTHON_IMAGE}"
+  hash="$(cat "${PROJECT_ROOT}/requirements.txt" "${PROJECT_ROOT}/requirements-dev.txt" | sha256sum | cut -d' ' -f1)-${PYTHON_IMAGE}"
   if [[ "${1:-}" == force || ! -f "${CACHE_DIR}/venv/pyvenv.cfg" || "$(cat "${stamp}" 2>/dev/null)" != "${hash}" ]]; then
     echo ">> Installiere Abhängigkeiten ..." >&2
-    py_run sh -c 'rm -rf /venv/* /venv/.[!.]* 2>/dev/null; python -m venv /venv && pip install --quiet -r requirements.txt' >&2
+    py_run sh -c 'rm -rf /venv/* /venv/.[!.]* 2>/dev/null; python -m venv /venv && pip install --quiet -r requirements.txt -r requirements-dev.txt' >&2
     echo "${hash}" > "${stamp}"
   fi
 }
@@ -68,6 +68,13 @@ case "$CMD" in
     ensure_deps
     shift
     py_run "$CMD" "$@"
+    ;;
+  lint)
+    # Ruff-Prüfung (Konfiguration in ruff.toml); Zusatzargumente gehen an `ruff check`,
+    # z. B.: tooling/docker.sh lint --fix
+    ensure_deps
+    shift
+    py_run ruff check "$@"
     ;;
   runserver)
     # Entwicklungsserver mit DEBUG auf http://localhost:<port> (Standard 8000), eigene SQLite-DB
@@ -174,10 +181,11 @@ case "$CMD" in
     docker compose down
     ;;
   *)
-    echo "Usage: $0 {test|manage <django-command> [args...]|install|python|pip|ruff|bash|runserver [port]|e2e|ref-src|demo|demo-stop|dump-download|dump-up|dump-stop}"
+    echo "Usage: $0 {test|manage <django-command> [args...]|install|python|pip|ruff|bash|lint|runserver [port]|e2e|ref-src|demo|demo-stop|dump-download|dump-up|dump-stop}"
     echo ""
     echo "Examples:"
     echo "  $0 test"
+    echo "  $0 lint"
     echo "  $0 manage makemigrations gartenberg"
     echo "  $0 manage migrate"
     echo "  $0 manage showmigrations"
