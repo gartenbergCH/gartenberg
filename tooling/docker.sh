@@ -43,6 +43,42 @@ case "$CMD" in
     docker compose -f compose-e2e.yml down -v >/dev/null 2>&1 || true
     exit "${status}"
     ;;
+  ref-src)
+    # Quellcode der juntagrico-Pakete aus requirements.txt im Stand des Release-Tags von GitHub nach
+    # .reference-src/<paket>/ klonen (gitignored, nur zum Nachlesen, siehe AGENTS.md).
+    # Läuft auf dem Host, weil es das angemeldete gh braucht.
+    target="${PROJECT_ROOT}/.reference-src"
+    mkdir -p "${target}"
+    wanted=()
+    while read -r name version; do
+      wanted+=("${name}")
+      dest="${target}/${name}"
+      if [ "$(cat "${dest}/.version" 2>/dev/null)" = "${version}" ]; then
+        echo "${name} ${version}: aktuell"
+        continue
+      fi
+      rm -rf "${dest}"
+      for tag in "${version}" "v${version}"; do
+        if gh repo clone "juntagrico/${name}" "${dest}" -- --quiet --depth 1 --branch "${tag}" 2>/dev/null; then
+          rm -rf "${dest}/.git"
+          echo "${version}" > "${dest}/.version"
+          echo "${name} ${version}: geladen (Tag ${tag})"
+          continue 2
+        fi
+      done
+      echo "${name} ${version}: kein Tag auf GitHub gefunden" >&2
+      exit 1
+    done < <(sed -nE 's/^(juntagrico[A-Za-z0-9._-]*)==([^[:space:]#;]+).*/\1 \2/p' "${PROJECT_ROOT}/requirements.txt")
+    # Pakete, die nicht mehr in requirements.txt stehen, entfernen
+    for old in "${target}"/*/; do
+      [ -d "${old}" ] || continue
+      name="$(basename "${old}")"
+      if [[ " ${wanted[*]} " != *" ${name} "* ]]; then
+        rm -rf "${old}"
+        echo "${name}: entfernt"
+      fi
+    done
+    ;;
   demo)
     # Instanz mit Demodaten (Dockerfile: Migration, generate_testdata, Benutzer test/test) samt
     # MailHog im Hintergrund starten; Stand der Daten ist der des Image-Builds.
@@ -58,7 +94,7 @@ case "$CMD" in
     docker compose down
     ;;
   *)
-    echo "Usage: $0 {test|manage <django-command> [args...]|e2e|demo|demo-stop}"
+    echo "Usage: $0 {test|manage <django-command> [args...]|e2e|ref-src|demo|demo-stop}"
     echo ""
     echo "Examples:"
     echo "  $0 test"
@@ -66,6 +102,7 @@ case "$CMD" in
     echo "  $0 manage migrate"
     echo "  $0 manage showmigrations"
     echo "  $0 e2e"
+    echo "  $0 ref-src"
     echo "  $0 demo"
     exit 1
     ;;

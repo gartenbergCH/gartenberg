@@ -29,6 +29,7 @@ Available commands:
 - `tooling/docker.sh test`            — run the Django test suite
 - `tooling/docker.sh manage ...`      — arbitrary Django management command
 - `tooling/docker.sh e2e`             — Playwright-E2E-Tests im eigenen Compose-Stack ausführen
+- `tooling/docker.sh ref-src`         — juntagrico-Quellcode von GitHub als Referenz laden/aktualisieren (nutzt `gh` auf dem Host)
 - `tooling/docker.sh demo`            — Instanz mit Demodaten starten (`demo-stop` beendet sie)
 
 For one-off scripts outside these commands (e.g. `docker run ... manage.py shell`), watch out for:
@@ -39,6 +40,22 @@ For one-off scripts outside these commands (e.g. `docker run ... manage.py shell
   (`gartenberg.db`, `gartenberg.log`) lands root-owned in the repo and can't be `rm`'d without
   another container. Point `JUNTAGRICO_DATABASE_NAME` at a path outside `/opt` (e.g.
   `/tmp/preview.db`) for throwaway runs.
+
+## Referenzcode der juntagrico-Pakete
+
+Viele Features hängen am Verhalten von juntagrico, juntagrico-billing, juntagrico-assignment-request
+und juntagrico-pg (Models, Views, Templates, Settings, Signale). Statt im Container oder im
+Internet zu suchen, liegt deren Quellcode im Stand des Release-Tags der Version aus `requirements.txt` (von GitHub, `juntagrico/<paket>`) unter
+`.reference-src/<paket>/` (gitignored, nur lesen, nie ändern).
+
+- `tooling/docker.sh ref-src` klont die Tags flach (ohne `.git`) und lässt unveränderte Versionen
+  aus. Braucht das angemeldete `gh` und läuft deshalb direkt auf dem Host. Nach jedem Versions-Bump in `requirements.txt` (auch Dependabot) erneut ausführen; nicht mehr
+  gelistete Pakete werden entfernt. Welche Version vorliegt, steht in `.reference-src/<paket>/.version`.
+- Aufgenommen werden alle Pins mit Präfix `juntagrico` aus `requirements.txt`. Eine auskommentierte
+  Git-Zeile (eigener Fork) wird nicht berücksichtigt.
+- Enthalten sind das ganze Repository inkl. Tests und Doku im Stand des Tags.
+- Vor dem Implementieren zuerst hier nachlesen (z. B. Template, das überschrieben wird, oder
+  Signal/Hook, an dem man sich einhängt), statt anzunehmen.
 
 ## Instanz mit Demodaten (manuelles Testen)
 

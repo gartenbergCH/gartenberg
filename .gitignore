@@ -11,3 +11,4 @@ gartenberg.log*
 build.log
 data/*.sql
 internal_files/
+.reference-src/
