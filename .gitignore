@@ -12,3 +12,4 @@ build.log
 data/*.sql
 internal_files/
 .reference-src/
+.docker-cache/

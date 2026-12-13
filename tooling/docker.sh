@@ -5,31 +5,78 @@ CMD="${1:-}"
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 CURRENT_USER="$(id -u):$(id -g)"
-PYTHON_USER_ARGS=(--user "${CURRENT_USER}" -e HOME=/tmp)
+PYTHON_IMAGE="python:3.14"
+CACHE_DIR="${PROJECT_ROOT}/.docker-cache"
+
+TTY_ARGS=(-i)
+[[ -t 0 && -t 1 ]] && TTY_ARGS=(-it)
+
+# Python im Container als Host-Benutzer (keine root-eigenen Dateien im Repo). Das venv und der
+# pip-Cache liegen persistent unter .docker-cache (gitignored), damit nicht jeder Lauf alle
+# Abhängigkeiten neu installiert.
+py_run() {
+  docker run --rm "${TTY_ARGS[@]}" "${EXTRA_ARGS[@]}" \
+    --user "${CURRENT_USER}" \
+    -e HOME=/tmp \
+    -e PIP_CACHE_DIR=/pip-cache \
+    -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    -e VIRTUAL_ENV=/venv \
+    -e PATH=/venv/bin:/usr/local/bin:/usr/bin:/bin \
+    -e JUNTAGRICO_SECRET_KEY=dummy \
+    -e JUNTAGRICO_DATABASE_NAME=/data/gartenberg.db \
+    $(compgen -e | grep -E '^(JUNTAGRICO_|DJANGO_SUPERUSER_)' | sed 's/^/-e /') \
+    -v "${PROJECT_ROOT}:/opt" \
+    -v "${CACHE_DIR}/venv:/venv" \
+    -v "${CACHE_DIR}/pip:/pip-cache" \
+    -v "${CACHE_DIR}/data:/data" \
+    -w /opt \
+    "${PYTHON_IMAGE}" "$@"
+}
+
+# Abhängigkeiten nur installieren, wenn sich requirements.txt seit der letzten Installation geändert hat.
+ensure_deps() {
+  local stamp="${CACHE_DIR}/venv/.requirements.sha256" hash
+  mkdir -p "${CACHE_DIR}/venv" "${CACHE_DIR}/pip" "${CACHE_DIR}/data"
+  hash="$(sha256sum "${PROJECT_ROOT}/requirements.txt" | cut -d' ' -f1)-${PYTHON_IMAGE}"
+  if [[ "${1:-}" == force || ! -f "${CACHE_DIR}/venv/pyvenv.cfg" || "$(cat "${stamp}" 2>/dev/null)" != "${hash}" ]]; then
+    echo ">> Installiere Abhängigkeiten ..." >&2
+    py_run sh -c 'rm -rf /venv/* /venv/.[!.]* 2>/dev/null; python -m venv /venv && pip install --quiet -r requirements.txt' >&2
+    echo "${hash}" > "${stamp}"
+  fi
+}
+
+EXTRA_ARGS=()
 
 case "$CMD" in
+  install)
+    ensure_deps force
+    ;;
   test)
-    docker run --rm -i \
-      "${PYTHON_USER_ARGS[@]}" \
-      -v "${PROJECT_ROOT}:/opt" \
-      -w /opt \
-      -e JUNTAGRICO_SECRET_KEY=dummy \
-      -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
-      -e PATH=/tmp/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin \
-      python:3.11 \
-      sh -c "pip install --quiet -r requirements.txt && python manage.py test gartenberg"
+    # Optional Testlabels, z. B.: tooling/docker.sh test gartenberg.tests.test_axes
+    ensure_deps
+    shift
+    py_run python manage.py test "${@:-gartenberg}"
     ;;
   manage)
-    # Run any Django management command, e.g.: ./tooling/docker.sh manage makemigrations gartenberg
-    docker run --rm -i \
-      "${PYTHON_USER_ARGS[@]}" \
-      -v "${PROJECT_ROOT}:/opt" \
-      -w /opt \
-      -e JUNTAGRICO_SECRET_KEY=dummy \
-      -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
-      -e PATH=/tmp/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin \
-      python:3.11 \
-      sh -c "pip install --quiet -r requirements.txt && python manage.py ${*:2}"
+    # Beliebiges Django-Kommando, z. B.: tooling/docker.sh manage makemigrations gartenberg
+    ensure_deps
+    shift
+    py_run python manage.py "$@"
+    ;;
+  python|pip|ruff|bash)
+    # Im venv des Projekts, z. B.: tooling/docker.sh python -c "import juntagrico"
+    ensure_deps
+    shift
+    py_run "$CMD" "$@"
+    ;;
+  runserver)
+    # Entwicklungsserver mit DEBUG auf http://localhost:<port> (Standard 8000), eigene SQLite-DB
+    # (Standard für alle Kommandos: /data/gartenberg.db = .docker-cache/data, getrennt von `demo`).
+    # Einmalig vorher: tooling/docker.sh manage migrate (und createsuperuser).
+    ensure_deps
+    PORT="${2:-8000}"
+    EXTRA_ARGS=(-p "127.0.0.1:${PORT}:${PORT}" --name "gartenberg-runserver-${PORT}")
+    JUNTAGRICO_DEBUG="${JUNTAGRICO_DEBUG:-True}" py_run python manage.py runserver "0.0.0.0:${PORT}"
     ;;
   e2e)
     # Playwright-E2E-Tests im eigenen Compose-Stack (e2e/compose-e2e.yml) samt MailHog.
@@ -94,7 +141,7 @@ case "$CMD" in
     docker compose down
     ;;
   *)
-    echo "Usage: $0 {test|manage <django-command> [args...]|e2e|ref-src|demo|demo-stop}"
+    echo "Usage: $0 {test|manage <django-command> [args...]|install|python|pip|ruff|bash|runserver [port]|e2e|ref-src|demo|demo-stop}"
     echo ""
     echo "Examples:"
     echo "  $0 test"

@@ -28,9 +28,17 @@ directly. This ensures a consistent environment without requiring a local Python
 Available commands:
 - `tooling/docker.sh test`            — run the Django test suite
 - `tooling/docker.sh manage ...`      — arbitrary Django management command
+- `tooling/docker.sh python|pip|ruff|bash ...` — Befehl im venv des Projekts
+- `tooling/docker.sh runserver [port]` — Entwicklungsserver (DEBUG) mit eigener SQLite-DB; vorher einmal `manage migrate`
+- `tooling/docker.sh install`         — Abhängigkeiten im venv neu installieren
 - `tooling/docker.sh e2e`             — Playwright-E2E-Tests im eigenen Compose-Stack ausführen
 - `tooling/docker.sh ref-src`         — juntagrico-Quellcode von GitHub als Referenz laden/aktualisieren (nutzt `gh` auf dem Host)
 - `tooling/docker.sh demo`            — Instanz mit Demodaten starten (`demo-stop` beendet sie)
+
+Python 3.14 im Container als Host-Benutzer. Das venv und der pip-Cache liegen persistent unter
+`.docker-cache/` (gitignored); Abhängigkeiten werden nur bei geänderter `requirements.txt` neu installiert.
+Die Datenbank liegt standardmässig unter `/data/gartenberg.db` (= `.docker-cache/data/`), nicht im Repo;
+`JUNTAGRICO_*` und `DJANGO_SUPERUSER_*` aus der Umgebung werden durchgereicht.
 
 For one-off scripts outside these commands (e.g. `docker run ... manage.py shell`), watch out for:
 - Bind-mounting a script into a path already inside the project's own mount (a second `-v` under
@@ -40,6 +48,14 @@ For one-off scripts outside these commands (e.g. `docker run ... manage.py shell
   (`gartenberg.db`, `gartenberg.log`) lands root-owned in the repo and can't be `rm`'d without
   another container. Point `JUNTAGRICO_DATABASE_NAME` at a path outside `/opt` (e.g.
   `/tmp/preview.db`) for throwaway runs.
+
+## Zuständigkeit: GartenBerg vs. juntagrico-Pakete
+
+Geändert wird in diesem Repo. juntagrico, juntagrico-billing, -assignment-request und -pg gehören anderen
+Organisationen; Anpassungen erfolgen hier per Override (Templates, Settings, Signale, eigene Views) oder
+anderen Erweiterungspunkten, nicht durch Patchen der Pakete. Nur wenn ausdrücklich ein Fix im Paket
+gewünscht ist: auf dem Fork `patrickuhlmann/<paket>` in einem Branch arbeiten und einen PR für upstream
+vorschlagen (nicht selbst pushen oder mergen ohne Freigabe).
 
 ## Referenzcode der juntagrico-Pakete
 
