@@ -5,11 +5,17 @@ Für die Koordination der Ernteverteilung (Abpacken, Leitung Abpacken, Verteilfa
 der Setzlingsfahrten braucht es den Überblick über mehrere Einsätze hinweg — ohne ihn
 werden diese Angaben parallel in Excel geführt.
 """
+import csv
+
+from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
+from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
 from juntagrico.entity.jobs import ActivityArea, Job, JobType
+from juntagrico.entity.subs import Subscription
+from juntagrico.util.auth import MultiplePermissionsRequiredMixin
 from juntagrico.util.string import int_array_decompress
 from juntagrico.view_decorators import any_permission_required, requires_permission_to_contact
 from juntagrico.views.email import count_recipients, email_view
@@ -124,3 +130,42 @@ def email_write(request):
 def email_count_recipients(request):
     form = CategoryRecipientsForm(request.user.member, data=request.GET or request.POST)
     return count_recipients(request, form)
+
+
+def _csv_safe(value):
+    """Entschärft Werte, die Excel als Formel ausführen würde (CSV-Injection)."""
+    value = '' if value is None else str(value)
+    if value.startswith(('=', '+', '-', '@', '\t', '\r')):
+        return "'" + value
+    return value
+
+
+class SubscriptionExportView(MultiplePermissionsRequiredMixin, View):
+    """CSV-Export der Abo-Übersicht (`/manage/subscription`): eine Zeile pro aktivem Abo.
+
+    Berechtigung und Umfang entsprechen juntagricos `SubscriptionView`. Vor- und Nachname
+    sind die des Hauptbezügers; weitere Mitglieder des Abos werden nicht exportiert.
+    """
+    # Wie juntagrico.views.manage.SubscriptionView (dort nicht importierbar: Importzyklus über forms)
+    permission_required = [['juntagrico.view_subscription', 'juntagrico.change_subscription',
+                            'juntagrico.can_filter_subscriptions']]
+    header = ['AboId', 'Deptname', 'Aktivierungsdatum', 'Vorname', 'Nachname', 'Inhalt']
+
+    def get(self, request):
+        # Semikolon und UTF-8 mit BOM, damit Excel (de-CH) Spalten und Umlaute richtig liest
+        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = f'attachment; filename="abos-{timezone.localdate():%Y-%m-%d}.csv"'
+        response.write('\ufeff')
+        writer = csv.writer(response, delimiter=';')
+        writer.writerow(self.header)
+        for sub in Subscription.objects.active().prefetch_for_list().select_related('depot').order_by('id'):
+            member = sub.primary_member
+            writer.writerow([_csv_safe(v) for v in (
+                sub.id,
+                sub.depot.name if sub.depot else '',
+                sub.activation_date.strftime('%Y-%m-%d') if sub.activation_date else '',
+                member.first_name if member else '',
+                member.last_name if member else '',
+                '; '.join(sub.content_strings()),
+            )])
+        return response

@@ -14,6 +14,18 @@ This repository sets up a project to be used with juntagrico.science as hosting.
 Angepasste Seiten
 * signup.html -> Hinweis auf Probekorb
 * createsubscription -> select_start_date.html -> Hinweis auf sofort möglichen Start
+* manage/subscription/show.html -> Button «Export als CSV» (siehe unten)
+
+### Export der aktiven Abos (CSV)
+
+Auf `/manage/subscription` lädt der Button «Export als CSV» die Datei `abos-YYYY-MM-DD.csv` herunter
+(Semikolon, UTF-8 mit BOM, öffnet direkt in Excel). Spalten: `AboId`, `Deptname` (Depotname),
+`Aktivierungsdatum`, `Vorname`, `Nachname`, `Inhalt` (Bestandteile, mit «; » verbunden).
+
+* **Eine Zeile pro Abo, nur Hauptbezüger:** Vor- und Nachname sind die des Hauptbezügers; weitere
+  Mitglieder des Abos fehlen im Export. Ein Abo ohne Hauptbezüger erscheint mit leeren Namensfeldern.
+* Exportiert werden immer alle aktiven Abos, unabhängig vom Filter der Tabelle im Browser.
+* Berechtigung wie die Seite selbst (Recht «Abo ansehen/ändern/filtern»).
 
 ### Brute-Force-Schutz (django-axes)
 

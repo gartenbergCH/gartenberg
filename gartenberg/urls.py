@@ -16,12 +16,16 @@ from django.urls import include, re_path, path
 from django.contrib import admin
 import juntagrico
 
-from gartenberg.views import job_participants, email_write, email_count_recipients
+from gartenberg.views import (
+    SubscriptionExportView, job_participants, email_write, email_count_recipients,
+)
 
 urlpatterns = [
     re_path(r'^admin/', admin.site.urls),
     # GartenBerg-eigene Seiten vor dem juntagrico-Catch-all (r'^')
     path('einsatzliste/', job_participants, name='job-participants'),
+    # CSV-Export der Abo-Übersicht
+    path('manage/subscription/export', SubscriptionExportView.as_view(), name='gartenberg-subscription-export'),
     # Rundmail mit Empfängerauswahl nach Abokategorie; überschreibt juntagrico
     path('email/write/', email_write, name='email-write'),
     path('email/write/recipients/count', email_count_recipients, name='gartenberg-email-count-recipients'),

@@ -1,0 +1,16 @@
+{% extends "juntagrico/manage/subscription/show.html" %}
+{% load i18n %}
+
+{% comment %}
+    Ergänzt die Abo-Übersicht um den CSV-Export aller aktiven Abos (eine Zeile pro Abo,
+    nur Hauptbezüger). Exportiert immer die vollständige Liste, nicht den Tabellenfilter.
+{% endcomment %}
+
+{% block content %}
+    <div class="mb-3">
+        <a id="subscription-export" class="btn btn-secondary" href="{% url 'gartenberg-subscription-export' %}">
+            <i class="bi bi-download"></i> {% trans "Export als CSV" %}
+        </a>
+    </div>
+    {{ block.super }}
+{% endblock %}

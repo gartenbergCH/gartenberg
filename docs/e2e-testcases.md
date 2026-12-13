@@ -89,6 +89,9 @@ Assertions, sondern um einen schnellen Überblick, was grob getestet wird.
 - **Einsatzübersicht** (`test_admin_assignments.py`): «E-Mails unter 100 % kopieren» kopiert genau
   die Adressen der nicht deaktivierten Abos unter 100 %, berücksichtigt den Schalter für Mitbezüger/innen und ist ohne
   Treffer deaktiviert.
+- **Abo-Export** (`test_admin_subscription_export.py`): Export-Button auf der Abo-Übersicht
+  (`/manage/subscription`); Download einer CSV-Datei `abos-YYYY-MM-DD.csv` mit UTF-8-BOM, der
+  erwarteten Kopfzeile und je Zeile einer Abo-Id.
 - **Depot-Listen** (`test_admin_list.py`): Depot-Listen erzeugen und abrufen.
 - **Absenz auf der Depotliste** (`test_depot_list_absence.py`): Im Admin beim Abo eine Absenz
   (Abo-Unterbruch, z.B. Ferienstopp) erfassen; das Abo fehlt danach auf der Depotliste zum Stichtag,
