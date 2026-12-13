@@ -136,12 +136,45 @@ case "$CMD" in
     echo "MailHog:    http://localhost:8025"
     echo "Stoppen:    $0 demo-stop"
     ;;
+  dump-download)
+    # Neuesten Produktionsdump (Datumsordner mit *.bak, Klartext-SQL) per ssh von cyon nach dump/dump.sql
+    # holen (gitignored). Braucht ssh und läuft deshalb auf dem Host, nicht in der nono-Sandbox.
+    REMOTE_DIR="/home/uhlmech/bak/juntagrico"
+    mkdir -p "${PROJECT_ROOT}/dump"
+    latest="$(ssh cyon "ls -1d ${REMOTE_DIR}/*/ | sort | tail -1")"
+    file="$(ssh cyon "ls -1 ${latest}*.bak | tail -1")"
+    [ -n "${file}" ] || { echo "Kein Dump in ${REMOTE_DIR} gefunden" >&2; exit 1; }
+    echo ">> Lade ${file}"
+    scp -q "cyon:${file}" "${PROJECT_ROOT}/dump/dump.sql.tmp"
+    mv "${PROJECT_ROOT}/dump/dump.sql.tmp" "${PROJECT_ROOT}/dump/dump.sql"
+    basename "$(dirname "${file}")" > "${PROJECT_ROOT}/dump/.dump-date"
+    echo ">> dump/dump.sql (Stand $(cat "${PROJECT_ROOT}/dump/.dump-date"))"
+    ;;
+  dump-up)
+    # Produktionsstand lokal starten: Postgres mit dump/dump.sql + Anwendung + MailHog (tooling/compose-dump.yml).
+    # Ohne vorhandenen Dump wird zuerst dump-download ausgeführt. Jeder Start importiert den Dump frisch.
+    [ -f "${PROJECT_ROOT}/dump/dump.sql" ] || "$0" dump-download
+    ensure_deps
+    echo ">> Dump-Stand: $(cat "${PROJECT_ROOT}/dump/.dump-date" 2>/dev/null || echo unbekannt)"
+    export HOST_UID="$(id -u)" HOST_GID="$(id -g)"
+    docker compose -f "${PROJECT_ROOT}/tooling/compose-dump.yml" -p gartenberg-dump down -v >/dev/null 2>&1 || true
+    docker compose -f "${PROJECT_ROOT}/tooling/compose-dump.yml" -p gartenberg-dump up -d --wait
+    echo ""
+    echo "GartenBerg (Produktionsdaten): http://localhost:8000 (Login mit einem Produktionsbenutzer)"
+    echo "MailHog:  http://localhost:8025"
+    echo "Logs:     docker compose -f tooling/compose-dump.yml -p gartenberg-dump logs -f app"
+    echo "Stoppen:  $0 dump-stop"
+    ;;
+  dump-stop)
+    export HOST_UID="$(id -u)" HOST_GID="$(id -g)"
+    docker compose -f "${PROJECT_ROOT}/tooling/compose-dump.yml" -p gartenberg-dump down -v
+    ;;
   demo-stop)
     cd "${PROJECT_ROOT}"
     docker compose down
     ;;
   *)
-    echo "Usage: $0 {test|manage <django-command> [args...]|install|python|pip|ruff|bash|runserver [port]|e2e|ref-src|demo|demo-stop}"
+    echo "Usage: $0 {test|manage <django-command> [args...]|install|python|pip|ruff|bash|runserver [port]|e2e|ref-src|demo|demo-stop|dump-download|dump-up|dump-stop}"
     echo ""
     echo "Examples:"
     echo "  $0 test"
@@ -151,6 +184,7 @@ case "$CMD" in
     echo "  $0 e2e"
     echo "  $0 ref-src"
     echo "  $0 demo"
+    echo "  $0 dump-download && $0 dump-up"
     exit 1
     ;;
 esac

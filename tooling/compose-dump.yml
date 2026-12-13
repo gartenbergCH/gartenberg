@@ -1,0 +1,55 @@
+# Aktuellen Produktionsstand lokal starten: Postgres mit dem Dump aus dump/dump.sql, Anwendung
+# (runserver im venv von tooling/docker.sh) und MailHog. Gestartet über `tooling/docker.sh dump-up`.
+services:
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: gartenberg
+    volumes:
+      # Reihenfolge der Init-Skripte: erst Rollen, dann Dump. Kein Datenvolume: jeder Start ist frisch.
+      - ./dump-roles.sql:/docker-entrypoint-initdb.d/00-roles.sql:ro
+      - ../dump/dump.sql:/docker-entrypoint-initdb.d/10-dump.sql:ro
+    healthcheck:
+      # -h erzwingt TCP; der temporäre Init-Server lauscht nur auf dem Unix-Socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 3s
+      retries: 60
+
+  app:
+    image: python:3.14
+    user: "${HOST_UID}:${HOST_GID}"
+    working_dir: /opt
+    depends_on:
+      db:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+    environment:
+      HOME: /tmp
+      VIRTUAL_ENV: /venv
+      PATH: /venv/bin:/usr/local/bin:/usr/bin:/bin
+      JUNTAGRICO_SECRET_KEY: dummy
+      JUNTAGRICO_DEBUG: "True"
+      JUNTAGRICO_HTTPS_ONLY: "False"
+      JUNTAGRICO_DATABASE_ENGINE: django.db.backends.postgresql
+      JUNTAGRICO_DATABASE_NAME: gartenberg
+      JUNTAGRICO_DATABASE_USER: gartenberg
+      JUNTAGRICO_DATABASE_PASSWORD: postgres
+      JUNTAGRICO_DATABASE_HOST: db
+      JUNTAGRICO_DATABASE_PORT: "5432"
+      JUNTAGRICO_EMAIL_HOST: mailhog
+      JUNTAGRICO_EMAIL_PORT: "1025"
+    volumes:
+      - ..:/opt
+      - ../.docker-cache/venv:/venv
+    ports:
+      - "127.0.0.1:8000:8000"
+    # Der Dump kann älter sein als der Code: ausstehende Migrationen zuerst anwenden.
+    command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
+
+  mailhog:
+    image: mailhog/mailhog
+    ports:
+      - "127.0.0.1:8025:8025"

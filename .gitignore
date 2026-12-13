@@ -13,3 +13,4 @@ data/*.sql
 internal_files/
 .reference-src/
 .docker-cache/
+/dump/

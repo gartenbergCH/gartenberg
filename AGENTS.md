@@ -34,6 +34,8 @@ Available commands:
 - `tooling/docker.sh e2e`             — Playwright-E2E-Tests im eigenen Compose-Stack ausführen
 - `tooling/docker.sh ref-src`         — juntagrico-Quellcode von GitHub als Referenz laden/aktualisieren (nutzt `gh` auf dem Host)
 - `tooling/docker.sh demo`            — Instanz mit Demodaten starten (`demo-stop` beendet sie)
+- `tooling/docker.sh dump-download`   — neuesten Produktionsdump per ssh von `cyon` nach `dump/dump.sql` holen (gitignored; braucht ssh, nicht in der Sandbox)
+- `tooling/docker.sh dump-up`         — Produktionsstand lokal starten (Postgres mit `dump/dump.sql`, App, MailHog auf :8025); `dump-stop` beendet ihn
 
 Python 3.14 im Container als Host-Benutzer. Das venv und der pip-Cache liegen persistent unter
 `.docker-cache/` (gitignored); Abhängigkeiten werden nur bei geänderter `requirements.txt` neu installiert.
