@@ -81,10 +81,10 @@ This requires a docker installation.
 
 Execute
 ```
-run.sh
+tooling/docker.sh demo
 ```
 
-It is started on port 8000. A mailtrap is started on port 8025. Login with user "test", password "test".
+It is started on port 8000. A mailtrap is started on port 8025 (stop with `tooling/docker.sh demo-stop`). Login with user "test", password "test".
 
 ### Run Juntagrico locally - Postgres
 

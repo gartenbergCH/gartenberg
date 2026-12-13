@@ -31,6 +31,18 @@ case "$CMD" in
       python:3.11 \
       sh -c "pip install --quiet -r requirements.txt && python manage.py ${*:2}"
     ;;
+  e2e)
+    # Playwright-E2E-Tests im eigenen Compose-Stack (e2e/compose-e2e.yml) samt MailHog.
+    cd "${PROJECT_ROOT}/e2e"
+    # Image-Tag (Browser) und Python-Paket aus derselben Quelle: e2e/requirements.txt
+    PLAYWRIGHT_VERSION="$(sed -n 's/^playwright==\([0-9.]*\).*/\1/p' requirements.txt)"
+    [ -n "${PLAYWRIGHT_VERSION}" ] || { echo "playwright==x.y.z fehlt in e2e/requirements.txt" >&2; exit 1; }
+    export PLAYWRIGHT_VERSION
+    status=0
+    docker compose -f compose-e2e.yml up --build --force-recreate --exit-code-from playwright --abort-on-container-exit || status=$?
+    docker compose -f compose-e2e.yml down -v >/dev/null 2>&1 || true
+    exit "${status}"
+    ;;
   demo)
     # Instanz mit Demodaten (Dockerfile: Migration, generate_testdata, Benutzer test/test) samt
     # MailHog im Hintergrund starten; Stand der Daten ist der des Image-Builds.
@@ -46,13 +58,14 @@ case "$CMD" in
     docker compose down
     ;;
   *)
-    echo "Usage: $0 {test|manage <django-command> [args...]|demo|demo-stop}"
+    echo "Usage: $0 {test|manage <django-command> [args...]|e2e|demo|demo-stop}"
     echo ""
     echo "Examples:"
     echo "  $0 test"
     echo "  $0 manage makemigrations gartenberg"
     echo "  $0 manage migrate"
     echo "  $0 manage showmigrations"
+    echo "  $0 e2e"
     echo "  $0 demo"
     exit 1
     ;;

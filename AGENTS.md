@@ -28,6 +28,7 @@ directly. This ensures a consistent environment without requiring a local Python
 Available commands:
 - `tooling/docker.sh test`            — run the Django test suite
 - `tooling/docker.sh manage ...`      — arbitrary Django management command
+- `tooling/docker.sh e2e`             — Playwright-E2E-Tests im eigenen Compose-Stack ausführen
 - `tooling/docker.sh demo`            — Instanz mit Demodaten starten (`demo-stop` beendet sie)
 
 For one-off scripts outside these commands (e.g. `docker run ... manage.py shell`), watch out for:
@@ -57,4 +58,4 @@ Fallstricke:
 - **Abo-Testdaten:** juntagrico validiert Datumsangaben streng (Enddatum braucht Kündigungsdatum, Bestandteile
   müssen zum Aktivierungsdatum des Abos passen, ein nicht gekündigtes Abo braucht einen aktiven Bestandteil).
   `gartenberg/tests/test_email_category.py` zeigt funktionierende Beispiele.
-- Für automatisierte Browser-Tests stattdessen `e2e/run.sh` (eigener Compose-Stack mit MailHog).
+- Für automatisierte Browser-Tests stattdessen `tooling/docker.sh e2e` (eigener Compose-Stack mit MailHog).

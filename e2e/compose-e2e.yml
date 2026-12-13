@@ -28,9 +28,9 @@ services:
       - "8025:8025"
 
   playwright:
-    # Die Playwright-Version steht nur in requirements.txt (Dependabot/pip). run.sh liest sie und
+    # Die Playwright-Version steht nur in requirements.txt (Dependabot/pip). `tooling/docker.sh e2e` liest sie und
     # setzt PLAYWRIGHT_VERSION, damit Image (Browser) und Python-Paket immer zusammenpassen.
-    image: mcr.microsoft.com/playwright/python:v${PLAYWRIGHT_VERSION:?Bitte über e2e/run.sh starten}-noble
+    image: mcr.microsoft.com/playwright/python:v${PLAYWRIGHT_VERSION:?Bitte über tooling/docker.sh e2e starten}-noble
     working_dir: /e2e
     volumes:
       - .:/e2e
