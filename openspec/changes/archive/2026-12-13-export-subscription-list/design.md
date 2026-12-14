@@ -8,7 +8,7 @@
 
 **Goals:**
 - Export mit denselben Daten und derselben Berechtigung wie die Seite.
-- Keine Änderung an juntagrico, keine neue Abhängigkeit.
+- Keine Änderung an juntagrico, keine neue Abhängigkeit (django-import-export ist als juntagrico-Abhängigkeit bereits installiert).
 
 **Non-Goals:**
 - Berücksichtigung der Browser-Filter der Tabelle.
@@ -18,9 +18,10 @@
 
 - **Eigene View `subscription_export` unter `manage/subscription/export`**, vor dem juntagrico-Include. Gleiche Permission-Liste wie `SubscriptionView` (`MultiplePermissionsRequiredMixin` bzw. Decorator aus `juntagrico.view_decorators`; exakte Form beim Umsetzen aus `.reference-src` übernehmen). Alternative: `SubscriptionView` unterklassieren und `get` abfangen – verworfen, weil die URL von juntagrico nicht überschrieben werden müsste und eine eigene URL klarer testbar ist.
 - **Queryset wiederverwenden** (`Subscription.objects.active()` mit Prefetch), damit "aktiv" immer identisch zur Seite bleibt. Pro Abo eine Zeile mit `subscription.primary_member` (`None` ergibt leere Namensfelder); beim Umsetzen prüfen, ob `prefetch_for_list` den Hauptbezüger bereits lädt, sonst `select_related('primary_member')`.
-- **CSV statt .xlsx**: Standardbibliothek `csv`, `delimiter=';'`, Encoding `utf-8-sig`. Alternative `openpyxl` – verworfen (neue Abhängigkeit für gleichen Nutzen).
+- **Export über `import_export.resources.Resource`** (`SubscriptionExportResource`) mit dem CSV-Format von import-export; `delimiter=';'` wird an tablib durchgereicht, das BOM (`utf-8-sig`-Verhalten) wird vorangestellt. Die juntagrico-`SubscriptionResource` wird nicht wiederverwendet (Admin-Export, andere Spalten, alle Abos).
+- **CSV statt .xlsx**: Alternative `openpyxl` – verworfen (neue Abhängigkeit für gleichen Nutzen).
 - **Spaltenname `Deptname`** wird wörtlich wie gewünscht übernommen; Inhalt über `content_strings()` mit "; " verbunden.
-- **CSV-Injection**: Zellen, die mit `= + - @` (bzw. Tab/CR) beginnen, erhalten ein vorangestelltes `'`.
+- **CSV-Injection**: `IMPORT_EXPORT_ESCAPE_FORMULAE_ON_EXPORT` entfernt nur ein führendes `=` und genügt nicht; deshalb eigenes Escaping in den `dehydrate_*`-Methoden. Zellen, die mit `= + - @` (bzw. Tab/CR) beginnen, erhalten ein vorangestelltes `'`.
 - **Button** per Template-Override von `show.html` (`{% extends %}` des Originals, Ergänzung im Block `content`), damit nur der Button hinzukommt und juntagrico-Updates die Tabelle weiter liefern.
 
 ## Risks / Trade-offs

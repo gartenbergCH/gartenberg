@@ -5,13 +5,15 @@ Für die Koordination der Ernteverteilung (Abpacken, Leitung Abpacken, Verteilfa
 der Setzlingsfahrten braucht es den Überblick über mehrere Einsätze hinweg — ohne ihn
 werden diese Angaben parallel in Excel geführt.
 """
-import csv
-
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
+
+from import_export import resources
+from import_export.fields import Field
+from import_export.formats.base_formats import CSV
 
 from juntagrico.entity.jobs import ActivityArea, Job, JobType
 from juntagrico.entity.subs import Subscription
@@ -140,6 +142,37 @@ def _csv_safe(value):
     return value
 
 
+class SubscriptionExportResource(resources.Resource):
+    """Spalten des Abo-Exports; Namen sind die des Hauptbezügers (`None` ergibt leere Felder)."""
+    id = Field(attribute='id', column_name='AboId')
+    depot = Field(column_name='Deptname')
+    activation_date = Field(column_name='Aktivierungsdatum')
+    first_name = Field(column_name='Vorname')
+    last_name = Field(column_name='Nachname')
+    content = Field(column_name='Inhalt')
+
+    class Meta:
+        export_order = ('id', 'depot', 'activation_date', 'first_name', 'last_name', 'content')
+
+    def dehydrate_id(self, sub):
+        return sub.id
+
+    def dehydrate_depot(self, sub):
+        return _csv_safe(sub.depot.name if sub.depot else '')
+
+    def dehydrate_activation_date(self, sub):
+        return sub.activation_date.strftime('%Y-%m-%d') if sub.activation_date else ''
+
+    def dehydrate_first_name(self, sub):
+        return _csv_safe(sub.primary_member.first_name if sub.primary_member else '')
+
+    def dehydrate_last_name(self, sub):
+        return _csv_safe(sub.primary_member.last_name if sub.primary_member else '')
+
+    def dehydrate_content(self, sub):
+        return _csv_safe('; '.join(sub.content_strings()))
+
+
 class SubscriptionExportView(MultiplePermissionsRequiredMixin, View):
     """CSV-Export der Abo-Übersicht (`/manage/subscription`): eine Zeile pro aktivem Abo.
 
@@ -149,23 +182,12 @@ class SubscriptionExportView(MultiplePermissionsRequiredMixin, View):
     # Wie juntagrico.views.manage.SubscriptionView (dort nicht importierbar: Importzyklus über forms)
     permission_required = [['juntagrico.view_subscription', 'juntagrico.change_subscription',
                             'juntagrico.can_filter_subscriptions']]
-    header = ['AboId', 'Deptname', 'Aktivierungsdatum', 'Vorname', 'Nachname', 'Inhalt']
 
     def get(self, request):
+        queryset = Subscription.objects.active().prefetch_for_list().select_related('depot').order_by('id')
+        dataset = SubscriptionExportResource().export(queryset)
         # Semikolon und UTF-8 mit BOM, damit Excel (de-CH) Spalten und Umlaute richtig liest
-        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        content = '\ufeff' + CSV().export_data(dataset, delimiter=';')
+        response = HttpResponse(content, content_type='text/csv; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="abos-{timezone.localdate():%Y-%m-%d}.csv"'
-        response.write('\ufeff')
-        writer = csv.writer(response, delimiter=';')
-        writer.writerow(self.header)
-        for sub in Subscription.objects.active().prefetch_for_list().select_related('depot').order_by('id'):
-            member = sub.primary_member
-            writer.writerow([_csv_safe(v) for v in (
-                sub.id,
-                sub.depot.name if sub.depot else '',
-                sub.activation_date.strftime('%Y-%m-%d') if sub.activation_date else '',
-                member.first_name if member else '',
-                member.last_name if member else '',
-                '; '.join(sub.content_strings()),
-            )])
         return response
