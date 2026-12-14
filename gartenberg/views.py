@@ -115,10 +115,10 @@ def job_participants(request):
 @csrf_exempt
 def email_write(request):
     """Wie juntagrico.views.email.write, aber mit dem Feld "Abokategorien"."""
-    initial = dict(
-        to_jobs=[request.GET.get('job')],
-        to_members=int_array_decompress(request.GET.get('members', '') or request.POST.get('members', ''))
-    )
+    initial = {
+        'to_jobs': [request.GET.get('job')],
+        'to_members': int_array_decompress(request.GET.get('members', '') or request.POST.get('members', '')),
+    }
     if 'members' in request.POST:
         # Vorbefüllen per POST verhält sich wie GET (Vorgabe von juntagrico, kein Versand)
         request.method = 'GET'

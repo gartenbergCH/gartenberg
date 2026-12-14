@@ -42,7 +42,7 @@ def _product_depotlist_context(product_name):
             f'Abo-Typ "{sub_type}" hat keine Produktgrösse auf Depotliste zugeordnet und wird nicht gezählt.'
             for sub_type in ambiguous_types(product_name).filter(subscription_parts__in=active_parts).distinct()
         ]
-        return dict(products=products, subscriptions=subscriptions, messages=messages)
+        return {'products': products, 'subscriptions': subscriptions, 'messages': messages}
     return extra_context
 
 

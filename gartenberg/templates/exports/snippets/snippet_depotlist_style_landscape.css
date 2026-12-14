@@ -1,6 +1,7 @@
 @font-face {
     font-family: Symbola;
     src: url(/code/static/juntagrico/fonts/Symbola.ttf);
+    font-display: swap;
 }
 
 @page {
