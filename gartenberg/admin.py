@@ -3,7 +3,7 @@ from django.contrib import admin
 from juntagrico.entity.subtypes import SubscriptionType
 from juntagrico.util import addons
 
-from .models import ApiToken, EmailAuditLog, SubscriptionTypeProductSize
+from .models import ApiAccessLog, ApiToken, EmailAuditLog, SubscriptionTypeProductSize
 
 
 class SubscriptionTypeProductSizeInline(admin.TabularInline):
@@ -53,3 +53,27 @@ class ApiTokenAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return request.user.is_superuser
+
+
+@admin.register(ApiAccessLog)
+class ApiAccessLogAdmin(admin.ModelAdmin):
+    """Nur lesen (Superuser, enthält IP-Adressen); Einträge verfallen nach 90 Tagen von selbst."""
+    list_display = ('timestamp', 'method', 'path', 'status', 'ip')
+    list_filter = ('status',)
+    search_fields = ('path', 'ip')
+    readonly_fields = ('timestamp', 'method', 'path', 'status', 'ip')
+
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

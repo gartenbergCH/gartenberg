@@ -1,15 +1,22 @@
 """Kleine schreibgeschützte JSON-API (Bearer-Token) mit öffentlicher OpenAPI-Spezifikation."""
 import datetime
+import functools
+import ipaddress
+import logging
 import secrets
 
 from django.shortcuts import get_object_or_404
+from django.views.decorators.cache import never_cache
 from juntagrico.entity.member import Share
 from juntagrico.entity.subs import Subscription
 from juntagrico_billing.models.bill import Bill
 from ninja import NinjaAPI, Schema
 from ninja.security import HttpBearer
 
-from .models import ApiToken
+from .auth import client_ip
+from .models import ApiAccessLog, ApiToken
+
+logger = logging.getLogger(__name__)
 
 
 class BearerAuth(HttpBearer):
@@ -59,6 +66,32 @@ api = NinjaAPI(
     auth=BearerAuth(),
     urls_namespace='gartenberg-api',
 )
+
+
+def _valid_ip(value):
+    try:
+        return str(ipaddress.ip_address(value))
+    except ValueError:
+        return None
+
+
+def log_access(view):
+    """Protokolliert jeden Aufruf mit Status (auch 401/404/422) und Client-IP, nie das Token."""
+    @functools.wraps(view)
+    def wrapper(request, *args, **kwargs):
+        response = view(request, *args, **kwargs)
+        try:
+            ApiAccessLog.record(request.method, request.path, response.status_code, _valid_ip(client_ip(request) or ''))
+        except Exception:
+            # Ein Fehler beim Protokollieren darf die Antwort nicht verhindern
+            logger.exception('API-Zugriff konnte nicht protokolliert werden')
+        return response
+    return wrapper
+
+
+# 'view' umschliesst die ganze Django-View, also auch Authentifizierung und Validierung
+api.add_decorator(log_access, mode='view')
+api.add_decorator(never_cache, mode='view')
 
 
 @api.get('/shares/{id}', response={200: ShareOut, **ERRORS}, summary='Daten eines Anteilscheins')

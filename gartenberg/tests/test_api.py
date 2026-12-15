@@ -2,13 +2,14 @@ import datetime
 
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from juntagrico.entity.depot import Depot
 from juntagrico.entity.location import Location
 from juntagrico.entity.member import Member, Share
 from juntagrico.entity.subs import Subscription
 from juntagrico_billing.models.bill import Bill, BusinessYear
 
-from gartenberg.models import ApiToken, create_api_token
+from gartenberg.models import ApiAccessLog, ApiToken, create_api_token
 
 D = datetime.date
 
@@ -83,6 +84,38 @@ class TokenTest(ApiTestBase):
         response = self.client.get('/admin/gartenberg/apitoken/')
         self.assertContains(response, self.token)
         self.assertEqual(self.client.get('/admin/gartenberg/apitoken/add/').status_code, 403)
+
+
+class AccessLogTest(ApiTestBase):
+    def test_logs_success_and_failures_without_token(self):
+        self.get('/api/shares/999999')
+        self.get('/api/shares/1', token='falsch')
+        self.get('/api/shares/abc')
+        logs = ApiAccessLog.objects.order_by('id')
+        self.assertEqual([(log.method, log.path, log.status) for log in logs], [
+            ('GET', '/api/shares/999999', 404), ('GET', '/api/shares/1', 401), ('GET', '/api/shares/abc', 422)])
+        self.assertEqual(logs[0].ip, '127.0.0.1')
+        for log in logs:
+            self.assertNotIn(self.token, str(log.__dict__))
+
+    def test_uses_last_forwarded_for_hop(self):
+        self.client.get('/api/shares/1', HTTP_X_FORWARDED_FOR='1.2.3.4, 203.0.113.9')
+        self.assertEqual(ApiAccessLog.objects.get().ip, '203.0.113.9')
+
+    def test_entries_older_than_retention_are_pruned(self):
+        old = ApiAccessLog.record('GET', '/api/bills/1', 200, None)
+        recent = ApiAccessLog.record('GET', '/api/bills/2', 200, None)
+        now = timezone.now()
+        ApiAccessLog.objects.filter(pk=old.pk).update(timestamp=now - datetime.timedelta(days=91))
+        ApiAccessLog.objects.filter(pk=recent.pk).update(timestamp=now - datetime.timedelta(days=89))
+        self.get('/api/bills/999999')
+        paths = set(ApiAccessLog.objects.values_list('path', flat=True))
+        self.assertEqual(paths, {'/api/bills/2', '/api/bills/999999'})
+
+    def test_responses_are_not_cached(self):
+        for response in (self.get('/api/shares/999999'), self.get('/api/shares/1', token=None)):
+            self.assertIn('no-store', response['Cache-Control'])
+            self.assertIn('private', response['Cache-Control'])
 
 
 class ShareApiTest(ApiTestBase):

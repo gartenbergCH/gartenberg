@@ -1,7 +1,9 @@
-from django.core.exceptions import ObjectDoesNotExist, ValidationError
+import datetime
 import secrets
 
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import models
+from django.utils import timezone
 from django.db.models.signals import post_migrate
 from django.dispatch import receiver
 
@@ -61,6 +63,30 @@ class ApiToken(models.Model):
 
     def __str__(self):
         return f'API-Token (erstellt {self.created:%Y-%m-%d})'
+
+
+class ApiAccessLog(models.Model):
+    """Protokoll der API-Aufrufe (ohne Token). Einträge älter als `RETENTION` werden beim Schreiben gelöscht."""
+    RETENTION = datetime.timedelta(days=90)
+
+    timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
+    method = models.CharField(max_length=10)
+    path = models.CharField(max_length=200)
+    status = models.PositiveSmallIntegerField()
+    ip = models.GenericIPAddressField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-timestamp']
+        verbose_name = 'API-Zugriff'
+        verbose_name_plural = 'API-Zugriffe'
+
+    def __str__(self):
+        return f'{self.timestamp:%Y-%m-%d %H:%M} | {self.method} {self.path} | {self.status}'
+
+    @classmethod
+    def record(cls, method, path, status, ip):
+        cls.objects.filter(timestamp__lt=timezone.now() - cls.RETENTION).delete()
+        return cls.objects.create(method=method[:10], path=path[:200], status=status, ip=ip or None)
 
 
 @receiver(post_migrate, dispatch_uid='gartenberg_create_api_token')

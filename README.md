@@ -39,6 +39,10 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
 * **Token:** wird beim ersten `migrate` (Containerstart) automatisch angelegt und bleibt danach
   unverändert. Einsehbar für Superuser im Admin unter «Api tokens». Rotation: den Datensatz dort
   löschen und `./manage.py migrate` ausführen (legt ein neues Token an).
+* **Protokoll:** Jeder Aufruf wird mit Zeit, Methode, Pfad, Status und Client-IP (ohne Token)
+  protokolliert, einsehbar für Superuser im Admin unter «API-Zugriffe». Einträge älter als
+  90 Tage werden beim nächsten Aufruf gelöscht.
+* Antworten tragen `Cache-Control: no-store`. Die API nur über `https://` aufrufen.
 
 ```
 curl -H "Authorization: Bearer <token>" https://<host>/api/bills/1
