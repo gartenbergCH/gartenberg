@@ -24,12 +24,12 @@ Externe Systeme können die Datumsangaben eines Abos per Id abrufen.
 - **THEN** antwortet die API mit `404`
 
 ### Requirement: Basisdaten des Abos
-`GET /api/subscriptions/{id}` SHALL zusätzlich `end_date` (Enddatum), `notes` (Notizen, Text, leer als `""`) und `primary_member` (Hauptbezüger) liefern. `primary_member` MUST ein Objekt mit `id`, `first_name`, `last_name` und `email` sein oder `null`, wenn das Abo keinen Hauptbezüger hat. `end_date` MUST als `YYYY-MM-DD` oder `null` ausgegeben werden.
+`GET /api/subscriptions/{id}` SHALL zusätzlich `end_date` (Enddatum), `notes` (Notizen, Text, leer als `""`) und `primary_member` (Hauptbezüger) liefern. `primary_member` MUST ein Objekt mit `id`, `first_name`, `last_name`, `email`, `addr_street`, `addr_zipcode`, `addr_location` und `notes` (Bemerkungen zum Mitglied, leer als `""`) sein oder `null`, wenn das Abo keinen Hauptbezüger hat. `end_date` MUST als `YYYY-MM-DD` oder `null` ausgegeben werden.
 
 #### Scenario: Abo mit Hauptbezüger
-- **GIVEN** ein Abo mit Hauptbezüger, Enddatum und Notiz
+- **GIVEN** ein Abo mit Hauptbezüger, Enddatum und Notiz; das Mitglied hat Adresse und Bemerkung
 - **WHEN** es mit gültigem Token abgerufen wird
-- **THEN** enthält die Antwort `200` `end_date`, `notes` und `primary_member` mit `id`, `first_name`, `last_name`, `email`
+- **THEN** enthält die Antwort `200` `end_date`, `notes` und `primary_member` mit `id`, `first_name`, `last_name`, `email`, `addr_street`, `addr_zipcode`, `addr_location` und `notes`
 
 #### Scenario: Abo ohne Hauptbezüger und Enddatum
 - **GIVEN** ein Abo ohne Hauptbezüger, ohne Enddatum und ohne Notiz
@@ -37,12 +37,17 @@ Externe Systeme können die Datumsangaben eines Abos per Id abrufen.
 - **THEN** sind `primary_member` und `end_date` `null` und `notes` ist `""`
 
 ### Requirement: Bestandteile des Abos
-`GET /api/subscriptions/{id}` SHALL ein Feld `parts` liefern: eine Liste aller Bestandteile des Abos. Jeder Eintrag MUST `type` (Objekt mit `id` und `name` des Bestandteil-Typs), `activation_date`, `cancellation_date` und `deactivation_date` enthalten; nicht gesetzte Daten als `null`. Hat das Abo keine Bestandteile, MUST `parts` eine leere Liste sein.
+`GET /api/subscriptions/{id}` SHALL ein Feld `parts` liefern: eine Liste aller Bestandteile des Abos. Jeder Eintrag MUST `type` (Objekt mit `id`, `name` und `category` des Bestandteil-Typs), `activation_date`, `cancellation_date` und `deactivation_date` enthalten; nicht gesetzte Daten als `null`. `category` MUST der Name der Abo-Kategorie des Typs sein, `""`, wenn der Typ keiner Kategorie zugeordnet ist. Hat das Abo keine Bestandteile, MUST `parts` eine leere Liste sein.
 
 #### Scenario: Probe- und regulärer Bestandteil
-- **GIVEN** ein Abo mit einem Probe-Bestandteil und einem später aktivierten regulären Bestandteil
+- **GIVEN** ein Abo mit einem Probe-Bestandteil und einem später aktivierten regulären Bestandteil, beide der Kategorie "Gemüse"
 - **WHEN** es abgerufen wird
-- **THEN** enthält `parts` beide Einträge mit Typ-Id, Typ-Name und ihren drei Daten
+- **THEN** enthält `parts` beide Einträge mit Typ-Id, Typ-Name, Kategorie `Gemüse` und ihren drei Daten
+
+#### Scenario: Typ ohne Kategorie
+- **GIVEN** ein Bestandteil, dessen Typ keiner Kategorie zugeordnet ist
+- **WHEN** das Abo abgerufen wird
+- **THEN** ist `category` `""`
 
 #### Scenario: Abo ohne Bestandteile
 - **GIVEN** ein Abo ohne Bestandteile
@@ -50,12 +55,12 @@ Externe Systeme können die Datumsangaben eines Abos per Id abrufen.
 - **THEN** ist `parts` eine leere Liste
 
 ### Requirement: Rechnungen am Abo
-`GET /api/subscriptions/{id}` SHALL ein Feld `bills` liefern: die Rechnungen des Hauptbezügers des Abos, jeweils mit `id`, `date` (Rechnungsdatum, `YYYY-MM-DD`), `paid` (Boolean) und `amount` (Zahl), aufsteigend nach Datum und Id sortiert. Hat das Abo keinen Hauptbezüger oder dieser keine Rechnungen, MUST `bills` eine leere Liste sein.
+`GET /api/subscriptions/{id}` SHALL ein Feld `bills` liefern: die Rechnungen des Hauptbezügers des Abos, jeweils mit denselben Feldern wie `GET /api/bills/{id}` (`id`, `date`, `paid`, `amount`, `member_id`, `published`, `open_amount`, `member`), aufsteigend nach Datum und Id sortiert. Hat das Abo keinen Hauptbezüger oder dieser keine Rechnungen, MUST `bills` eine leere Liste sein.
 
 #### Scenario: Offene und bezahlte Rechnung
-- **GIVEN** ein Abo, dessen Hauptbezüger eine bezahlte und eine offene Rechnung hat
+- **GIVEN** ein Abo, dessen Hauptbezüger eine bezahlte und eine offene, zugestellte Rechnung hat
 - **WHEN** das Abo abgerufen wird
-- **THEN** enthält `bills` beide Rechnungen mit `id`, `date`, `paid` und `amount`
+- **THEN** enthält `bills` beide Rechnungen mit `id`, `date`, `paid`, `amount`, `published`, `open_amount` und `member`
 
 #### Scenario: Rechnungen anderer Mitglieder
 - **GIVEN** eine Rechnung eines Mitglieds, das nicht Hauptbezüger des Abos ist
@@ -66,3 +71,11 @@ Externe Systeme können die Datumsangaben eines Abos per Id abrufen.
 - **GIVEN** ein Abo ohne Hauptbezüger
 - **WHEN** es abgerufen wird
 - **THEN** ist `bills` eine leere Liste
+
+### Requirement: Registrierungsdaten des Abos
+`GET /api/subscriptions/{id}` SHALL zusätzlich `creation_date` (Erfassungsdatum, `YYYY-MM-DD` oder `null`, falls unbekannt), `start_date` (gewünschtes Startdatum, `YYYY-MM-DD`) und `depot` (Objekt mit `id` und `name` des Depots) liefern.
+
+#### Scenario: Registriertes Abo
+- **GIVEN** ein am 2026-11-02 erfasstes Abo mit gewünschtem Start am 2027-01-01 und Depot "Aarau"
+- **WHEN** es mit gültigem Token abgerufen wird
+- **THEN** enthält die Antwort `200` `creation_date: "2026-11-02"`, `start_date: "2027-01-01"` und `depot` mit Id und Name `Aarau`
