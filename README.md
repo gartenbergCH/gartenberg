@@ -32,10 +32,22 @@ Auf `/manage/subscription` lädt der Button «Export als CSV» die Datei `abos-Y
 JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist öffentlich unter
 `/api/openapi.json` abrufbar (keine interaktive Docs-Seite).
 
-* `GET /api/shares/{id}`: `paid_date`, `cancelled_date`, `termination_date`, `payback_date`
-* `GET /api/subscriptions/{id}`: `activation_date`, `cancellation_date`, `deactivation_date`
-* `GET /api/bills/{id}`: `paid`, `amount`
+* `GET /api/shares/{id}`: `paid_date`, `cancelled_date`, `termination_date`, `payback_date`, `notes`,
+  `member` (`id`, `first_name`, `last_name`, `email`)
+* `GET /api/subscriptions/{id}`: `activation_date`, `cancellation_date`, `deactivation_date`, `end_date`,
+  `notes`, `primary_member` (wie `member`), `parts` (Bestandteile mit `type` {`id`, `name`} und den drei Daten),
+  `bills` (Rechnungen des Hauptbezügers)
+* `GET /api/bills/{id}`: `date`, `paid`, `amount`, `member_id`
+* **Listen** mit denselben Feldern pro Eintrag, Antwort `{"items": [...], "count": <Gesamtzahl>}`:
+  * `GET /api/subscriptions?cancelled_since=YYYY-MM-DD` / `?created_since=YYYY-MM-DD`
+  * `GET /api/shares?cancelled_since=YYYY-MM-DD`
+  * `GET /api/bills?paid=false` / `?member_id=…` / `?since=YYYY-MM-DD`
+  * Batch: `?ids=1,2,3` (höchstens 100, unbekannte Ids fehlen im Ergebnis); mit Filtern kombinierbar (UND)
+  * Ohne Filter und ohne `ids` antwortet die API mit `422`. Paginierung mit `limit` (Standard 100,
+    höchstens 500) und `offset`; die Liste ist vollständig, wenn `offset + len(items) >= count`.
 * Nicht gesetzte Daten sind `null`, eine unbekannte Id ergibt `404`, fehlendes/falsches Token `401`.
+* **Personenbezogene Daten:** Namen, E-Mail-Adressen und Notizen sind über das Token abrufbar. Das Token
+  daher wie ein Passwort behandeln.
 * **Token:** wird beim ersten `migrate` (Containerstart) automatisch angelegt und bleibt danach
   unverändert. Einsehbar für Superuser im Admin unter «Api tokens». Rotation: den Datensatz dort
   löschen und `./manage.py migrate` ausführen (legt ein neues Token an).
@@ -46,6 +58,7 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
 
 ```
 curl -H "Authorization: Bearer <token>" https://<host>/api/bills/1
+curl -H "Authorization: Bearer <token>" "https://<host>/api/bills?paid=false&limit=50"
 ```
 
 ### Brute-Force-Schutz (django-axes)

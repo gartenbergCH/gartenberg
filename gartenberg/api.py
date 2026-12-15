@@ -4,13 +4,17 @@ import functools
 import ipaddress
 import logging
 import secrets
+from typing import Annotated
 
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import never_cache
 from juntagrico.entity.member import Share
 from juntagrico.entity.subs import Subscription
 from juntagrico_billing.models.bill import Bill
-from ninja import NinjaAPI, Schema
+from ninja import Field, NinjaAPI, Query, Schema
+from ninja.errors import HttpError
+from ninja.pagination import LimitOffsetPagination, paginate
 from ninja.security import HttpBearer
 
 from .auth import client_ip
@@ -27,12 +31,41 @@ class BearerAuth(HttpBearer):
         return None
 
 
+class MemberOut(Schema):
+    id: int
+    first_name: str
+    last_name: str
+    email: str
+
+
 class ShareOut(Schema):
     id: int
     paid_date: datetime.date | None = None
     cancelled_date: datetime.date | None = None
     termination_date: datetime.date | None = None
     payback_date: datetime.date | None = None
+    notes: str = ''
+    member: MemberOut
+
+
+class PartTypeOut(Schema):
+    id: int
+    name: str
+
+
+class PartOut(Schema):
+    type: PartTypeOut
+    activation_date: datetime.date | None = None
+    cancellation_date: datetime.date | None = None
+    deactivation_date: datetime.date | None = None
+
+
+class BillOut(Schema):
+    id: int
+    date: datetime.date = Field(alias='bill_date')
+    paid: bool
+    amount: float
+    member_id: int
 
 
 class SubscriptionOut(Schema):
@@ -40,6 +73,20 @@ class SubscriptionOut(Schema):
     activation_date: datetime.date | None = None
     cancellation_date: datetime.date | None = None
     deactivation_date: datetime.date | None = None
+    end_date: datetime.date | None = None
+    notes: str = ''
+    primary_member: MemberOut | None = None
+    parts: list[PartOut]
+    bills: list[BillOut]
+
+    @staticmethod
+    def resolve_parts(obj):
+        # Aus dem Prefetch sortieren, damit keine weitere Abfrage entsteht
+        return sorted(obj.parts.all(), key=lambda part: (part.activation_date or datetime.date.max, part.id))
+
+    @staticmethod
+    def resolve_bills(obj):
+        return list(obj.primary_member.bills.all()) if obj.primary_member else []
 
 
 class ErrorOut(Schema):
@@ -47,12 +94,17 @@ class ErrorOut(Schema):
 
 
 ERRORS = {401: ErrorOut, 404: ErrorOut}
+LIST_ERRORS = {401: ErrorOut, 422: ErrorOut}
+MAX_IDS = 100
+MAX_LIMIT = 500
 
 
-class BillOut(Schema):
-    id: int
-    paid: bool
-    amount: float
+class BoundedLimitOffsetPagination(LimitOffsetPagination):
+    """Wie LimitOffsetPagination, lehnt aber ein zu grosses `limit` mit 422 ab, statt es still zu kürzen."""
+
+    class Input(Schema):
+        limit: int = Field(100, ge=1, le=MAX_LIMIT, description='Einträge pro Seite (höchstens 500)')
+        offset: int = Field(0, ge=0, description='Anzahl zu überspringender Einträge')
 
 
 api = NinjaAPI(
@@ -94,14 +146,72 @@ api.add_decorator(log_access, mode='view')
 api.add_decorator(never_cache, mode='view')
 
 
+def _parse_ids(ids):
+    """Wandelt `ids=1,2,3` in Ints um; ungültig oder zu viele ergibt 422."""
+    try:
+        values = [int(part) for part in ids.split(',')]
+    except ValueError:
+        raise HttpError(422, 'ids muss eine kommagetrennte Liste von Zahlen sein') from None
+    if len(values) > MAX_IDS:
+        raise HttpError(422, f'ids darf höchstens {MAX_IDS} Einträge enthalten')
+    return values
+
+
+def _filtered(queryset, ids, **filters):
+    """Wendet `ids` und die gesetzten Filter an; ohne jede Einschränkung 422."""
+    active = {lookup: value for lookup, value in filters.items() if value is not None}
+    if ids is None and not active:
+        raise HttpError(422, 'Mindestens ein Filter oder ids ist nötig')
+    if ids is not None:
+        queryset = queryset.filter(pk__in=_parse_ids(ids))
+    return queryset.filter(**active).order_by('id')
+
+
+def _shares():
+    return Share.objects.select_related('member')
+
+
+def _subscriptions():
+    bills = Prefetch('primary_member__bills', queryset=Bill.objects.order_by('bill_date', 'id'))
+    return Subscription.objects.select_related('primary_member').prefetch_related('parts__type', bills)
+
+
+IDS_HELP = 'Kommagetrennte Ids (höchstens 100); unbekannte Ids werden ausgelassen'
+
+
+@api.get('/shares', response={200: list[ShareOut], **LIST_ERRORS}, summary='Anteilscheine auflisten')
+@paginate(BoundedLimitOffsetPagination)
+def list_shares(request, ids: Annotated[str | None, Query(description=IDS_HELP)] = None,
+                cancelled_since: Annotated[datetime.date | None, Query(description='Gekündigt am oder nach diesem Datum (YYYY-MM-DD)')] = None):
+    return _filtered(_shares(), ids, cancelled_date__gte=cancelled_since)
+
+
 @api.get('/shares/{id}', response={200: ShareOut, **ERRORS}, summary='Daten eines Anteilscheins')
 def get_share(request, id: int):
-    return get_object_or_404(Share, pk=id)
+    return get_object_or_404(_shares(), pk=id)
+
+
+@api.get('/subscriptions', response={200: list[SubscriptionOut], **LIST_ERRORS}, summary='Abos auflisten')
+@paginate(BoundedLimitOffsetPagination)
+def list_subscriptions(request, ids: Annotated[str | None, Query(description=IDS_HELP)] = None,
+                       cancelled_since: Annotated[datetime.date | None, Query(description='Gekündigt am oder nach diesem Datum (YYYY-MM-DD)')] = None,
+                       created_since: Annotated[datetime.date | None, Query(description='Erstellt am oder nach diesem Datum (YYYY-MM-DD)')] = None):
+    return _filtered(_subscriptions(), ids, cancellation_date__gte=cancelled_since,
+                     creation_date__gte=created_since)
 
 
 @api.get('/subscriptions/{id}', response={200: SubscriptionOut, **ERRORS}, summary='Daten eines Abos')
 def get_subscription(request, id: int):
-    return get_object_or_404(Subscription, pk=id)
+    return get_object_or_404(_subscriptions(), pk=id)
+
+
+@api.get('/bills', response={200: list[BillOut], **LIST_ERRORS}, summary='Rechnungen auflisten')
+@paginate(BoundedLimitOffsetPagination)
+def list_bills(request, ids: Annotated[str | None, Query(description=IDS_HELP)] = None,
+               paid: Annotated[bool | None, Query(description='Nur bezahlte (true) oder offene (false) Rechnungen')] = None,
+               member_id: Annotated[int | None, Query(description='Nur Rechnungen dieses Mitglieds')] = None,
+               since: Annotated[datetime.date | None, Query(description='Rechnungsdatum am oder nach diesem Datum (YYYY-MM-DD)')] = None):
+    return _filtered(Bill.objects.all(), ids, paid=paid, member_id=member_id, bill_date__gte=since)
 
 
 @api.get('/bills/{id}', response={200: BillOut, **ERRORS}, summary='Daten einer Rechnung')
