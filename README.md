@@ -27,6 +27,23 @@ Auf `/manage/subscription` lädt der Button «Export als CSV» die Datei `abos-Y
 * Exportiert werden immer alle aktiven Abos, unabhängig vom Filter der Tabelle im Browser.
 * Berechtigung wie die Seite selbst (Recht «Abo ansehen/ändern/filtern»).
 
+### Schreibgeschützte API
+
+JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist öffentlich unter
+`/api/openapi.json` abrufbar (keine interaktive Docs-Seite).
+
+* `GET /api/shares/{id}`: `paid_date`, `cancelled_date`, `termination_date`, `payback_date`
+* `GET /api/subscriptions/{id}`: `activation_date`, `cancellation_date`, `deactivation_date`
+* `GET /api/bills/{id}`: `paid`, `amount`
+* Nicht gesetzte Daten sind `null`, eine unbekannte Id ergibt `404`, fehlendes/falsches Token `401`.
+* **Token:** wird beim ersten `migrate` (Containerstart) automatisch angelegt und bleibt danach
+  unverändert. Einsehbar für Superuser im Admin unter «Api tokens». Rotation: den Datensatz dort
+  löschen und `./manage.py migrate` ausführen (legt ein neues Token an).
+
+```
+curl -H "Authorization: Bearer <token>" https://<host>/api/bills/1
+```
+
 ### Brute-Force-Schutz (django-axes)
 
 Nach 5 fehlgeschlagenen Logins wird die IP-Adresse für 30 Minuten gesperrt. Das gilt für das Mitglieder-Login

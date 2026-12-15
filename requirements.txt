@@ -8,6 +8,7 @@ django-axes==9.1.0  # sperrt IPs nach fehlgeschlagenen Logins (Brute-Force-Schut
 juntagrico-assignment-request==2.0.1
 juntagrico-billing==2.1.1
 juntagrico-pg==2.0.1  # SQL-Konsole, standardmässig deaktiviert (siehe README)
+django-ninja==1.8.0  # schreibgeschützte JSON-API mit OpenAPI-Schema (siehe README)
 
 # requests wird von juntagrico-billing (util/bexio_api.py) benutzt und von dessen Release 2.0.1
 # auch deklariert; der Pin bleibt hier, damit Dependabot Upgrades weiterhin über die CI führt.

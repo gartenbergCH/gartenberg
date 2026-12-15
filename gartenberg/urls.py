@@ -15,12 +15,15 @@ Including another URLconf
 from django.urls import include, re_path, path
 from django.contrib import admin
 
+from gartenberg.api import api
 from gartenberg.views import (
     SubscriptionExportView, job_participants, email_write, email_count_recipients,
 )
 
 urlpatterns = [
     re_path(r'^admin/', admin.site.urls),
+    # Schreibgeschützte JSON-API (Bearer-Token), OpenAPI unter /api/openapi.json
+    path('api/', api.urls),
     # GartenBerg-eigene Seiten vor dem juntagrico-Catch-all (r'^')
     path('einsatzliste/', job_participants, name='job-participants'),
     # CSV-Export der Abo-Übersicht

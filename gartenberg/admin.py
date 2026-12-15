@@ -3,7 +3,7 @@ from django.contrib import admin
 from juntagrico.entity.subtypes import SubscriptionType
 from juntagrico.util import addons
 
-from .models import EmailAuditLog, SubscriptionTypeProductSize
+from .models import ApiToken, EmailAuditLog, SubscriptionTypeProductSize
 
 
 class SubscriptionTypeProductSizeInline(admin.TabularInline):
@@ -31,3 +31,25 @@ class EmailAuditLogAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+@admin.register(ApiToken)
+class ApiTokenAdmin(admin.ModelAdmin):
+    """Token nur lesen (Superuser); Rotation: Datensatz löschen und `migrate` ausführen."""
+    list_display = ('__str__', 'token')
+    readonly_fields = ('token', 'created')
+
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
