@@ -314,6 +314,8 @@ class ListTest(SubscriptionTestBase):
     def test_invalid_ids_are_422(self):
         self.assertEqual(self.get('/api/bills?ids=1,abc').status_code, 422)
         self.assertEqual(self.get('/api/bills?ids=').status_code, 422)
+        self.assertEqual(self.get('/api/bills?ids=1,,2').status_code, 422)
+        self.assertEqual(self.get('/api/bills?ids=1,').status_code, 422)
         too_many = ','.join(str(i) for i in range(101))
         self.assertEqual(self.get(f'/api/bills?ids={too_many}').status_code, 422)
         self.assertEqual(self.get('/api/bills?ids=' + ','.join(str(i) for i in range(100))).status_code, 200)
