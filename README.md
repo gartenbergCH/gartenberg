@@ -35,18 +35,21 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
 * `GET /api/shares/{id}`: `paid_date`, `cancelled_date`, `termination_date`, `payback_date`, `notes`,
   `member` (`id`, `first_name`, `last_name`, `email`)
 * `GET /api/subscriptions/{id}`: `activation_date`, `cancellation_date`, `deactivation_date`, `end_date`,
-  `notes`, `primary_member` (wie `member`), `parts` (Bestandteile mit `type` {`id`, `name`} und den drei Daten),
-  `bills` (Rechnungen des Hauptbezügers)
-* `GET /api/bills/{id}`: `date`, `paid`, `amount`, `member_id`
+  `creation_date`, `start_date`, `depot` {`id`, `name`}, `notes`, `primary_member` (wie `member`, zusätzlich
+  `addr_street`, `addr_zipcode`, `addr_location`, `notes`), `parts` (Bestandteile mit `type` {`id`, `name`,
+  `category`} und den drei Daten), `bills` (Rechnungen des Hauptbezügers)
+* `GET /api/bills/{id}`: `date`, `paid`, `published` (zugestellt), `amount`, `open_amount` (Betrag minus
+  Zahlungen), `member_id`, `member`
 * **Listen** mit denselben Feldern pro Eintrag, Antwort `{"items": [...], "count": <Gesamtzahl>}`:
-  * `GET /api/subscriptions?cancelled_since=YYYY-MM-DD` / `?created_since=YYYY-MM-DD`
-  * `GET /api/shares?cancelled_since=YYYY-MM-DD`
-  * `GET /api/bills?paid=false` / `?member_id=…` / `?since=YYYY-MM-DD`
+  * `GET /api/subscriptions?cancelled_since=YYYY-MM-DD` / `?created_since=YYYY-MM-DD` /
+    `?not_deactivated_before=YYYY-MM-DD` (Deaktivierung leer oder ab Datum) / `?part_type_name_contains=probe`
+  * `GET /api/shares?cancelled_since=YYYY-MM-DD` / `?not_paid_back_before=YYYY-MM-DD` (Rückzahlung leer oder ab Datum)
+  * `GET /api/bills?paid=false` / `?member_id=…` / `?since=YYYY-MM-DD` / `?until=YYYY-MM-DD` / `?published=true`
   * Batch: `?ids=1,2,3` (höchstens 100, unbekannte Ids fehlen im Ergebnis); mit Filtern kombinierbar (UND)
   * Ohne Filter und ohne `ids` antwortet die API mit `422`. Paginierung mit `limit` (Standard 100,
     höchstens 500) und `offset`; die Liste ist vollständig, wenn `offset + len(items) >= count`.
 * Nicht gesetzte Daten sind `null`, eine unbekannte Id ergibt `404`, fehlendes/falsches Token `401`.
-* **Personenbezogene Daten:** Namen, E-Mail-Adressen und Notizen sind über das Token abrufbar. Das Token
+* **Personenbezogene Daten:** Namen, E-Mail-Adressen, Adressen und Notizen sind über das Token abrufbar. Das Token
   daher wie ein Passwort behandeln.
 * **Token:** wird beim ersten `migrate` (Containerstart) automatisch angelegt und bleibt danach
   unverändert. Einsehbar für Superuser im Admin unter «Api tokens». Rotation: den Datensatz dort
@@ -59,6 +62,8 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
 ```
 curl -H "Authorization: Bearer <token>" https://<host>/api/bills/1
 curl -H "Authorization: Bearer <token>" "https://<host>/api/bills?paid=false&limit=50"
+# Mahnkandidaten: offen, zugestellt, mindestens 30 Tage alt
+curl -H "Authorization: Bearer <token>" "https://<host>/api/bills?paid=false&published=true&until=2026-11-15"
 ```
 
 ### Brute-Force-Schutz (django-axes)

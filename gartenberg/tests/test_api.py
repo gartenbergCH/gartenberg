@@ -10,7 +10,9 @@ from juntagrico.entity.location import Location
 from juntagrico.entity.member import Member, Share
 from juntagrico.entity.subs import Subscription, SubscriptionPart
 from juntagrico.entity.subtypes import SubscriptionBundle, SubscriptionType
+from juntagrico.entity.subtypes import SubscriptionCategory
 from juntagrico_billing.models.bill import Bill, BusinessYear
+from juntagrico_billing.models.payment import Payment, PaymentType
 
 from gartenberg.models import ApiAccessLog, ApiToken, create_api_token
 
@@ -125,6 +127,17 @@ def member_json(member):
     return {'id': member.id, 'first_name': member.first_name, 'last_name': member.last_name, 'email': member.email}
 
 
+def member_detail_json(member):
+    return {**member_json(member), 'addr_street': member.addr_street, 'addr_zipcode': member.addr_zipcode,
+            'addr_location': member.addr_location, 'notes': member.notes}
+
+
+def bill_json(bill, **extra):
+    return {'id': bill.id, 'date': bill.bill_date.isoformat(), 'paid': bill.paid, 'amount': bill.amount,
+            'member_id': bill.member_id, 'published': bill.published, 'open_amount': bill.amount,
+            'member': member_json(bill.member), **extra}
+
+
 class ShareApiTest(ApiTestBase):
     def test_all_dates(self):
         share = Share.objects.create(
@@ -153,7 +166,8 @@ class SubscriptionTestBase(ApiTestBase):
         super().setUpTestData()
         cls.depot = Depot.objects.create(name='Aarau', weekday=2, location=Location.objects.create(name='Hof'))
         cls.year = BusinessYear.objects.create(name='2026', start_date=D(2026, 1, 1), end_date=D(2026, 12, 31))
-        bundle = SubscriptionBundle.objects.create(long_name='Paket')
+        cls.category = SubscriptionCategory.objects.create(name='Gemüse')
+        bundle = SubscriptionBundle.objects.create(long_name='Paket', category=cls.category)
         cls.trial = SubscriptionType.objects.create(
             name='Probeabo', bundle=bundle, required_assignments=0, price=10)
         cls.regular = SubscriptionType.objects.create(
@@ -177,9 +191,19 @@ class SubscriptionTestBase(ApiTestBase):
 class SubscriptionApiTest(SubscriptionTestBase):
     def test_active(self):
         sub = self.sub(activation_date=D(2026, 3, 1))
+        Subscription.objects.filter(pk=sub.pk).update(creation_date=None)
         self.assertEqual(self.get(f'/api/subscriptions/{sub.id}').json(), {
             'id': sub.id, 'activation_date': '2026-03-01', 'cancellation_date': None, 'deactivation_date': None,
-            'end_date': None, 'notes': '', 'primary_member': None, 'parts': [], 'bills': []})
+            'end_date': None, 'creation_date': None, 'start_date': '2026-03-01',
+            'depot': {'id': self.depot.id, 'name': 'Aarau'}, 'notes': '', 'primary_member': None, 'parts': [],
+            'bills': []})
+
+    def test_registration_fields(self):
+        sub = self.sub(start_date=D(2027, 1, 1))
+        Subscription.objects.filter(pk=sub.pk).update(creation_date=D(2026, 11, 2))
+        data = self.get(f'/api/subscriptions/{sub.id}').json()
+        self.assertEqual((data['creation_date'], data['start_date']), ('2026-11-02', '2027-01-01'))
+        self.assertEqual(data['depot'], {'id': self.depot.id, 'name': 'Aarau'})
 
     def test_cancelled_and_deactivated(self):
         sub = self.sub(activation_date=D(2026, 3, 1), cancellation_date=D(2026, 5, 1),
@@ -192,8 +216,19 @@ class SubscriptionApiTest(SubscriptionTestBase):
     def test_primary_member_and_notes(self):
         sub = self.sub(activation_date=D(2026, 3, 1), primary_member=self.member, notes='Kündigung per Mail')
         data = self.get(f'/api/subscriptions/{sub.id}').json()
-        self.assertEqual(data['primary_member'], member_json(self.member))
+        self.assertEqual(data['primary_member'], member_detail_json(self.member))
+        self.assertEqual(data['primary_member']['addr_location'], 'Aarau')
         self.assertEqual(data['notes'], 'Kündigung per Mail')
+
+    def test_primary_member_has_address_and_notes_but_others_not(self):
+        Member.objects.filter(pk=self.member.pk).update(notes='Wunsch: Mittwoch')
+        member = Member.objects.get(pk=self.member.pk)
+        sub = self.sub(activation_date=D(2026, 3, 1), primary_member=member)
+        share = Share.objects.create(member=member)
+        bill = self.bill(amount=1)
+        self.assertEqual(self.get(f'/api/subscriptions/{sub.id}').json()['primary_member']['notes'], 'Wunsch: Mittwoch')
+        self.assertEqual(self.get(f'/api/shares/{share.id}').json()['member'], member_json(member))
+        self.assertEqual(self.get(f'/api/bills/{bill.id}').json()['member'], member_json(member))
 
     def test_parts_sorted_by_activation(self):
         sub = self.sub(activation_date=D(2026, 3, 1))
@@ -203,10 +238,18 @@ class SubscriptionApiTest(SubscriptionTestBase):
             deactivation_date=D(2026, 3, 31))
         parts = self.get(f'/api/subscriptions/{sub.id}').json()['parts']
         self.assertEqual(parts, [
-            {'type': {'id': self.trial.id, 'name': 'Probeabo'}, 'activation_date': '2026-03-01',
+            {'type': {'id': self.trial.id, 'name': 'Probeabo', 'category': 'Gemüse'}, 'activation_date': '2026-03-01',
              'cancellation_date': '2026-03-20', 'deactivation_date': '2026-03-31'},
-            {'type': {'id': self.regular.id, 'name': 'Gemüse'}, 'activation_date': '2026-04-01',
+            {'type': {'id': self.regular.id, 'name': 'Gemüse', 'category': 'Gemüse'}, 'activation_date': '2026-04-01',
              'cancellation_date': None, 'deactivation_date': None}])
+
+    def test_part_type_without_category(self):
+        type_ = SubscriptionType.objects.create(
+            name='Ohne', bundle=SubscriptionBundle.objects.create(long_name='Lose'), required_assignments=0, price=1)
+        sub = self.sub(activation_date=D(2026, 3, 1))
+        SubscriptionPart.objects.create(subscription=sub, type=type_, activation_date=D(2026, 3, 1))
+        part = self.get(f'/api/subscriptions/{sub.id}').json()['parts'][0]
+        self.assertEqual(part['type']['category'], '')
 
     def test_bills_of_primary_member_only(self):
         other = Member.objects.create(
@@ -218,8 +261,8 @@ class SubscriptionApiTest(SubscriptionTestBase):
         self.bill(member=other, amount=5)
         bills = self.get(f'/api/subscriptions/{sub.id}').json()['bills']
         self.assertEqual(bills, [
-            {'id': early.id, 'date': '2026-09-01', 'paid': True, 'amount': 120.5, 'member_id': self.member.id},
-            {'id': late.id, 'date': '2026-10-01', 'paid': False, 'amount': 10.0, 'member_id': self.member.id}])
+            bill_json(early), bill_json(late)])
+        self.assertEqual(bills[0]['published'], False)
 
     def test_no_primary_member_has_no_bills(self):
         self.bill(amount=10)
@@ -230,12 +273,25 @@ class SubscriptionApiTest(SubscriptionTestBase):
 class BillApiTest(SubscriptionTestBase):
     def test_paid(self):
         bill = self.bill(amount=120.5, paid=True, bill_date=D(2026, 11, 2))
-        self.assertEqual(self.get(f'/api/bills/{bill.id}').json(), {
-            'id': bill.id, 'date': '2026-11-02', 'paid': True, 'amount': 120.5, 'member_id': self.member.id})
+        self.assertEqual(self.get(f'/api/bills/{bill.id}').json(), bill_json(bill))
 
     def test_open(self):
         bill = self.bill(amount=10)
         self.assertIs(self.get(f'/api/bills/{bill.id}').json()['paid'], False)
+
+    def test_published_and_open_amount(self):
+        bill = self.bill(amount=120.5, published=True)
+        data = self.get(f'/api/bills/{bill.id}').json()
+        self.assertEqual((data['published'], data['amount'], data['open_amount']), (True, 120.5, 120.5))
+        payment_type = PaymentType.objects.create(name='Bank', booking_account='1000')
+        for amount in (50.0, 20.25):
+            Payment.objects.create(bill=bill, type=payment_type, paid_date=D(2026, 9, 5), amount=amount)
+        data = self.get(f'/api/bills/{bill.id}').json()
+        self.assertEqual((data['amount'], data['open_amount']), (120.5, 50.25))
+
+    def test_not_published(self):
+        bill = self.bill(amount=10)
+        self.assertIs(self.get(f'/api/bills/{bill.id}').json()['published'], False)
 
 
 class ListTest(SubscriptionTestBase):
@@ -277,6 +333,55 @@ class ListTest(SubscriptionTestBase):
         self.bill(amount=1)
         item = self.get('/api/subscriptions?cancelled_since=2026-11-01').json()['items'][0]
         self.assertEqual(item, self.get(f'/api/subscriptions/{sub.id}').json())
+
+    def test_subscriptions_not_deactivated_before(self):
+        open_ = self.sub(activation_date=D(2026, 1, 1))
+        later = self.sub(activation_date=D(2026, 1, 1), cancellation_date=D(2026, 5, 1),
+                         deactivation_date=D(2026, 12, 31), end_date=D(2026, 12, 31))
+        self.sub(activation_date=D(2026, 1, 1), cancellation_date=D(2026, 5, 1),
+                 deactivation_date=D(2026, 6, 30), end_date=D(2026, 6, 30))
+        self.assertEqual(self.ids('/api/subscriptions?not_deactivated_before=2026-12-01'), [open_.id, later.id])
+
+    def test_subscriptions_part_type_name_contains(self):
+        trial = self.sub(activation_date=D(2026, 1, 1))
+        SubscriptionPart.objects.create(subscription=trial, type=self.trial, activation_date=D(2026, 1, 1))
+        SubscriptionPart.objects.create(subscription=trial, type=self.trial, activation_date=D(2026, 2, 1))
+        regular = self.sub(activation_date=D(2026, 1, 1))
+        SubscriptionPart.objects.create(subscription=regular, type=self.regular, activation_date=D(2026, 1, 1))
+        response = self.get('/api/subscriptions?part_type_name_contains=PROBE')
+        self.assertEqual([item['id'] for item in response.json()['items']], [trial.id])
+        self.assertEqual(response.json()['count'], 1)
+
+    def test_empty_part_type_name_is_422(self):
+        self.assertEqual(self.get('/api/subscriptions?part_type_name_contains=').status_code, 422)
+
+    def paid_back_share(self, payback_date):
+        return Share.objects.create(
+            member=self.member, paid_date=D(2025, 1, 1), cancelled_date=D(2025, 2, 1),
+            termination_date=D(2025, 12, 31), payback_date=payback_date)
+
+    def test_shares_not_paid_back_before(self):
+        open_ = Share.objects.create(member=self.member)
+        later = self.paid_back_share(D(2026, 12, 31))
+        self.paid_back_share(D(2026, 6, 30))
+        self.assertEqual(self.ids('/api/shares?not_paid_back_before=2026-12-01'), [open_.id, later.id])
+
+    def test_bills_until_includes_day_and_combines_with_since(self):
+        for day in (D(2026, 10, 1), D(2026, 11, 1), D(2026, 11, 20)):
+            self.bill(amount=1, bill_date=day)
+        self.assertEqual(len(self.ids('/api/bills?until=2026-11-01')), 2)
+        self.assertEqual(len(self.ids('/api/bills?since=2026-11-01&until=2026-11-01')), 1)
+
+    def test_bills_published_and_dunning_candidates(self):
+        today = timezone.localdate()
+        old, recent = today - datetime.timedelta(days=40), today - datetime.timedelta(days=10)
+        wanted = self.bill(amount=1, published=True, bill_date=old)
+        self.bill(amount=1, published=True, bill_date=recent)
+        self.bill(amount=1, bill_date=old)
+        self.bill(amount=1, published=True, paid=True, bill_date=old)
+        self.assertEqual(len(self.ids('/api/bills?published=true')), 3)
+        until = today - datetime.timedelta(days=30)
+        self.assertEqual(self.ids(f'/api/bills?paid=false&published=true&until={until}'), [wanted.id])
 
     def test_shares_cancelled_since(self):
         recent = Share.objects.create(member=self.member, cancelled_date=D(2026, 11, 10))
@@ -342,15 +447,20 @@ class ListTest(SubscriptionTestBase):
                 member = Member.objects.create(
                     first_name='M', last_name='N', email=f'm{Member.objects.count()}@e2e-test.local',
                     addr_street='x 1', addr_zipcode='5000', addr_location='Aarau', phone='1', confirmed=True)
-                self.bill(member=member, amount=1)
+                bill = self.bill(member=member, amount=1)
+                Payment.objects.create(bill=bill, type=self.payment_type, paid_date=D(2026, 9, 5), amount=0.5)
                 sub = self.sub(activation_date=D(2026, 1, 1), primary_member=member)
                 SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2026, 1, 1))
+        self.payment_type = PaymentType.objects.create(name='Bank', booking_account='1000')
+        urls = ('/api/subscriptions?created_since=2020-01-01', '/api/bills?paid=false')
         build(1)
         with CaptureQueriesContext(connection) as one:
-            self.get('/api/subscriptions?created_since=2020-01-01')
+            for url in urls:
+                self.get(url)
         build(5)
         with CaptureQueriesContext(connection) as many:
-            self.get('/api/subscriptions?created_since=2020-01-01')
+            for url in urls:
+                self.get(url)
         self.assertEqual(len(one), len(many))
 
     def test_openapi_describes_lists_and_new_fields(self):
@@ -360,3 +470,14 @@ class ListTest(SubscriptionTestBase):
         schemas = spec['components']['schemas']
         self.assertTrue({'primary_member', 'parts', 'bills'} <= set(schemas['SubscriptionOut']['properties']))
         self.assertIn('member', schemas['ShareOut']['properties'])
+
+        self.assertTrue({'creation_date', 'start_date', 'depot'} <= set(schemas['SubscriptionOut']['properties']))
+        self.assertTrue({'published', 'open_amount', 'member'} <= set(schemas['BillOut']['properties']))
+        self.assertIn('category', schemas['PartTypeOut']['properties'])
+        self.assertIn('addr_street', schemas['MemberDetailOut']['properties'])
+        self.assertNotIn('addr_street', schemas['MemberOut']['properties'])
+        params = {p['name'] for path, names in (
+            ('/api/subscriptions', None), ('/api/shares', None), ('/api/bills', None))
+            for p in spec['paths'][path]['get']['parameters']}
+        self.assertTrue({'not_deactivated_before', 'part_type_name_contains', 'not_paid_back_before', 'until',
+                         'published'} <= params)
