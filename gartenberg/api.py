@@ -4,6 +4,7 @@ import functools
 import ipaddress
 import logging
 import secrets
+import time
 from typing import Annotated
 
 from django.db.models import Prefetch, Q
@@ -160,9 +161,12 @@ def log_access(view):
     """Protokolliert jeden Aufruf mit Status (auch 401/404/422) und Client-IP, nie das Token."""
     @functools.wraps(view)
     def wrapper(request, *args, **kwargs):
+        start = time.perf_counter()
         response = view(request, *args, **kwargs)
+        duration_ms = round((time.perf_counter() - start) * 1000)
         try:
-            ApiAccessLog.record(request.method, request.path, response.status_code, _valid_ip(client_ip(request) or ''))
+            ApiAccessLog.record(request.method, request.path, response.status_code,
+                                _valid_ip(client_ip(request) or ''), duration_ms)
         except Exception:
             # Ein Fehler beim Protokollieren darf die Antwort nicht verhindern
             logger.exception('API-Zugriff konnte nicht protokolliert werden')

@@ -1,4 +1,5 @@
 import datetime
+from unittest import mock
 
 from django.contrib.auth.models import User
 from django.db import connection
@@ -91,6 +92,24 @@ class TokenTest(ApiTestBase):
         self.assertEqual(self.client.get('/admin/gartenberg/apitoken/add/').status_code, 403)
 
 
+    @override_settings(STORAGES={
+        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    })
+    def test_admin_shows_duration_and_keeps_entries_without_duration(self):
+        old = ApiAccessLog.record('GET', '/api/old-entry', 200, None)
+        new = ApiAccessLog.record('GET', '/api/new-entry', 200, None, 1234)
+        self._login('root@e2e-test.local', is_staff=True, is_superuser=True)
+        response = self.client.get('/admin/gartenberg/apiaccesslog/')
+        self.assertContains(response, '/api/old-entry')
+        self.assertContains(response, '/api/new-entry')
+        self.assertContains(response, '1234')
+        self.assertContains(response, 'Dauer (ms)')
+        detail = self.client.get(f'/admin/gartenberg/apiaccesslog/{old.pk}/change/')
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(self.client.get(f'/admin/gartenberg/apiaccesslog/{new.pk}/change/'), '1234')
+
+
 class AccessLogTest(ApiTestBase):
     def test_logs_success_and_failures_without_token(self):
         self.get('/api/shares/999999')
@@ -102,6 +121,25 @@ class AccessLogTest(ApiTestBase):
         self.assertEqual(logs[0].ip, '127.0.0.1')
         for log in logs:
             self.assertNotIn(self.token, str(log.__dict__))
+
+    def test_records_duration_for_all_outcomes(self):
+        self.get('/api/shares/999999')
+        self.get('/api/shares/1', token='falsch')
+        self.get('/api/shares/abc')
+        logs = ApiAccessLog.objects.all()
+        self.assertEqual({log.status for log in logs}, {404, 401, 422})
+        for log in logs:
+            self.assertIsNotNone(log.duration_ms)
+            self.assertGreaterEqual(log.duration_ms, 0)
+
+    def test_duration_is_measured_in_milliseconds(self):
+        with mock.patch('gartenberg.api.time.perf_counter', side_effect=[10.0, 10.25]):
+            self.get('/api/shares/999999')
+        self.assertEqual(ApiAccessLog.objects.get().duration_ms, 250)
+
+    def test_record_duration_is_optional(self):
+        self.assertIsNone(ApiAccessLog.record('GET', '/api/x', 200, None).duration_ms)
+        self.assertEqual(ApiAccessLog.record('GET', '/api/x', 200, None, 7).duration_ms, 7)
 
     def test_uses_last_forwarded_for_hop(self):
         self.client.get('/api/shares/1', HTTP_X_FORWARDED_FOR='1.2.3.4, 203.0.113.9')

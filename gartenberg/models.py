@@ -74,6 +74,9 @@ class ApiAccessLog(models.Model):
     path = models.CharField(max_length=200)
     status = models.PositiveSmallIntegerField()
     ip = models.GenericIPAddressField(null=True, blank=True)
+    duration_ms = models.PositiveIntegerField(
+        'Dauer (ms)', null=True, blank=True,
+        help_text='Verarbeitungsdauer der API-View in Millisekunden (ohne Middleware und Netzwerk).')
 
     class Meta:
         ordering = ['-timestamp']
@@ -84,9 +87,10 @@ class ApiAccessLog(models.Model):
         return f'{self.timestamp:%Y-%m-%d %H:%M} | {self.method} {self.path} | {self.status}'
 
     @classmethod
-    def record(cls, method, path, status, ip):
+    def record(cls, method, path, status, ip, duration_ms=None):
         cls.objects.filter(timestamp__lt=timezone.now() - cls.RETENTION).delete()
-        return cls.objects.create(method=method[:10], path=path[:200], status=status, ip=ip or None)
+        return cls.objects.create(method=method[:10], path=path[:200], status=status, ip=ip or None,
+                                  duration_ms=duration_ms)
 
 
 @receiver(post_migrate, dispatch_uid='gartenberg_create_api_token')

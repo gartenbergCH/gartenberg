@@ -58,10 +58,10 @@ class ApiTokenAdmin(admin.ModelAdmin):
 @admin.register(ApiAccessLog)
 class ApiAccessLogAdmin(admin.ModelAdmin):
     """Nur lesen (Superuser, enthält IP-Adressen); Einträge verfallen nach 90 Tagen von selbst."""
-    list_display = ('timestamp', 'method', 'path', 'status', 'ip')
+    list_display = ('timestamp', 'method', 'path', 'status', 'duration_ms', 'ip')
     list_filter = ('status',)
     search_fields = ('path', 'ip')
-    readonly_fields = ('timestamp', 'method', 'path', 'status', 'ip')
+    readonly_fields = ('timestamp', 'method', 'path', 'status', 'duration_ms', 'ip')
 
     def has_module_permission(self, request):
         return request.user.is_superuser
