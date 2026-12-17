@@ -1,0 +1,50 @@
+{% load i18n %}
+{% comment %}
+Hofprodukte Mengen Übersicht: Anzahl je Grösse aller Hofprodukte am Stichtag, über alle Depots.
+Die Zeilen sind bereits gezählt und sortiert (gartenberg/depot_lists.py, _hofprodukte_amount_context).
+{% endcomment %}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <title>Hofprodukte Mengen Übersicht</title>
+    <meta charset="utf-8">
+    <style>
+        {% include "./snippets/snippet_depotlist_style.css" %}
+        h1 { font-size: 24px; margin: 30px 0 10px 0; }
+        th, td { text-align: left; padding: 3px 5px 1px 5px; }
+        .count { width: 70px; text-align: right; }
+    </style>
+</head>
+
+<body>
+<div id="header_content" class="gendate">
+    {% trans "Erstellt am" %} {% now "d.m.Y H:i" %},
+    {% trans "Stichtag" %} {{ date|date:"d.m.Y" }}
+</div>
+<div id="footer_content">
+    {% for message in messages %}
+        <div class="message">{{ message }}</div>
+    {% endfor %}
+</div>
+
+<h1>Hofprodukte Mengen Übersicht</h1>
+<table cellspacing="0" class="width-100" repeat="1">
+    <thead>
+    <tr>
+        <th class="bottom-border">Produkt</th>
+        <th class="bottom-border">Produktgrösse</th>
+        <th class="bottom-border count">Anzahl</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for row in rows %}
+        <tr>
+            <td class="bottom-border">{{ row.product }}</td>
+            <td class="bottom-border">{{ row.size }}</td>
+            <td class="bottom-border count">{{ row.count }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</body>
+</html>

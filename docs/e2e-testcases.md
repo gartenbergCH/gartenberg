@@ -93,6 +93,9 @@ Assertions, sondern um einen schnellen Überblick, was grob getestet wird.
   (`/manage/subscription`); Download einer CSV-Datei `abos-YYYY-MM-DD.csv` mit UTF-8-BOM, der
   erwarteten Kopfzeile und je Zeile einer Abo-Id.
 - **Depot-Listen** (`test_admin_list.py`): Depot-Listen erzeugen und abrufen.
+- **Hofprodukte Mengen Übersicht** (`test_admin_list.py`): Nach dem Erzeugen ist die Liste in der
+  Listenübersicht verlinkt; das PDF enthält Titel, Stichtag und die Spalten Produkt, Produktgrösse und Anzahl,
+  aber kein Gemüse. Zählung und Sortierung sind in `gartenberg/tests/test_depot_lists.py` abgedeckt.
 - **Absenz auf der Depotliste** (`test_depot_list_absence.py`): Im Admin beim Abo eine Absenz
   (Abo-Unterbruch, z.B. Ferienstopp) erfassen; das Abo fehlt danach auf der Depotliste zum Stichtag,
   ein Abo ohne Absenz bleibt drauf. Der PDF-Inhalt wird mit `pypdf` geprüft.

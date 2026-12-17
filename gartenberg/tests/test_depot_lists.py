@@ -126,7 +126,7 @@ class DepotListsPerCategoryTest(TestCase):
             call_command('generate_depot_list', '--force', '--no-future')
         file_names = (
             'depotlist', 'depot_overview', 'amount_overview',
-            'depotlist_kartoffeln', 'depotlist_mehl', 'depotlist_alpkaese',
+            'depotlist_kartoffeln', 'depotlist_mehl', 'depotlist_alpkaese', 'amount_overview_hofprodukte',
         )
         for file_name in file_names:
             self.assertTrue(internal_storage.exists(f'{file_name}.pdf'), f'{file_name}.pdf wurde nicht erzeugt')
@@ -461,3 +461,162 @@ class DepotListProductSizeTest(TestCase):
         )
         with self.assertRaises(ValidationError):
             mapping.clean()
+
+
+@override_settings(DEPOT_LISTS=DEPOT_LISTS)
+class HofprodukteAmountOverviewTest(TestCase):
+    """Hofprodukte Mengen Übersicht: eine Zeile je Grösse der Hofprodukte (Produkt, Grösse, Anzahl),
+    gezählt wie auf den Produkt-Listen, sortiert nach Produkt und Grösse."""
+
+    STICHTAG = datetime.date(2026, 9, 16)
+    START = datetime.date(2026, 1, 1)
+
+    @classmethod
+    def setUpTestData(cls):
+        location = Location.objects.create(name='Hof')
+        cls.depot_a = Depot.objects.create(name='Depot A', weekday=2, location=location)
+        cls.depot_b = Depot.objects.create(name='Depot B', weekday=2, location=location)
+        cls.category = SubscriptionCategory.objects.create(name='Hofprodukte')
+        cls.types = {}
+        # Paket mit einer Grösse je Abo-Typ, Gemüse als Hauptprodukt
+        cls._product('Gemüse', ['Ganz'])
+        # Mehl: alle Grössen in einem Paket, Zuordnung je Abo-Typ (wie in der Produktion)
+        cls._product('Mehl', ['Weizen HW 3kg', 'Weizen HW 1kg', 'dinkel Ruch 3kg', 'Dinkel HW 1kg'], one_bundle=True)
+        cls._product('Kartoffeln', ['Festkochend 2.5kg'])
+        cls._product('Äpfel', ['Boskoop 2kg'])
+        cls._product('Glarner Alpkäse', ['Nidel 300g', 'AOP Bio 300g'], one_bundle=True)
+        unsichtbar = ProductSize.objects.get(product__name='Glarner Alpkäse', name='Nidel 300g')
+        unsichtbar.show_on_depot_list = False
+        unsichtbar.save()
+
+    @classmethod
+    def _product(cls, product_name, size_names, one_bundle=False):
+        product = SubscriptionProduct.objects.create(name=product_name)
+        bundle = SubscriptionBundle.objects.create(long_name=product_name, category=cls.category)
+        for size_name in size_names:
+            size = ProductSize.objects.create(name=size_name, product=product)
+            if not one_bundle:
+                bundle = SubscriptionBundle.objects.create(
+                    long_name=f'{product_name} {size_name}', category=cls.category,
+                )
+            SubscriptionBundleProductSize.objects.create(bundle=bundle, product_size=size)
+            sub_type = SubscriptionType.objects.create(name=size_name, bundle=bundle, required_assignments=0, price=1)
+            if one_bundle:
+                SubscriptionTypeProductSize.objects.create(subscription_type=sub_type, product_size=size)
+            cls.types[(product_name, size_name)] = sub_type
+
+    def _subscription(self, first_name, depot, parts, **part_dates):
+        member = Member.objects.create(
+            first_name=first_name, last_name='Testperson', email=f'{first_name.lower()}@e2e-test.local',
+            addr_street='Teststrasse 1', addr_zipcode='5000', addr_location='Aarau',
+            phone='079 000 00 00', confirmed=True, reachable_by_email=False,
+        )
+        subscription = Subscription.objects.create(depot=depot, activation_date=self.START, start_date=self.START)
+        SubscriptionPart.objects.create(
+            subscription=subscription, type=self.types[('Gemüse', 'Ganz')], activation_date=self.START,
+        )
+        for product_size in parts:
+            SubscriptionPart.objects.create(
+                subscription=subscription, type=self.types[product_size],
+                **(part_dates or {'activation_date': self.START}),
+            )
+        member.join_subscription(subscription, True)
+        return subscription
+
+    def _context(self, messages=()):
+        return {'date': self.STICHTAG, 'depots': [self.depot_a, self.depot_b], 'messages': list(messages)}
+
+    def _extra_context(self, messages=()):
+        return DEPOT_LISTS['amount_overview_hofprodukte']['extra_context'](self._context(messages))
+
+    def _counts(self):
+        return {(row['product'], row['size']): row['count'] for row in self._extra_context()['rows']}
+
+    def test_eine_zeile_je_sichtbarer_hofprodukte_groesse_sortiert(self):
+        rows = [(row['product'], row['size']) for row in self._extra_context()['rows']]
+        self.assertEqual(rows, [
+            ('Äpfel', 'Boskoop 2kg'),
+            ('Glarner Alpkäse', 'AOP Bio 300g'),
+            ('Kartoffeln', 'Festkochend 2.5kg'),
+            ('Mehl', 'Dinkel HW 1kg'),
+            ('Mehl', 'dinkel Ruch 3kg'),
+            ('Mehl', 'Weizen HW 1kg'),
+            ('Mehl', 'Weizen HW 3kg'),
+        ])
+
+    def test_groesse_ohne_bezug_hat_anzahl_null(self):
+        self.assertEqual(set(self._counts().values()), {0})
+
+    def test_summe_ueber_depots_und_bestandteile(self):
+        weizen_1kg = ('Mehl', 'Weizen HW 1kg')
+        self._subscription('Anna', self.depot_a, [weizen_1kg, weizen_1kg, ('Kartoffeln', 'Festkochend 2.5kg')])
+        self._subscription('Beat', self.depot_a, [weizen_1kg])
+        self._subscription('Cleo', self.depot_b, [weizen_1kg, ('Mehl', 'Weizen HW 3kg')])
+        counts = self._counts()
+        self.assertEqual(counts[weizen_1kg], 4)
+        self.assertEqual(counts[('Mehl', 'Weizen HW 3kg')], 1)
+        self.assertEqual(counts[('Mehl', 'Dinkel HW 1kg')], 0)
+        self.assertEqual(counts[('Kartoffeln', 'Festkochend 2.5kg')], 1)
+
+    def test_nicht_aktive_bestandteile_und_absenzen_zaehlen_nicht(self):
+        weizen_1kg = ('Mehl', 'Weizen HW 1kg')
+        self._subscription('Bestellt', self.depot_a, [weizen_1kg], activation_date=None)
+        self._subscription(
+            'Deaktiviert', self.depot_a, [weizen_1kg], activation_date=self.START,
+            cancellation_date=self.STICHTAG - datetime.timedelta(days=10),
+            deactivation_date=self.STICHTAG - datetime.timedelta(days=1),
+        )
+        abwesend = self._subscription('Abwesend', self.depot_a, [weizen_1kg])
+        SubscriptionAbsence.objects.create(
+            subscription=abwesend, start_date=self.STICHTAG, end_date=self.STICHTAG + datetime.timedelta(days=7),
+        )
+        self._subscription('Aktiv', self.depot_b, [weizen_1kg])
+        self.assertEqual(self._counts()[weizen_1kg], 1)
+
+    def test_anzahl_entspricht_total_der_mehl_liste(self):
+        self._subscription('Anna', self.depot_a, [('Mehl', 'Weizen HW 1kg'), ('Mehl', 'Dinkel HW 1kg')])
+        self._subscription('Beat', self.depot_b, [('Mehl', 'Weizen HW 1kg'), ('Mehl', 'Weizen HW 3kg')])
+        context = self._context()
+        html = get_template('exports/depotlist_compact.html').render(
+            context | DEPOT_LISTS['depotlist_mehl']['extra_context'](context)
+        )
+        # Die Mehl-Liste weist je Depot-Seite ein TOTAL aus; die Übersicht zählt über alle Depots.
+        mehl_sizes = ProductSize.objects.filter(product__name='Mehl').on_depot_list().order_by('sort_order', 'pk')
+        list_totals = dict.fromkeys((size.name for size in mehl_sizes), 0)
+        for depot_totals in re.findall(r'TOTAL:</td>([\s\S]*?)</tr>', html):
+            for size_name, total in zip(list(list_totals), re.findall(r'<td>([^<]*)</td>', depot_totals), strict=True):
+                list_totals[size_name] += int(total)
+        self.assertEqual(sum(list_totals.values()), 4)
+        counts = self._counts()
+        for size_name, total in list_totals.items():
+            self.assertEqual(counts[('Mehl', size_name)], total, size_name)
+
+    def test_nicht_zugeordneter_typ_wird_nicht_gezaehlt_und_gemeldet(self):
+        SubscriptionTypeProductSize.objects.filter(subscription_type=self.types[('Mehl', 'Weizen HW 1kg')]).delete()
+        self._subscription('Anna', self.depot_a, [('Mehl', 'Weizen HW 1kg')])
+        extra_context = self._extra_context(messages=['Bitte Taschen zurückbringen'])
+        self.assertEqual({row['count'] for row in extra_context['rows']}, {0})
+        self.assertEqual(extra_context['messages'], [
+            'Bitte Taschen zurückbringen',
+            'Abo-Typ "Hofprodukte - Mehl-Weizen HW 1kg" hat keine Produktgrösse auf '
+            'Depotliste zugeordnet und wird nicht gezählt.',
+        ])
+
+    def test_template_zeigt_tabelle_stichtag_und_hinweise(self):
+        self._subscription('Anna', self.depot_a, [('Mehl', 'Weizen HW 3kg'), ('Mehl', 'Weizen HW 3kg')])
+        context = self._context(messages=['Bitte Taschen zurückbringen'])
+        html = get_template(DEPOT_LISTS['amount_overview_hofprodukte']['template']).render(
+            context | DEPOT_LISTS['amount_overview_hofprodukte']['extra_context'](context)
+        )
+        self.assertIn('Hofprodukte Mengen Übersicht', html)
+        self.assertIn('Stichtag 16.09.2026', html)
+        self.assertIn('Erstellt am', html)
+        self.assertIn('Bitte Taschen zurückbringen', html)
+        header = re.findall(r'<th[^>]*>([^<]*)</th>', html)
+        self.assertEqual(header, ['Produkt', 'Produktgrösse', 'Anzahl'])
+        cells = re.findall(r'<td[^>]*>([^<]*)</td>', html)
+        rows = [tuple(cells[i:i + 3]) for i in range(0, len(cells), 3)]
+        self.assertEqual(rows[0], ('Äpfel', 'Boskoop 2kg', '0'))
+        self.assertIn(('Mehl', 'Weizen HW 3kg', '2'), rows)
+        self.assertEqual([row[1] for row in rows if row[0] == 'Mehl'],
+                         ['Dinkel HW 1kg', 'dinkel Ruch 3kg', 'Weizen HW 1kg', 'Weizen HW 3kg'])

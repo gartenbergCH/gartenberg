@@ -1,3 +1,5 @@
+import unicodedata
+
 from django.db.models.functions import Lower
 
 from juntagrico import defaults
@@ -46,6 +48,39 @@ def _product_depotlist_context(product_name):
     return extra_context
 
 
+def _sort_key(text):
+    """Alphabetischer Sortierschlüssel ohne Gross-/Kleinschreibung; Umlaute zählen wie der Grundbuchstabe."""
+    decomposed = unicodedata.normalize('NFKD', text.casefold())
+    return ''.join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def _hofprodukte_amount_context(context):
+    """Hofprodukte Mengen Übersicht: Anzahl je Produktgrösse aller Hofprodukte (alle ausser dem Hauptprodukt).
+
+    Gezählt wird je Produkt mit denselben Abos und Regeln wie auf dessen Depotliste, damit die Zahlen
+    mit den Totalen der Kartoffeln-, Mehl- und Alpkäse-Liste übereinstimmen.
+    """
+    from juntagrico.entity.subtypes import SubscriptionProduct
+
+    from gartenberg.templatetags.gartenberg.depot_extras import parts_by_size
+
+    rows = []
+    messages = list(context.get('messages', []))
+    for product in SubscriptionProduct.objects.on_depot_list().exclude(name=MAIN_PRODUCT_NAME):
+        product_context = _product_depotlist_context(product.name)(context)
+        for message in product_context['messages']:
+            if message not in messages:
+                messages.append(message)
+        for size in product.sizes.on_depot_list():
+            rows.append({
+                'product': product.name,
+                'size': size.name,
+                'count': parts_by_size(product_context['subscriptions'], size).served_on(context['date']).count(),
+            })
+    rows.sort(key=lambda row: (_sort_key(row['product']), _sort_key(row['size'])))
+    return {'rows': rows, 'messages': messages}
+
+
 DEPOT_LISTS = defaults.DEPOT_LISTS | {
     # Weiterhin nur Gemüse, damit die Haupt-, Depot- und Mengenübersicht nicht durch
     # die Hofprodukte-Kategorien unübersichtlich werden.
@@ -78,5 +113,12 @@ DEPOT_LISTS = defaults.DEPOT_LISTS | {
         'name': 'Glarner Alpkäse-Liste',
         'template': 'exports/depotlist_compact.html',
         'extra_context': _product_depotlist_context('Glarner Alpkäse'),
+    },
+    'amount_overview_hofprodukte': {
+        'name': 'Hofprodukte Mengen Übersicht',
+        # Hochformatige Tabelle (Produkt, Produktgrösse, Anzahl) statt einer Spalte je Grösse wie in
+        # exports/amount_overview.html; die rund 20 Hofprodukte-Grössen passen sonst nicht auf die Seite.
+        'template': 'exports/amount_overview_hofprodukte.html',
+        'extra_context': _hofprodukte_amount_context,
     },
 }
