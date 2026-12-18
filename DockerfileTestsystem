@@ -1,4 +1,4 @@
-FROM python:3.14
+FROM python:3.15
 WORKDIR /opt
 COPY ./gartenberg /opt/gartenberg
 COPY ./manage.py /opt/manage.py
