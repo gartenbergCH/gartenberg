@@ -77,8 +77,8 @@ class ShareOut(Schema):
 
 
 class PartTypeOut(Schema):
-    id: int
-    name: str
+    id: int = Field(description='Id des Bestandteil-Typs')
+    name: str = Field(description='Name des Bestandteil-Typs')
     category: str = Field(description='Name der Abo-Kategorie, leer ohne Kategorie')
     required_assignments: float = Field(
         description='Soll-Einsätze pro Jahr für diesen Bestandteil-Typ. Nicht anteilig nach Dauer des Bestandteils '
@@ -94,10 +94,10 @@ class PartTypeOut(Schema):
 
 
 class PartOut(Schema):
-    type: PartTypeOut
-    activation_date: datetime.date | None = None
-    cancellation_date: datetime.date | None = None
-    deactivation_date: datetime.date | None = None
+    type: PartTypeOut = Field(description='Typ des Bestandteils')
+    activation_date: datetime.date | None = Field(None, description='Aktivierungsdatum des Bestandteils; null = nicht aktiviert')
+    cancellation_date: datetime.date | None = Field(None, description='Kündigungsdatum des Bestandteils; null = nicht gekündigt')
+    deactivation_date: datetime.date | None = Field(None, description='Deaktivierungsdatum des Bestandteils; null = nicht deaktiviert')
 
 
 class BillOut(Schema):
@@ -146,13 +146,13 @@ class ErrorOut(Schema):
 
 
 class MemberRefOut(Schema):
-    id: int
-    first_name: str
-    last_name: str
+    id: int = Field(description='Id des Mitglieds')
+    first_name: str = Field(description='Vorname')
+    last_name: str = Field(description='Nachname')
 
 
 class MembershipOut(Schema):
-    member: MemberRefOut
+    member: MemberRefOut = Field(description='Mitglied des Abos (ohne E-Mail und Adresse)')
     join_date: datetime.date | None = Field(
         None, description='Erster Tag, an dem das Mitglied das Abo bezieht; null = Beitritt ausstehend '
                           '(zählt dann keine Einsätze)')
@@ -161,7 +161,7 @@ class MembershipOut(Schema):
 
 
 class HistorySubscriptionOut(Schema):
-    id: int
+    id: int = Field(description='Id des Abos; entspricht `subscription_id` in `assignment_years[].subscriptions`')
     start_date: datetime.date = Field(description='Gewünschtes Startdatum des Abos')
     end_date: datetime.date | None = Field(None, description='Enddatum des Abos; null = nicht gesetzt')
     activation_date: datetime.date | None = Field(None, description='Aktivierungsdatum; null = nicht aktiviert')
@@ -176,7 +176,7 @@ class HistorySubscriptionOut(Schema):
 
 
 class AssignmentSubscriptionOut(Schema):
-    subscription_id: int
+    subscription_id: int = Field(description='Id des Abos aus `subscriptions[].id`')
     count: int = Field(description='Anzahl der Einsätze, die in diesem Jahr für dieses Abo zählen')
     amount: str = Field(description='Summe der Einsatzeinheiten dieser Einsätze, Dezimalzahl als String '
                                     'mit zwei Nachkommastellen')
@@ -194,7 +194,7 @@ class AssignmentYearOut(Schema):
 
 
 class WorkHistoryOut(Schema):
-    member_id: int
+    member_id: int = Field(description='Id des angefragten Mitglieds')
     subscriptions: list[HistorySubscriptionOut] = Field(
         description='Alle Abos des Mitglieds (als Mitglied oder Hauptbezüger), auch beendete und deaktivierte, '
                     'aufsteigend nach start_date, dann id')

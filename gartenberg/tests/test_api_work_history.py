@@ -10,6 +10,7 @@ from juntagrico.entity.jobs import ActivityArea, Assignment, JobType, RecuringJo
 from juntagrico.entity.location import Location
 from juntagrico.entity.member import Member, Share, SubscriptionMembership
 from juntagrico.entity.subs import Subscription, SubscriptionPart
+from juntagrico.entity.subtypes import SubscriptionType
 
 from gartenberg.tests.test_api import D, SubscriptionTestBase
 
@@ -180,6 +181,19 @@ class WorkHistoryTest(WorkHistoryBase):
         for person in (data['subscriptions'][0]['primary_member'], data['subscriptions'][0]['memberships'][0]['member']):
             self.assertEqual(set(person), {'id', 'first_name', 'last_name'})
 
+    def test_trial_type_with_trial_days(self):
+        trial = SubscriptionType.objects.create(
+            name='Probe 30', bundle=self.regular.bundle, required_assignments=2, price=10, trial_days=30)
+        sub = self.sub(activation_date=D(2022, 1, 1))
+        self.membership(sub, self.member, D(2022, 1, 1))
+        SubscriptionPart.objects.create(subscription=sub, type=trial, activation_date=D(2022, 1, 1))
+        part_type = self.history()['subscriptions'][0]['parts'][0]['type']
+        self.assertEqual((part_type['required_assignments'], part_type['trial_days']), (2.0, 30))
+        regular_sub = self.sub(activation_date=D(2022, 1, 1))
+        SubscriptionPart.objects.create(subscription=regular_sub, type=trial, activation_date=D(2022, 1, 1))
+        part_type = self.get(f'/api/subscriptions/{regular_sub.id}').json()['parts'][0]['type']
+        self.assertEqual((part_type['required_assignments'], part_type['trial_days']), (2.0, 30))
+
     def test_parts_with_type(self):
         sub = self.sub(activation_date=D(2022, 1, 1))
         self.membership(sub, self.member, D(2022, 1, 1))
@@ -218,11 +232,9 @@ class WorkHistoryOpenApiTest(WorkHistoryBase):
 
     def test_every_field_is_described(self):
         schemas = self.spec['components']['schemas']
-        for name in ('WorkHistoryOut', 'HistorySubscriptionOut', 'MembershipOut', 'AssignmentYearOut',
-                     'AssignmentSubscriptionOut'):
+        for name in ('WorkHistoryOut', 'HistorySubscriptionOut', 'MembershipOut', 'MemberRefOut', 'AssignmentYearOut',
+                     'AssignmentSubscriptionOut', 'PartOut', 'PartTypeOut'):
             for field, definition in schemas[name]['properties'].items():
-                if field in ('id', 'member_id', 'subscription_id', 'member'):
-                    continue
                 self.assertTrue(definition.get('description'), f'{name}.{field}')
         for field in ('required_assignments', 'trial_days'):
             self.assertTrue(schemas['PartTypeOut']['properties'][field]['description'])
