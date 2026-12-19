@@ -82,6 +82,10 @@ Assertions, sondern um einen schnellen Überblick, was grob getestet wird.
   beendet sie wieder.
 - **Wiederkehrende Einsätze** (`test_admin_jobs.py`): Admin legt einen wiederkehrenden Job an,
   Member findet ihn und meldet sich an.
+- **Wert einer Zuweisung** (`test_admin_assignment_amount.py`): Im Zuweisungs-Inline eines Jobs wird
+  der Wert -2 mit Fehlermeldung abgelehnt; die Korrektur auf 2 wird gespeichert. Der ganze Wertebereich
+  (0 < Wert ≤ 10, alle drei Admin-Masken, abgesagte Jobs, Koordinatoren) ist in
+  `gartenberg/tests/test_assignment_amount.py` abgedeckt.
 - **Einsatz-Teilnehmerliste** (`test_admin_jobs_participants.py`): Adminmenü-Eintrag führt auf die
   Liste der künftigen Einsätze; eingeschriebene Person mit Name und E-Mail in der Zeile ihres
   Einsatzes, Hinweis bei Einsätzen ohne Anmeldungen, Einschränkung auf Tätigkeitsbereich und auf
