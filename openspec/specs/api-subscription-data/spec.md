@@ -79,3 +79,11 @@ Externe Systeme können die Datumsangaben eines Abos per Id abrufen.
 - **GIVEN** ein am 2026-11-02 erfasstes Abo mit gewünschtem Start am 2027-01-01 und Depot "Aarau"
 - **WHEN** es mit gültigem Token abgerufen wird
 - **THEN** enthält die Antwort `200` `creation_date: "2026-11-02"`, `start_date: "2027-01-01"` und `depot` mit Id und Name `Aarau`
+
+### Requirement: Soll und Probetage am Bestandteil-Typ
+Der Typ eines Bestandteils (`parts[].type`) SHALL zusätzlich `required_assignments` (Soll-Einsätze pro Jahr, Zahl) und `trial_days` (Probetage, `0` ohne Probe) liefern. Bestehende Felder MUST unverändert bleiben.
+
+#### Scenario: Regulärer und Probe-Typ
+- **GIVEN** ein Abo mit Typ «Ganz» (8 Einsätze, keine Probe) und Probe-Typ (2 Einsätze, 30 Probetage)
+- **WHEN** das Abo abgerufen wird
+- **THEN** tragen die Typen `required_assignments` 8.0 bzw. 2.0 und `trial_days` 0 bzw. 30
