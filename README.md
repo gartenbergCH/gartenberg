@@ -32,14 +32,19 @@ Auf `/manage/subscription` lädt der Button «Export als CSV» die Datei `abos-Y
 JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist öffentlich unter
 `/api/openapi.json` abrufbar (keine interaktive Docs-Seite).
 
-* `GET /api/shares/{id}`: `paid_date`, `cancelled_date`, `termination_date`, `payback_date`, `notes`,
+* `GET /api/shares/{id}`: `value` (Wert in CHF als String, z.B. `"250.00"`), `paid_date`, `cancelled_date`, `termination_date`, `payback_date`, `notes`,
   `member` (`id`, `first_name`, `last_name`, `email`)
 * `GET /api/subscriptions/{id}`: `activation_date`, `cancellation_date`, `deactivation_date`, `end_date`,
   `creation_date`, `start_date`, `depot` {`id`, `name`}, `notes`, `primary_member` (wie `member`, zusätzlich
   `addr_street`, `addr_zipcode`, `addr_location`, `notes`), `parts` (Bestandteile mit `type` {`id`, `name`,
-  `category`} und den drei Daten), `bills` (Rechnungen des Hauptbezügers)
+  `category`, `required_assignments`, `trial_days`} und den drei Daten), `bills` (Rechnungen des Hauptbezügers)
 * `GET /api/bills/{id}`: `date`, `paid`, `published` (zugestellt), `amount`, `open_amount` (Betrag minus
   Zahlungen), `member_id`, `member`
+* `GET /api/members/{id}/work-history`: alle Abos des Mitglieds (auch beendete) mit Mitgliedschaften
+  (`join_date`/`leave_date`) und Bestandteilen sowie `assignment_years`: Arbeitseinsätze pro Jahr (`count`,
+  `amount` als String, Aufteilung je Abo), auch Jahre mit 0. Gezählt wie in juntagrico: Einsätze der Abo-Mitglieder
+  (auch Mitbezüger) im Zeitfenster `join_date`–`leave_date` (inklusive, Ortszeit); die Jahressumme zählt jeden
+  Einsatz einmal. Ohne Absenzen und Zuschläge. Die Zählregel steht ausführlich in der OpenAPI-Beschreibung.
 * **Listen** mit denselben Feldern pro Eintrag, Antwort `{"items": [...], "count": <Gesamtzahl>}`:
   * `GET /api/subscriptions?cancelled_since=YYYY-MM-DD` / `?created_since=YYYY-MM-DD` /
     `?not_deactivated_before=YYYY-MM-DD` (Deaktivierung leer oder ab Datum) / `?part_type_name_contains=probe`
@@ -49,7 +54,7 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
   * Ohne Filter und ohne `ids` antwortet die API mit `422`. Paginierung mit `limit` (Standard 100,
     höchstens 500) und `offset`; die Liste ist vollständig, wenn `offset + len(items) >= count`.
 * Nicht gesetzte Daten sind `null`, eine unbekannte Id ergibt `404`, fehlendes/falsches Token `401`.
-* **Personenbezogene Daten:** Namen, E-Mail-Adressen, Adressen und Notizen sind über das Token abrufbar. Das Token
+* **Personenbezogene Daten:** Namen (auch von Mitbezügern in `work-history`), E-Mail-Adressen, Adressen und Notizen sind über das Token abrufbar. Das Token
   daher wie ein Passwort behandeln.
 * **Token:** wird beim ersten `migrate` (Containerstart) automatisch angelegt und bleibt danach
   unverändert. Einsehbar für Superuser im Admin unter «Api tokens». Rotation: den Datensatz dort

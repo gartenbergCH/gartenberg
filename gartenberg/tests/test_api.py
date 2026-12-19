@@ -186,7 +186,7 @@ class ShareApiTest(ApiTestBase):
         self.assertEqual(response.json(), {
             'id': share.id, 'paid_date': '2026-01-01', 'cancelled_date': '2026-02-01',
             'termination_date': '2026-12-31', 'payback_date': '2027-01-15',
-            'notes': 'Rückfrage offen', 'member': member_json(self.member)})
+            'notes': 'Rückfrage offen', 'value': '750.00', 'member': member_json(self.member)})
 
     def test_not_cancelled(self):
         share = Share.objects.create(member=self.member, paid_date=D(2026, 1, 1))
@@ -276,9 +276,11 @@ class SubscriptionApiTest(SubscriptionTestBase):
             deactivation_date=D(2026, 3, 31))
         parts = self.get(f'/api/subscriptions/{sub.id}').json()['parts']
         self.assertEqual(parts, [
-            {'type': {'id': self.trial.id, 'name': 'Probeabo', 'category': 'Gemüse'}, 'activation_date': '2026-03-01',
+            {'type': {'id': self.trial.id, 'name': 'Probeabo', 'category': 'Gemüse',
+                          'required_assignments': 0.0, 'trial_days': 0}, 'activation_date': '2026-03-01',
              'cancellation_date': '2026-03-20', 'deactivation_date': '2026-03-31'},
-            {'type': {'id': self.regular.id, 'name': 'Gemüse', 'category': 'Gemüse'}, 'activation_date': '2026-04-01',
+            {'type': {'id': self.regular.id, 'name': 'Gemüse', 'category': 'Gemüse',
+                          'required_assignments': 4.0, 'trial_days': 0}, 'activation_date': '2026-04-01',
              'cancellation_date': None, 'deactivation_date': None}])
 
     def test_part_type_without_category(self):

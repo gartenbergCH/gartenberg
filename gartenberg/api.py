@@ -5,12 +5,16 @@ import ipaddress
 import logging
 import secrets
 import time
+from collections import defaultdict
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
 from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from juntagrico.entity.member import Share
+from juntagrico.entity.jobs import Assignment
+from juntagrico.entity.member import Member, Share
 from juntagrico.entity.subs import Subscription, SubscriptionPart
 from juntagrico_billing.models.bill import Bill
 from ninja import Field, NinjaAPI, Query, Schema
@@ -51,8 +55,15 @@ class DepotOut(Schema):
     name: str
 
 
+def _money(value):
+    """Dezimalzahl als String mit zwei Nachkommastellen, kaufmännisch gerundet."""
+    return str(Decimal(value).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+
+
 class ShareOut(Schema):
     id: int
+    value: str = Field(description='Wert des Anteilscheins in CHF als Dezimalzahl in einem String mit zwei '
+                                   'Nachkommastellen, z.B. "250.00"')
     paid_date: datetime.date | None = None
     cancelled_date: datetime.date | None = None
     termination_date: datetime.date | None = None
@@ -60,11 +71,21 @@ class ShareOut(Schema):
     notes: str = ''
     member: MemberOut
 
+    @staticmethod
+    def resolve_value(obj):
+        return _money(obj.value)
+
 
 class PartTypeOut(Schema):
     id: int
     name: str
     category: str = Field(description='Name der Abo-Kategorie, leer ohne Kategorie')
+    required_assignments: float = Field(
+        description='Soll-Einsätze pro Jahr für diesen Bestandteil-Typ. Nicht anteilig nach Dauer des Bestandteils '
+                    'und ohne Zuschläge und Absenzen; kein berechnetes Soll.')
+    trial_days: int = Field(
+        description='Probedauer in Tagen; 0 = kein Probe-Typ. Bei einem Probe-Typ bezieht sich das Soll auf die '
+                    'Probedauer statt auf ein Jahr.')
 
     @staticmethod
     def resolve_category(obj):
@@ -123,6 +144,64 @@ class ErrorOut(Schema):
     detail: str
 
 
+
+class MemberRefOut(Schema):
+    id: int
+    first_name: str
+    last_name: str
+
+
+class MembershipOut(Schema):
+    member: MemberRefOut
+    join_date: datetime.date | None = Field(
+        None, description='Erster Tag, an dem das Mitglied das Abo bezieht; null = Beitritt ausstehend '
+                          '(zählt dann keine Einsätze)')
+    leave_date: datetime.date | None = Field(
+        None, description='Letzter Tag, an dem das Mitglied das Abo bezieht (inklusive); null = offen, unbegrenzt')
+
+
+class HistorySubscriptionOut(Schema):
+    id: int
+    start_date: datetime.date = Field(description='Gewünschtes Startdatum des Abos')
+    end_date: datetime.date | None = Field(None, description='Enddatum des Abos; null = nicht gesetzt')
+    activation_date: datetime.date | None = Field(None, description='Aktivierungsdatum; null = nicht aktiviert')
+    cancellation_date: datetime.date | None = Field(None, description='Kündigungsdatum; null = nicht gekündigt')
+    deactivation_date: datetime.date | None = Field(None, description='Deaktivierungsdatum; null = nicht deaktiviert')
+    primary_member: MemberRefOut | None = Field(None, description='Hauptbezüger; null = keiner')
+    memberships: list[MembershipOut] = Field(
+        description='Alle Mitglieder des Abos (Haupt- und Mitbezüger) mit ihrem Zeitfenster. Fehlt für den '
+                    'Hauptbezüger ein Eintrag, ergänzt ihn die API: join_date = Aktivierungsdatum (sonst '
+                    'start_date), leave_date = Deaktivierungsdatum (sonst end_date).')
+    parts: list[PartOut] = Field(description='Alle Bestandteile des Abos, auch beendete')
+
+
+class AssignmentSubscriptionOut(Schema):
+    subscription_id: int
+    count: int = Field(description='Anzahl der Einsätze, die in diesem Jahr für dieses Abo zählen')
+    amount: str = Field(description='Summe der Einsatzeinheiten dieser Einsätze, Dezimalzahl als String '
+                                    'mit zwei Nachkommastellen')
+
+
+class AssignmentYearOut(Schema):
+    year: int = Field(description='Geschäftsjahr (hier gleich Kalenderjahr) des Einsatzes')
+    count: int = Field(description='Anzahl der Einsätze im Jahr; jeder Einsatz zählt genau einmal, auch wenn er '
+                                   'zu mehreren Abos passt')
+    amount: str = Field(description='Summe der Einsatzeinheiten im Jahr, Dezimalzahl als String mit zwei '
+                                    'Nachkommastellen; "0.00" ohne Einsätze')
+    subscriptions: list[AssignmentSubscriptionOut] = Field(
+        description='Aufteilung auf die Abos, nur Abos mit mindestens einem Einsatz im Jahr. Die Summe kann '
+                    'grösser sein als count/amount, wenn Mitgliedschaften überlappen.')
+
+
+class WorkHistoryOut(Schema):
+    member_id: int
+    subscriptions: list[HistorySubscriptionOut] = Field(
+        description='Alle Abos des Mitglieds (als Mitglied oder Hauptbezüger), auch beendete und deaktivierte, '
+                    'aufsteigend nach start_date, dann id')
+    assignment_years: list[AssignmentYearOut] = Field(
+        description='Eine Zeile je Jahr vom Jahr des frühesten Abos bis zum aktuellen Jahr, auch ohne Einsätze')
+
+
 ERRORS = {401: ErrorOut, 404: ErrorOut}
 LIST_ERRORS = {401: ErrorOut, 422: ErrorOut}
 MAX_IDS = 100
@@ -142,7 +221,9 @@ api = NinjaAPI(
     version='1.0.0',
     description='Schreibgeschützte Abfragen zu Anteilscheinen, Abos und Rechnungen. '
                 'Authentifizierung mit festem Bearer-Token; die Spezifikation selbst ist öffentlich. '
-                'Beträge werden unverändert aus der Datenbank (Gleitkommazahl) übernommen.',
+                'Zahlenformat: Beträge der Rechnungen werden unverändert aus der Datenbank als Gleitkommazahl '
+                'übernommen; der Wert eines Anteilscheins (`value`) und die Einsatzeinheiten der Arbeitseinsätze '
+                '(`amount`) sind Dezimalzahlen in Strings mit zwei Nachkommastellen.',
     docs_url=None,
     openapi_url='/openapi.json',
     auth=BearerAuth(),
@@ -270,3 +351,113 @@ def list_bills(request, ids: Annotated[str | None, Query(description=IDS_HELP)] 
 @api.get('/bills/{id}', response={200: BillOut, **ERRORS}, summary='Daten einer Rechnung')
 def get_bill(request, id: int):
     return get_object_or_404(_bills(), pk=id)
+
+
+WORK_HISTORY_DESCRIPTION = """
+Alle Abos eines Mitglieds (auch beendete) mit Mitgliedschaften und Bestandteilen sowie die Arbeitseinsätze pro Jahr.
+`{id}` ist die Mitglieds-Id (`member.id` eines Anteilscheins).
+
+**So wird gezählt** (wie in juntagrico):
+
+* Ein Einsatz zählt für ein Abo, wenn er einem Mitglied dieses Abos gehört (Haupt- *und* Mitbezüger, auch wenn das
+  angefragte Mitglied ihn nicht selbst geleistet hat) und sein Datum im Zeitfenster **dieses Mitglieds auf diesem
+  Abo** liegt: `join_date` bis `leave_date`, beide Tage inklusive, leeres `leave_date` = unbegrenzt. Ein Mitglied
+  ohne `join_date` (Beitritt ausstehend) zählt nicht.
+* Das Datum ist der Zeitpunkt des Einsatzes in der Zeitzone der Installation (Europe/Zurich), nicht UTC.
+* Das Jahr ist das Geschäftsjahr dieses Datums; es beginnt am 1. Januar und entspricht dem Kalenderjahr.
+* `count` ist die Anzahl Einsätze, `amount` die Summe der Einsatzeinheiten (Dezimalzahl als String).
+* Die Jahressumme zählt jeden Einsatz **genau einmal**, auch wenn er wegen überlappender Mitgliedschaften zu mehreren
+  Abos passt. Die Aufteilung `subscriptions` je Jahr zeigt den Einsatz bei jedem passenden Abo.
+* `assignment_years` enthält jedes Jahr vom Jahr des frühesten Abos bis zum aktuellen Jahr, auch mit `count` 0 und
+  `amount` "0.00", damit fehlende Einsätze sichtbar sind. Liegen Einsätze in einem späteren Jahr, reicht die Liste
+  bis dorthin. Ohne Abos ist die Liste leer.
+* Nicht berücksichtigt: Absenzen und Zuschläge. `required_assignments` am Typ der Bestandteile ist das Soll pro Jahr
+  ohne anteilige Berechnung; die Prüfung gegen das Soll ist nicht Teil dieser Antwort.
+
+Mitglieder erscheinen nur mit `id`, `first_name` und `last_name`.
+"""
+
+WORK_HISTORY_EXAMPLE = {
+    'member_id': 42,
+    'subscriptions': [{
+        'id': 7, 'start_date': '2021-04-01', 'end_date': '2023-12-31', 'activation_date': '2021-04-01',
+        'cancellation_date': '2023-06-15', 'deactivation_date': '2023-12-31',
+        'primary_member': {'id': 42, 'first_name': 'Erika', 'last_name': 'Muster'},
+        'memberships': [
+            {'member': {'id': 42, 'first_name': 'Erika', 'last_name': 'Muster'},
+             'join_date': '2021-04-01', 'leave_date': None},
+            {'member': {'id': 57, 'first_name': 'Hans', 'last_name': 'Beispiel'},
+             'join_date': '2022-01-01', 'leave_date': '2023-03-31'},
+        ],
+        'parts': [{
+            'type': {'id': 3, 'name': 'Ganz', 'category': 'Gemüse', 'required_assignments': 8.0, 'trial_days': 0},
+            'activation_date': '2021-04-01', 'cancellation_date': None, 'deactivation_date': '2023-12-31'}],
+    }],
+    'assignment_years': [
+        {'year': 2021, 'count': 0, 'amount': '0.00', 'subscriptions': []},
+        {'year': 2022, 'count': 9, 'amount': '9.50', 'subscriptions': [
+            {'subscription_id': 7, 'count': 9, 'amount': '9.50'}]},
+    ],
+}
+
+
+def _assignment_years(windows, start_year):
+    """Zählt die Einsätze je Jahr und Abo; windows = {Abo-Id: {Mitglieds-Id: [(join, leave)]}}."""
+    member_ids = {member_id for per_sub in windows.values() for member_id in per_sub}
+    joins = [join for per_sub in windows.values() for spans in per_sub.values() for join, _ in spans if join]
+    rows = []
+    if member_ids and joins:
+        # Das Datum wird von der Datenbank in der aktuellen Zeitzone gebildet, genau wie in juntagrico
+        rows = Assignment.objects.filter(member_id__in=member_ids, job__time__date__gte=min(joins)) \
+            .values_list('id', 'member_id', 'job__time', 'amount')
+    per_year = defaultdict(dict)  # Jahr -> {Einsatz-Id: Einheiten}: jeder Einsatz einmal
+    per_sub = defaultdict(lambda: defaultdict(list))  # Jahr -> Abo-Id -> [Einheiten]
+    for assignment_id, member_id, job_time, amount in rows:
+        day = timezone.localtime(job_time).date()
+        units = Decimal(str(amount))
+        for subscription_id, members in windows.items():
+            if any(join and join <= day and (leave is None or day <= leave) for join, leave in members.get(member_id, ())):
+                per_year[day.year][assignment_id] = units
+                per_sub[day.year][subscription_id].append(units)
+    last_year = max([timezone.localdate().year, *per_year])
+    return [{
+        'year': year,
+        'count': len(per_year[year]),
+        'amount': _money(sum(per_year[year].values(), Decimal(0))),
+        'subscriptions': [{'subscription_id': subscription_id, 'count': len(values), 'amount': _money(sum(values, Decimal(0)))}
+                          for subscription_id, values in sorted(per_sub[year].items())],
+    } for year in range(start_year, last_year + 1)]
+
+
+@api.get('/members/{id}/work-history', response={200: WorkHistoryOut, **ERRORS},
+         summary='Abos und Arbeitseinsätze eines Mitglieds', description=WORK_HISTORY_DESCRIPTION,
+         openapi_extra={'responses': {'200': {'content': {'application/json': {'example': WORK_HISTORY_EXAMPLE}}}}})
+def get_work_history(request, id: int):
+    member = get_object_or_404(Member, pk=id)
+    subscriptions = list(Subscription.objects.filter(Q(subscriptionmembership__member=member) | Q(primary_member=member))
+                         .distinct().order_by('start_date', 'id').select_related('primary_member')
+                         .prefetch_related('parts__type__bundle__category', 'subscriptionmembership_set__member'))
+    windows, items, starts = {}, [], []
+    for subscription in subscriptions:
+        memberships = [{'member': ms.member, 'join_date': ms.join_date, 'leave_date': ms.leave_date}
+                       for ms in sorted(subscription.subscriptionmembership_set.all(), key=lambda ms: ms.id)]
+        primary = subscription.primary_member
+        if primary and all(entry['member'].id != primary.id for entry in memberships):
+            memberships.insert(0, {'member': primary,
+                                   'join_date': subscription.activation_date or subscription.start_date,
+                                   'leave_date': subscription.deactivation_date or subscription.end_date})
+        windows[subscription.id] = defaultdict(list)
+        for entry in memberships:
+            windows[subscription.id][entry['member'].id].append((entry['join_date'], entry['leave_date']))
+            starts.append(entry['join_date'])
+        starts.append(subscription.start_date)
+        items.append({
+            'id': subscription.id, 'start_date': subscription.start_date, 'end_date': subscription.end_date,
+            'activation_date': subscription.activation_date, 'cancellation_date': subscription.cancellation_date,
+            'deactivation_date': subscription.deactivation_date, 'primary_member': primary,
+            'memberships': memberships,
+            'parts': sorted(subscription.parts.all(), key=lambda part: (part.activation_date or datetime.date.max, part.id)),
+        })
+    starts = [start for start in starts if start]
+    years = _assignment_years(windows, min(starts).year) if starts else []
+    return {'member_id': member.id, 'subscriptions': items, 'assignment_years': years}
