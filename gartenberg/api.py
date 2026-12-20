@@ -91,6 +91,7 @@ class PartTypeOut(Schema):
     id: int = Field(description='Id des Bestandteil-Typs')
     name: str = Field(description='Name des Bestandteil-Typs')
     category: str = Field(description='Name der Abo-Kategorie, leer ohne Kategorie')
+    bundle_name: str = Field(description='Name des Abo-Pakets, leer ohne Paket')
     required_assignments: float = Field(
         description='Soll-Einsätze pro Jahr für diesen Bestandteil-Typ. Nicht anteilig nach Dauer des Bestandteils '
                     'und ohne Zuschläge und Absenzen; kein berechnetes Soll.')
@@ -102,6 +103,10 @@ class PartTypeOut(Schema):
     def resolve_category(obj):
         category = obj.bundle.category
         return category.name if category else ''
+
+    @staticmethod
+    def resolve_bundle_name(obj):
+        return obj.bundle.long_name
 
 
 class PartOut(Schema):
@@ -347,12 +352,16 @@ def list_subscriptions(request, ids: Annotated[str | None, Query(description=IDS
                        created_since: Annotated[datetime.date | None, Query(description='Erstellt am oder nach diesem Datum (YYYY-MM-DD)')] = None,
                        not_deactivated_before: Annotated[datetime.date | None, Query(description='Deaktivierungsdatum leer oder am/nach diesem Datum (YYYY-MM-DD)')] = None,
                        part_type_name_contains: Annotated[str | None, Query(min_length=1, description='Mindestens ein Bestandteil, dessen Typname diesen Text enthält (ohne Gross-/Kleinschreibung)')] = None,
+                       part_bundle_name_contains: Annotated[str | None, Query(min_length=1, description='Mindestens ein Bestandteil, dessen Typ zu einem Abo-Paket gehört, dessen Name diesen Text enthält (ohne Gross-/Kleinschreibung)')] = None,
                        member_id: Annotated[int | None, Query(description='Abos, in denen das Mitglied Hauptbezüger ist oder eine Mitgliedschaft hat (auch beendete und noch nicht aktivierte)')] = None):
     of_member = None if member_id is None else Q(pk__in=Subscription.objects.filter(
         Q(primary_member_id=member_id) | Q(subscriptionmembership__member_id=member_id)).values('pk'))
     with_part = None if part_type_name_contains is None else Q(pk__in=SubscriptionPart.objects.filter(
         type__name__icontains=part_type_name_contains).values('subscription'))
-    return _filtered(_subscriptions(), ids, _not_before('deactivation_date', not_deactivated_before), with_part, of_member,
+    with_bundle = None if part_bundle_name_contains is None else Q(pk__in=SubscriptionPart.objects.filter(
+        type__bundle__long_name__icontains=part_bundle_name_contains).values('subscription'))
+    return _filtered(_subscriptions(), ids, _not_before('deactivation_date', not_deactivated_before), with_part,
+                     with_bundle, of_member,
                      cancellation_date__gte=cancelled_since, creation_date__gte=created_since)
 
 
@@ -415,7 +424,8 @@ WORK_HISTORY_EXAMPLE = {
              'join_date': '2022-01-01', 'leave_date': '2023-03-31'},
         ],
         'parts': [{
-            'type': {'id': 3, 'name': 'Ganz', 'category': 'Gemüse', 'required_assignments': 8.0, 'trial_days': 0},
+            'type': {'id': 3, 'name': 'Ganz', 'category': 'Gemüse', 'bundle_name': 'Gemüse Ganz',
+                     'required_assignments': 8.0, 'trial_days': 0},
             'activation_date': '2021-04-01', 'cancellation_date': None, 'deactivation_date': '2023-12-31'}],
     }],
     'assignment_years': [

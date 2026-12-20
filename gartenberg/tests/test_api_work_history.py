@@ -200,7 +200,7 @@ class WorkHistoryTest(WorkHistoryBase):
         SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2022, 1, 1))
         part = self.history()['subscriptions'][0]['parts'][0]
         self.assertEqual(part['type'], {'id': self.regular.id, 'name': 'Gemüse', 'category': 'Gemüse',
-                                        'required_assignments': 4.0, 'trial_days': 0})
+                                        'bundle_name': 'Paket', 'required_assignments': 4.0, 'trial_days': 0})
 
     def test_future_subscription_with_unactivated_part(self):
         sub = self.sub(start_date=D(2027, 1, 1))

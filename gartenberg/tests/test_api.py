@@ -278,6 +278,14 @@ class SubscriptionTestBase(ApiTestBase):
         cls.regular = SubscriptionType.objects.create(
             name='Gemüse', bundle=bundle, required_assignments=4, price=100)
 
+    def nachholen(self, sub, count=1):
+        type_ = SubscriptionType.objects.create(
+            name='1 Einsatz', bundle=SubscriptionBundle.objects.create(long_name='Einsatz nachholen'),
+            required_assignments=1, price=0)
+        for _ in range(count):
+            SubscriptionPart.objects.create(subscription=sub, type=type_)
+        return type_
+
     def sub(self, primary_member=None, **kwargs):
         kwargs.setdefault('start_date', kwargs.get('activation_date') or D(2026, 3, 1))
         sub = Subscription.objects.create(depot=self.depot, **kwargs)
@@ -343,10 +351,10 @@ class SubscriptionApiTest(SubscriptionTestBase):
             deactivation_date=D(2026, 3, 31))
         parts = self.get(f'/api/subscriptions/{sub.id}').json()['parts']
         self.assertEqual(parts, [
-            {'type': {'id': self.trial.id, 'name': 'Probeabo', 'category': 'Gemüse',
+            {'type': {'id': self.trial.id, 'name': 'Probeabo', 'category': 'Gemüse', 'bundle_name': 'Paket',
                           'required_assignments': 0.0, 'trial_days': 0}, 'activation_date': '2026-03-01',
              'cancellation_date': '2026-03-20', 'deactivation_date': '2026-03-31'},
-            {'type': {'id': self.regular.id, 'name': 'Gemüse', 'category': 'Gemüse',
+            {'type': {'id': self.regular.id, 'name': 'Gemüse', 'category': 'Gemüse', 'bundle_name': 'Paket',
                           'required_assignments': 4.0, 'trial_days': 0}, 'activation_date': '2026-04-01',
              'cancellation_date': None, 'deactivation_date': None}])
 
@@ -357,6 +365,20 @@ class SubscriptionApiTest(SubscriptionTestBase):
         SubscriptionPart.objects.create(subscription=sub, type=type_, activation_date=D(2026, 3, 1))
         part = self.get(f'/api/subscriptions/{sub.id}').json()['parts'][0]
         self.assertEqual(part['type']['category'], '')
+        self.assertEqual(part['type']['bundle_name'], 'Lose')
+
+    def test_part_type_bundle_name_differs_from_type_name(self):
+        sub = self.sub(start_date=D(2027, 1, 1))
+        self.nachholen(sub)
+        type_ = self.get(f'/api/subscriptions/{sub.id}').json()['parts'][0]['type']
+        self.assertEqual((type_['name'], type_['bundle_name']), ('1 Einsatz', 'Einsatz nachholen'))
+
+    def test_part_type_empty_bundle_name(self):
+        bundle = SubscriptionBundle.objects.create(long_name='')
+        type_ = SubscriptionType.objects.create(name='Leer', bundle=bundle, required_assignments=0, price=1)
+        sub = self.sub(activation_date=D(2026, 3, 1))
+        SubscriptionPart.objects.create(subscription=sub, type=type_, activation_date=D(2026, 3, 1))
+        self.assertEqual(self.get(f'/api/subscriptions/{sub.id}').json()['parts'][0]['type']['bundle_name'], '')
 
     def test_bills_of_primary_member_only(self):
         other = Member.objects.create(
@@ -461,6 +483,25 @@ class ListTest(SubscriptionTestBase):
 
     def test_empty_part_type_name_is_422(self):
         self.assertEqual(self.get('/api/subscriptions?part_type_name_contains=').status_code, 422)
+
+    def test_subscriptions_part_bundle_name_contains(self):
+        wanted = self.sub(primary_member=self.member, start_date=D(2027, 1, 1))
+        self.nachholen(wanted, count=2)
+        other = self.sub(primary_member=self.other_member(), activation_date=D(2026, 1, 1))
+        SubscriptionPart.objects.create(subscription=other, type=self.regular, activation_date=D(2026, 1, 1))
+        base = f'/api/subscriptions?member_id={self.member.id}'
+        for text in ('Einsatz nachholen', 'NACHHOL'):
+            response = self.get(f'{base}&part_bundle_name_contains={text}')
+            self.assertEqual([item['id'] for item in response.json()['items']], [wanted.id])
+            self.assertEqual(response.json()['count'], 1)
+        self.assertEqual(self.ids('/api/subscriptions?part_bundle_name_contains=nachhol'), [wanted.id])
+
+    def test_part_type_name_filter_ignores_bundle_name(self):
+        self.nachholen(self.sub(start_date=D(2027, 1, 1)))
+        self.assertEqual(self.ids('/api/subscriptions?part_type_name_contains=nachhol'), [])
+
+    def test_empty_part_bundle_name_is_422(self):
+        self.assertEqual(self.get('/api/subscriptions?part_bundle_name_contains=').status_code, 422)
 
     def other_member(self):
         return Member.objects.create(first_name='Hans', last_name='Test', email='hans@e2e-test.local', addr_street='x 1',
@@ -628,6 +669,7 @@ class ListTest(SubscriptionTestBase):
         self.assertTrue({'creation_date', 'start_date', 'depot'} <= set(schemas['SubscriptionOut']['properties']))
         self.assertTrue({'published', 'open_amount', 'member'} <= set(schemas['BillOut']['properties']))
         self.assertIn('category', schemas['PartTypeOut']['properties'])
+        self.assertTrue(schemas['PartTypeOut']['properties']['bundle_name']['description'])
         self.assertIn('addr_street', schemas['MemberDetailOut']['properties'])
         self.assertNotIn('addr_street', schemas['MemberOut']['properties'])
         self.assertTrue(schemas['MemberBankOut']['properties']['iban']['description'])
@@ -640,5 +682,6 @@ class ListTest(SubscriptionTestBase):
         params = {p['name'] for path, names in (
             ('/api/subscriptions', None), ('/api/shares', None), ('/api/bills', None))
             for p in spec['paths'][path]['get']['parameters']}
-        self.assertTrue({'not_deactivated_before', 'part_type_name_contains', 'not_paid_back_before', 'until',
+        self.assertTrue({'not_deactivated_before', 'part_type_name_contains', 'part_bundle_name_contains', 'not_paid_back_before',
+                         'until',
                          'published'} <= params)
