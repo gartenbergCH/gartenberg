@@ -50,6 +50,11 @@ class MemberDetailOut(MemberOut):
     notes: str = ''
 
 
+class MemberBankOut(MemberOut):
+    iban: str = Field(description='IBAN des Mitglieds, genau so wie in juntagrico erfasst (unverändert, ohne '
+                                  'Formatierung oder Prüfung); "", wenn keine erfasst ist. Nur an Anteilscheinen.')
+
+
 class DepotOut(Schema):
     id: int
     name: str
@@ -69,7 +74,7 @@ class ShareOut(Schema):
     termination_date: datetime.date | None = None
     payback_date: datetime.date | None = None
     notes: str = ''
-    member: MemberOut
+    member: MemberBankOut
 
     @staticmethod
     def resolve_value(obj):

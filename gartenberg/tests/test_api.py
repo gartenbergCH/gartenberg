@@ -165,6 +165,10 @@ def member_json(member):
     return {'id': member.id, 'first_name': member.first_name, 'last_name': member.last_name, 'email': member.email}
 
 
+def member_bank_json(member):
+    return {**member_json(member), 'iban': member.iban}
+
+
 def member_detail_json(member):
     return {**member_json(member), 'addr_street': member.addr_street, 'addr_zipcode': member.addr_zipcode,
             'addr_location': member.addr_location, 'notes': member.notes}
@@ -186,7 +190,35 @@ class ShareApiTest(ApiTestBase):
         self.assertEqual(response.json(), {
             'id': share.id, 'paid_date': '2026-01-01', 'cancelled_date': '2026-02-01',
             'termination_date': '2026-12-31', 'payback_date': '2027-01-15',
-            'notes': 'Rückfrage offen', 'value': '750.00', 'member': member_json(self.member)})
+            'notes': 'Rückfrage offen', 'value': '750.00', 'member': member_bank_json(self.member)})
+
+    def test_member_iban_unchanged(self):
+        Member.objects.filter(pk=self.member.pk).update(iban='CH93 0076 2011 6238 5295 7')
+        share = Share.objects.create(member=self.member, paid_date=D(2026, 1, 1))
+        data = self.get(f'/api/shares/{share.id}').json()
+        self.assertEqual(data['member']['iban'], 'CH93 0076 2011 6238 5295 7')
+
+    def test_member_without_iban_is_empty_string(self):
+        share = Share.objects.create(member=self.member, paid_date=D(2026, 1, 1))
+        self.assertEqual(self.get(f'/api/shares/{share.id}').json()['member']['iban'], '')
+
+    def test_iban_in_list(self):
+        other = Member.objects.create(
+            first_name='Rosa', last_name='B', email='rosa@e2e-test.local', addr_street='x 1',
+            addr_zipcode='5000', addr_location='Aarau', phone='1', confirmed=True, iban='CH5604835012345678009')
+        Member.objects.filter(pk=self.member.pk).update(iban='CH93 0076 2011 6238 5295 7')
+        a = Share.objects.create(member=Member.objects.get(pk=self.member.pk), paid_date=D(2026, 1, 1))
+        b = Share.objects.create(member=other, paid_date=D(2026, 1, 1))
+        items = self.get(f'/api/shares?ids={a.id},{b.id}').json()['items']
+        self.assertEqual({i['id']: i['member']['iban'] for i in items},
+                         {a.id: 'CH93 0076 2011 6238 5295 7', b.id: 'CH5604835012345678009'})
+
+    def test_no_iban_without_token(self):
+        Member.objects.filter(pk=self.member.pk).update(iban='CH93 0076 2011 6238 5295 7')
+        share = Share.objects.create(member=self.member, paid_date=D(2026, 1, 1))
+        response = self.get(f'/api/shares/{share.id}', token=None)
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn('CH93', response.content.decode())
 
     def test_not_cancelled(self):
         share = Share.objects.create(member=self.member, paid_date=D(2026, 1, 1))
@@ -265,7 +297,7 @@ class SubscriptionApiTest(SubscriptionTestBase):
         share = Share.objects.create(member=member)
         bill = self.bill(amount=1)
         self.assertEqual(self.get(f'/api/subscriptions/{sub.id}').json()['primary_member']['notes'], 'Wunsch: Mittwoch')
-        self.assertEqual(self.get(f'/api/shares/{share.id}').json()['member'], member_json(member))
+        self.assertEqual(self.get(f'/api/shares/{share.id}').json()['member'], member_bank_json(member))
         self.assertEqual(self.get(f'/api/bills/{bill.id}').json()['member'], member_json(member))
 
     def test_parts_sorted_by_activation(self):
@@ -481,18 +513,30 @@ class ListTest(SubscriptionTestBase):
         self.assertEqual(self.get('/api/bills?paid=false&limit=501').status_code, 422)
         self.assertEqual(self.get('/api/bills?paid=false&offset=-1').status_code, 422)
 
+    def test_iban_only_on_shares(self):
+        Member.objects.filter(pk=self.member.pk).update(iban='CH93 0076 2011 6238 5295 7')
+        member = Member.objects.get(pk=self.member.pk)
+        Share.objects.create(member=member)
+        bill = self.bill(member=member, amount=1)
+        sub = self.sub(activation_date=D(2026, 3, 1), primary_member=member)
+        for url in (f'/api/bills/{bill.id}', f'/api/subscriptions/{sub.id}', f'/api/members/{member.id}/work-history'):
+            body = self.get(url).content.decode()
+            self.assertNotIn('iban', body, url)
+            self.assertNotIn('CH93', body, url)
+
     def test_query_count_independent_of_list_length(self):
         def build(n):
             for _ in range(n):
                 member = Member.objects.create(
                     first_name='M', last_name='N', email=f'm{Member.objects.count()}@e2e-test.local',
                     addr_street='x 1', addr_zipcode='5000', addr_location='Aarau', phone='1', confirmed=True)
+                Share.objects.create(member=member)
                 bill = self.bill(member=member, amount=1)
                 Payment.objects.create(bill=bill, type=self.payment_type, paid_date=D(2026, 9, 5), amount=0.5)
                 sub = self.sub(activation_date=D(2026, 1, 1), primary_member=member)
                 SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2026, 1, 1))
         self.payment_type = PaymentType.objects.create(name='Bank', booking_account='1000')
-        urls = ('/api/subscriptions?created_since=2020-01-01', '/api/bills?paid=false')
+        urls = ('/api/subscriptions?created_since=2020-01-01', '/api/bills?paid=false', '/api/shares?not_paid_back_before=2000-01-01')
         build(1)
         with CaptureQueriesContext(connection) as one:
             for url in urls:
@@ -516,6 +560,10 @@ class ListTest(SubscriptionTestBase):
         self.assertIn('category', schemas['PartTypeOut']['properties'])
         self.assertIn('addr_street', schemas['MemberDetailOut']['properties'])
         self.assertNotIn('addr_street', schemas['MemberOut']['properties'])
+        self.assertTrue(schemas['MemberBankOut']['properties']['iban']['description'])
+        self.assertNotIn('iban', schemas['MemberOut']['properties'])
+        self.assertNotIn('iban', schemas['MemberDetailOut']['properties'])
+        self.assertEqual(schemas['ShareOut']['properties']['member']['$ref'], '#/components/schemas/MemberBankOut')
         params = {p['name'] for path, names in (
             ('/api/subscriptions', None), ('/api/shares', None), ('/api/bills', None))
             for p in spec['paths'][path]['get']['parameters']}

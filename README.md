@@ -33,7 +33,9 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
 `/api/openapi.json` abrufbar (keine interaktive Docs-Seite).
 
 * `GET /api/shares/{id}`: `value` (Wert in CHF als String, z.B. `"250.00"`), `paid_date`, `cancelled_date`, `termination_date`, `payback_date`, `notes`,
-  `member` (`id`, `first_name`, `last_name`, `email`)
+  `member` (`id`, `first_name`, `last_name`, `email`, `iban`; `iban` unverändert wie in juntagrico erfasst, `""` wenn keine
+  erfasst ist). Die IBAN ist ein Personendatum und erscheint nur an Anteilscheinen (auch in `GET /api/shares`), nicht in
+  Rechnungen, Abos oder `work-history`; Zugang nur mit Token.
 * `GET /api/subscriptions/{id}`: `activation_date`, `cancellation_date`, `deactivation_date`, `end_date`,
   `creation_date`, `start_date`, `depot` {`id`, `name`}, `notes`, `primary_member` (wie `member`, zusätzlich
   `addr_street`, `addr_zipcode`, `addr_location`, `notes`), `parts` (Bestandteile mit `type` {`id`, `name`,
