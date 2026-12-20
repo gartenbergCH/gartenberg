@@ -183,8 +183,9 @@ EMAIL_PORT = int(os.environ.get('JUNTAGRICO_EMAIL_PORT', '25'))
 EMAIL_USE_TLS = os.environ.get('JUNTAGRICO_EMAIL_TLS', 'False') == 'True'
 EMAIL_USE_SSL = os.environ.get('JUNTAGRICO_EMAIL_SSL', 'False') == 'True'
 
-# juntagrico 2.0 bringt ein eigenes Mail-Backend (ersetzt DEFAULT_MAILER)
-EMAIL_BACKEND = 'juntagrico.backends.email.EmailBackend'
+# juntagrico 2.0 bringt ein eigenes Mail-Backend (ersetzt DEFAULT_MAILER); unser Backend erweitert es um
+# das Protokoll für beobachtete Adressen
+EMAIL_BACKEND = 'gartenberg.mail_backend.WatchedEmailBackend'
 
 # PickleSerializer wird ab juntagrico 2.0 / Django 5 nicht mehr unterstützt
 # -> Standard-Serializer (JSON) wird verwendet

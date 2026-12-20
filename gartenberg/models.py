@@ -22,6 +22,60 @@ class EmailAuditLog(models.Model):
         return f'{self.timestamp:%Y-%m-%d %H:%M} | {self.sender} | {self.subject}'
 
 
+class WatchedEmailAddress(models.Model):
+    """E-Mail-Adresse "unter Beobachtung": Mails an sie werden im `WatchedEmailLog` protokolliert."""
+    address = models.EmailField('E-Mail-Adresse', unique=True)
+    note = models.CharField('Notiz', max_length=500, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['address']
+        verbose_name = 'Beobachtete E-Mail-Adresse'
+        verbose_name_plural = 'Beobachtete E-Mail-Adressen'
+
+    def __str__(self):
+        return self.address
+
+    def clean(self):
+        self.address = (self.address or '').strip().lower()
+        if self.address and WatchedEmailAddress.objects.filter(
+                address=self.address).exclude(pk=self.pk).exists():
+            raise ValidationError({'address': 'Diese Adresse wird bereits beobachtet.'})
+
+    def save(self, *args, **kwargs):
+        self.address = (self.address or '').strip().lower()
+        super().save(*args, **kwargs)
+
+
+class WatchedEmailLog(models.Model):
+    """Mail an eine beobachtete Adresse (nur Metadaten). Einträge älter als `RETENTION` werden beim Schreiben gelöscht."""
+    RETENTION = datetime.timedelta(days=90)
+    ROLE_CHOICES = [('to', 'To'), ('cc', 'Cc'), ('bcc', 'Bcc')]
+    STATUS_CHOICES = [('sent', 'gesendet'), ('error', 'Fehler')]
+
+    timestamp = models.DateTimeField('Zeitpunkt', auto_now_add=True, db_index=True)
+    address = models.CharField('Beobachtete Adresse', max_length=254, db_index=True)
+    role = models.CharField('Rolle', max_length=3, choices=ROLE_CHOICES)
+    sender = models.CharField('Absender', max_length=254)
+    subject = models.CharField('Betreff', max_length=500)
+    status = models.CharField('Status', max_length=5, choices=STATUS_CHOICES)
+    error = models.TextField('Fehlermeldung', blank=True)
+
+    class Meta:
+        ordering = ['-timestamp']
+        verbose_name = 'Mail an beobachtete Adresse'
+        verbose_name_plural = 'Mails an beobachtete Adressen'
+
+    def __str__(self):
+        return f'{self.timestamp:%Y-%m-%d %H:%M} | {self.address} | {self.subject}'
+
+    @classmethod
+    def record(cls, address, role, sender, subject, status, error=''):
+        cls.objects.filter(timestamp__lt=timezone.now() - cls.RETENTION).delete()
+        return cls.objects.create(address=address, role=role, sender=sender[:254], subject=subject[:500],
+                                  status=status, error=error)
+
+
 class SubscriptionTypeProductSize(models.Model):
     """Produktgrösse, die ein Abo-Typ auf den Depotlisten bezieht.
 

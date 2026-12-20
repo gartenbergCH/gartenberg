@@ -16,6 +16,15 @@ Angepasste Seiten
 * createsubscription -> select_start_date.html -> Hinweis auf sofort möglichen Start
 * manage/subscription/show.html -> Button «Export als CSV» (siehe unten)
 
+### Beobachtete E-Mail-Adressen
+
+Um nachzuvollziehen, ob eine Person Mails erhält, können im Admin unter «Beobachtete E-Mail-Adressen» eine
+oder mehrere Adressen erfasst werden. Für jedes versendete Mail (auch Systemmails), das an eine dieser Adressen
+geht (To, Cc oder Bcc), entsteht ein Eintrag unter «Mails an beobachtete Adressen»: Zeitpunkt, Adresse, Rolle,
+Absender, Betreff und Status (gesendet/Fehler). Mailtext, Anhänge und andere Empfänger werden nicht gespeichert.
+Einträge verfallen nach 90 Tagen (personenbezogene Daten). Auf Staging (Dummy-Backend) und für im Debug-Modus
+durch die Whitelist gefilterte Adressen entsteht kein Eintrag. Umgesetzt in `gartenberg/mail_backend.py`.
+
 ### Export der aktiven Abos (CSV)
 
 Auf `/manage/subscription` lädt der Button «Export als CSV» die Datei `abos-YYYY-MM-DD.csv` herunter

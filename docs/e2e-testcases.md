@@ -107,6 +107,9 @@ Assertions, sondern um einen schnellen Überblick, was grob getestet wird.
   `EmailAuditMiddleware` (Eintrag im EmailAuditLog). Zusätzlich Versand an eine Abokategorie:
   Feld «Kategorien» wählbar, Versand erreicht die Bestätigungsseite und die
   Gruppe «Abo-BezieherInnen nach Abokategorie» steht im Audit-Log.
+- **Beobachtete E-Mail-Adressen** (`test_admin_mail.py`): Adresse im Admin erfassen, Mail über das
+  Formular an sie senden; das Protokoll «Mails an beobachtete Adressen» enthält Adresse und Betreff.
+  Die Details (To/Cc/Bcc, Fehler, Aufbewahrung) stehen in `gartenberg/tests/test_watched_email.py`.
 - **Rechnungen** (`test_admin_billing.py`): anstehende Rechnungen einsehen; kompletter
   Rechnungslauf — Stammdaten (Zahlungsart, Buchhaltungs-Einstellungen, Geschäftsjahr) anlegen,
   Rechnungen erzeugen, freigeben, in den offenen Rechnungen wiederfinden, Zahlung über den

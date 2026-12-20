@@ -56,3 +56,27 @@ def test_admin_can_send_email_to_subscription_category(admin_page):
     shot(admin_page, "admin_mail_05_category_audit_log")
     assert "Abo-BezieherInnen nach Abokategorie" in admin_page.content(), \
         "EmailAuditLog sollte die Gruppe 'Abo-BezieherInnen nach Abokategorie' enthalten"
+
+
+def test_mail_to_watched_address_is_logged(admin_page):
+    """Beobachtete Adresse im Admin erfassen; ein Mail an sie erscheint im Protokoll."""
+    subject = "E2E Testmail Beobachtung"
+    admin_page.goto("/admin/gartenberg/watchedemailaddress/add/")
+    admin_page.fill("#id_address", ADMIN_EMAIL)
+    admin_page.fill("#id_note", "E2E")
+    shot(admin_page, "admin_mail_06_watched_address")
+    admin_page.click("input[name='_save']")
+    admin_page.wait_for_load_state("networkidle")
+
+    page = AdminMailPage(admin_page)
+    page.navigate()
+    page.send_copy_to_self(subject, "E2E Beobachtung")
+    assert page.reached_sent_page(), \
+        f"Nach dem Senden sollte die /email/sent Seite erreicht werden, URL war: '{admin_page.url}'"
+
+    admin_page.goto("/admin/gartenberg/watchedemaillog/")
+    admin_page.wait_for_load_state("networkidle")
+    shot(admin_page, "admin_mail_07_watched_log")
+    content = admin_page.content()
+    assert subject in content and ADMIN_EMAIL in content, \
+        "WatchedEmailLog sollte das Mail an die beobachtete Adresse enthalten (WatchedEmailBackend-Regression?)"
