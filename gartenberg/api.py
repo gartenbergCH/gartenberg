@@ -51,6 +51,12 @@ class MemberDetailOut(MemberOut):
 
 
 class MemberBankOut(MemberOut):
+    addr_street: str = Field(description='Strasse und Hausnummer des Mitglieds, unverändert wie in juntagrico '
+                                         'erfasst; "", wenn nicht erfasst.')
+    addr_zipcode: str = Field(description='PLZ des Mitglieds, unverändert wie in juntagrico erfasst; "", wenn '
+                                          'nicht erfasst.')
+    addr_location: str = Field(description='Ort des Mitglieds, unverändert wie in juntagrico erfasst; "", wenn '
+                                           'nicht erfasst.')
     iban: str = Field(description='IBAN des Mitglieds, genau so wie in juntagrico erfasst (unverändert, ohne '
                                   'Formatierung oder Prüfung); "", wenn keine erfasst ist. Nur an Anteilscheinen.')
 

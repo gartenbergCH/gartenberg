@@ -166,7 +166,8 @@ def member_json(member):
 
 
 def member_bank_json(member):
-    return {**member_json(member), 'iban': member.iban}
+    return {**member_json(member), 'addr_street': member.addr_street, 'addr_zipcode': member.addr_zipcode,
+            'addr_location': member.addr_location, 'iban': member.iban}
 
 
 def member_detail_json(member):
@@ -212,6 +213,40 @@ class ShareApiTest(ApiTestBase):
         items = self.get(f'/api/shares?ids={a.id},{b.id}').json()['items']
         self.assertEqual({i['id']: i['member']['iban'] for i in items},
                          {a.id: 'CH93 0076 2011 6238 5295 7', b.id: 'CH5604835012345678009'})
+
+    def test_member_address_unchanged(self):
+        Member.objects.filter(pk=self.member.pk).update(
+            addr_street='Musterweg 7', addr_zipcode='5000', addr_location='Aarau')
+        share = Share.objects.create(member=self.member, paid_date=D(2026, 1, 1))
+        member = self.get(f'/api/shares/{share.id}').json()['member']
+        self.assertEqual((member['addr_street'], member['addr_zipcode'], member['addr_location']),
+                         ('Musterweg 7', '5000', 'Aarau'))
+        self.assertNotIn('notes', member)
+
+    def test_empty_address_value_is_empty_string(self):
+        Member.objects.filter(pk=self.member.pk).update(addr_street='')
+        share = Share.objects.create(member=self.member, paid_date=D(2026, 1, 1))
+        self.assertEqual(self.get(f'/api/shares/{share.id}').json()['member']['addr_street'], '')
+
+    def test_address_in_list(self):
+        other = Member.objects.create(
+            first_name='Rosa', last_name='B', email='rosa@e2e-test.local', addr_street='Bahnhofstr. 2',
+            addr_zipcode='3000', addr_location='Bern', phone='1', confirmed=True)
+        Member.objects.filter(pk=self.member.pk).update(
+            addr_street='Musterweg 7', addr_zipcode='5000', addr_location='Aarau')
+        a = Share.objects.create(member=Member.objects.get(pk=self.member.pk), paid_date=D(2026, 1, 1))
+        b = Share.objects.create(member=other, paid_date=D(2026, 1, 1))
+        items = self.get(f'/api/shares?ids={a.id},{b.id}').json()['items']
+        self.assertEqual({i['id']: (i['member']['addr_street'], i['member']['addr_zipcode'],
+                                    i['member']['addr_location']) for i in items},
+                         {a.id: ('Musterweg 7', '5000', 'Aarau'), b.id: ('Bahnhofstr. 2', '3000', 'Bern')})
+
+    def test_no_address_without_token(self):
+        Member.objects.filter(pk=self.member.pk).update(addr_street='Musterweg 7')
+        share = Share.objects.create(member=self.member, paid_date=D(2026, 1, 1))
+        response = self.get(f'/api/shares/{share.id}', token=None)
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn('Musterweg', response.content.decode())
 
     def test_no_iban_without_token(self):
         Member.objects.filter(pk=self.member.pk).update(iban='CH93 0076 2011 6238 5295 7')
@@ -553,6 +588,12 @@ class ListTest(SubscriptionTestBase):
             self.assertNotIn('iban', body, url)
             self.assertNotIn('CH93', body, url)
 
+    def test_address_not_on_bill_and_work_history(self):
+        member = Member.objects.get(pk=self.member.pk)
+        bill = self.bill(member=member, amount=1)
+        for url in (f'/api/bills/{bill.id}', f'/api/members/{member.id}/work-history'):
+            self.assertNotIn('addr_', self.get(url).content.decode(), url)
+
     def test_query_count_independent_of_list_length(self):
         def build(n):
             for _ in range(n):
@@ -590,6 +631,9 @@ class ListTest(SubscriptionTestBase):
         self.assertIn('addr_street', schemas['MemberDetailOut']['properties'])
         self.assertNotIn('addr_street', schemas['MemberOut']['properties'])
         self.assertTrue(schemas['MemberBankOut']['properties']['iban']['description'])
+        for field in ('addr_street', 'addr_zipcode', 'addr_location'):
+            self.assertTrue(schemas['MemberBankOut']['properties'][field]['description'])
+        self.assertNotIn('notes', schemas['MemberBankOut']['properties'])
         self.assertNotIn('iban', schemas['MemberOut']['properties'])
         self.assertNotIn('iban', schemas['MemberDetailOut']['properties'])
         self.assertEqual(schemas['ShareOut']['properties']['member']['$ref'], '#/components/schemas/MemberBankOut')
