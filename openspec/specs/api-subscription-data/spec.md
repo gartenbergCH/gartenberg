@@ -87,3 +87,16 @@ Der Typ eines Bestandteils (`parts[].type`) SHALL zusätzlich `required_assignme
 - **GIVEN** ein Abo mit Typ «Ganz» (8 Einsätze, keine Probe) und Probe-Typ (2 Einsätze, 30 Probetage)
 - **WHEN** das Abo abgerufen wird
 - **THEN** tragen die Typen `required_assignments` 8.0 bzw. 2.0 und `trial_days` 0 bzw. 30
+
+### Requirement: Paketname des Bestandteil-Typs
+Das Objekt `type` jedes Eintrags von `parts` SHALL das Feld `bundle_name` enthalten: den Namen des Abo-Pakets, zu dem der Typ gehört, `""` ohne Paketname. Das Feld ist additiv, bestehende Felder bleiben unverändert.
+
+#### Scenario: Paketname unterscheidet sich vom Typnamen
+- **GIVEN** ein Bestandteil des Typs «1 Einsatz» im Paket «Einsatz nachholen»
+- **WHEN** das Abo abgerufen wird
+- **THEN** ist `type.name` `1 Einsatz` und `type.bundle_name` `Einsatz nachholen`
+
+#### Scenario: Typ ohne Paketname
+- **GIVEN** ein Bestandteil, dessen Typ zu einem Paket ohne Namen gehört
+- **WHEN** das Abo abgerufen wird
+- **THEN** ist `type.bundle_name` `""`

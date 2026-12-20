@@ -133,3 +133,11 @@ Die OpenAPI-Spezifikation SHALL beschreiben, dass ein Bestandteil nur `activatio
 #### Scenario: Keine erfundenen Felder
 - **WHEN** ein Bestandteil abgerufen wird
 - **THEN** enthält er nur `type`, `activation_date`, `cancellation_date` und `deactivation_date`
+
+### Requirement: Paketname der Bestandteile in der Historie
+`parts[].type` jedes Abos der Historie SHALL wie bei `GET /api/subscriptions/{id}` das Feld `bundle_name` (Name des Abo-Pakets, `""` ohne Paketname) enthalten.
+
+#### Scenario: Bestandteil mit Paketname
+- **GIVEN** ein Abo mit Bestandteil des Typs «Ganz» im Paket «Gemüse Ganz»
+- **WHEN** die Historie abgerufen wird
+- **THEN** enthält `parts[].type` `bundle_name: "Gemüse Ganz"`
