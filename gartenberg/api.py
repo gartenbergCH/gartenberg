@@ -100,9 +100,14 @@ class PartTypeOut(Schema):
 
 class PartOut(Schema):
     type: PartTypeOut = Field(description='Typ des Bestandteils')
-    activation_date: datetime.date | None = Field(None, description='Aktivierungsdatum des Bestandteils; null = nicht aktiviert')
+    activation_date: datetime.date | None = Field(
+        None, description='Aktivierungsdatum des Bestandteils; null = nicht aktiviert. Kann in der Zukunft liegen '
+                          '(Bestandteil wartet). Beginn des Bestandteils: dieses Datum, sonst `start_date` des Abos.')
     cancellation_date: datetime.date | None = Field(None, description='Kündigungsdatum des Bestandteils; null = nicht gekündigt')
-    deactivation_date: datetime.date | None = Field(None, description='Deaktivierungsdatum des Bestandteils; null = nicht deaktiviert')
+    deactivation_date: datetime.date | None = Field(
+        None, description='Deaktivierungsdatum des Bestandteils; null = nicht deaktiviert. Ende des Bestandteils: '
+                          'dieses Datum, sonst `deactivation_date` des Abos, sonst `end_date` des Abos, sonst offen '
+                          '(unbegrenzt, nicht automatisch 31.12.). Ein Bestandteil hat keine eigenen `start_date`/`end_date`.')
 
 
 class BillOut(Schema):
@@ -126,13 +131,16 @@ class SubscriptionOut(Schema):
     activation_date: datetime.date | None = None
     cancellation_date: datetime.date | None = None
     deactivation_date: datetime.date | None = None
-    end_date: datetime.date | None = None
+    end_date: datetime.date | None = Field(None, description='Gewünschtes Enddatum des Abos; wird nur bei der '
+                                                             'Kündigung gesetzt, sonst null = offen')
     creation_date: datetime.date | None = None
-    start_date: datetime.date
+    start_date: datetime.date = Field(description='Gewünschtes Startdatum des Abos (Wunschdatum, nicht der '
+                                                  'Aktivierungstag); Ersatz für den Beginn eines nicht aktivierten Bestandteils')
     depot: DepotOut
     notes: str = ''
     primary_member: MemberDetailOut | None = None
-    parts: list[PartOut]
+    parts: list[PartOut] = Field(description='Alle Bestandteile des Abos, auch beendete, künftige und nicht aktivierte; '
+                                             'aufsteigend nach activation_date (nicht aktivierte zuletzt), dann id')
     bills: list[BillOut]
 
     @staticmethod
@@ -167,8 +175,10 @@ class MembershipOut(Schema):
 
 class HistorySubscriptionOut(Schema):
     id: int = Field(description='Id des Abos; entspricht `subscription_id` in `assignment_years[].subscriptions`')
-    start_date: datetime.date = Field(description='Gewünschtes Startdatum des Abos')
-    end_date: datetime.date | None = Field(None, description='Enddatum des Abos; null = nicht gesetzt')
+    start_date: datetime.date = Field(description='Gewünschtes Startdatum des Abos (Wunschdatum, nicht der Aktivierungstag); '
+                                                  'Ersatz für den Beginn eines nicht aktivierten Bestandteils')
+    end_date: datetime.date | None = Field(None, description='Gewünschtes Enddatum des Abos; wird nur bei der Kündigung '
+                                                             'gesetzt, sonst null = offen')
     activation_date: datetime.date | None = Field(None, description='Aktivierungsdatum; null = nicht aktiviert')
     cancellation_date: datetime.date | None = Field(None, description='Kündigungsdatum; null = nicht gekündigt')
     deactivation_date: datetime.date | None = Field(None, description='Deaktivierungsdatum; null = nicht deaktiviert')
@@ -177,7 +187,8 @@ class HistorySubscriptionOut(Schema):
         description='Alle Mitglieder des Abos (Haupt- und Mitbezüger) mit ihrem Zeitfenster. Fehlt für den '
                     'Hauptbezüger ein Eintrag, ergänzt ihn die API: join_date = Aktivierungsdatum (sonst '
                     'start_date), leave_date = Deaktivierungsdatum (sonst end_date).')
-    parts: list[PartOut] = Field(description='Alle Bestandteile des Abos, auch beendete')
+    parts: list[PartOut] = Field(description='Alle Bestandteile des Abos, auch beendete, künftige und nicht aktivierte; '
+                                             'aufsteigend nach activation_date (nicht aktivierte zuletzt), dann id')
 
 
 class AssignmentSubscriptionOut(Schema):
@@ -329,10 +340,13 @@ def list_subscriptions(request, ids: Annotated[str | None, Query(description=IDS
                        cancelled_since: Annotated[datetime.date | None, Query(description='Gekündigt am oder nach diesem Datum (YYYY-MM-DD)')] = None,
                        created_since: Annotated[datetime.date | None, Query(description='Erstellt am oder nach diesem Datum (YYYY-MM-DD)')] = None,
                        not_deactivated_before: Annotated[datetime.date | None, Query(description='Deaktivierungsdatum leer oder am/nach diesem Datum (YYYY-MM-DD)')] = None,
-                       part_type_name_contains: Annotated[str | None, Query(min_length=1, description='Mindestens ein Bestandteil, dessen Typname diesen Text enthält (ohne Gross-/Kleinschreibung)')] = None):
+                       part_type_name_contains: Annotated[str | None, Query(min_length=1, description='Mindestens ein Bestandteil, dessen Typname diesen Text enthält (ohne Gross-/Kleinschreibung)')] = None,
+                       member_id: Annotated[int | None, Query(description='Abos, in denen das Mitglied Hauptbezüger ist oder eine Mitgliedschaft hat (auch beendete und noch nicht aktivierte)')] = None):
+    of_member = None if member_id is None else Q(pk__in=Subscription.objects.filter(
+        Q(primary_member_id=member_id) | Q(subscriptionmembership__member_id=member_id)).values('pk'))
     with_part = None if part_type_name_contains is None else Q(pk__in=SubscriptionPart.objects.filter(
         type__name__icontains=part_type_name_contains).values('subscription'))
-    return _filtered(_subscriptions(), ids, _not_before('deactivation_date', not_deactivated_before), with_part,
+    return _filtered(_subscriptions(), ids, _not_before('deactivation_date', not_deactivated_before), with_part, of_member,
                      cancellation_date__gte=cancelled_since, creation_date__gte=created_since)
 
 

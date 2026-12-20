@@ -8,7 +8,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from juntagrico.entity.depot import Depot
 from juntagrico.entity.location import Location
-from juntagrico.entity.member import Member, Share
+from juntagrico.entity.member import Member, Share, SubscriptionMembership
 from juntagrico.entity.subs import Subscription, SubscriptionPart
 from juntagrico.entity.subtypes import SubscriptionBundle, SubscriptionType
 from juntagrico.entity.subtypes import SubscriptionCategory
@@ -426,6 +426,35 @@ class ListTest(SubscriptionTestBase):
 
     def test_empty_part_type_name_is_422(self):
         self.assertEqual(self.get('/api/subscriptions?part_type_name_contains=').status_code, 422)
+
+    def other_member(self):
+        return Member.objects.create(first_name='Hans', last_name='Test', email='hans@e2e-test.local', addr_street='x 1',
+                                     addr_zipcode='5000', addr_location='Aarau', phone='1', confirmed=True)
+
+    def test_subscriptions_member_id(self):
+        other = self.other_member()
+        as_primary = self.sub(primary_member=self.member, activation_date=D(2026, 1, 1))
+        as_co = self.sub(primary_member=other, activation_date=D(2026, 1, 1))
+        # Mitgliedschaft ohne join_date (Beitritt ausstehend) zählt ebenfalls; bulk_create umgeht die Konsistenzprüfung
+        SubscriptionMembership.objects.bulk_create([SubscriptionMembership(member=self.member, subscription=as_co)])
+        self.sub(primary_member=other, activation_date=D(2026, 1, 1))
+        response = self.get(f'/api/subscriptions?member_id={self.member.id}')
+        self.assertEqual([item['id'] for item in response.json()['items']], [as_primary.id, as_co.id])
+        self.assertEqual(response.json()['count'], 2)
+
+    def test_subscriptions_member_id_with_part_type_name(self):
+        other = self.other_member()
+        wanted = self.sub(primary_member=self.member, start_date=D(2027, 1, 1))
+        SubscriptionPart.objects.create(subscription=wanted, type=self.regular)
+        without_part = self.sub(primary_member=other, activation_date=D(2026, 1, 1))
+        SubscriptionMembership.objects.bulk_create([SubscriptionMembership(member=self.member, subscription=without_part)])
+        elsewhere = self.sub(primary_member=other, start_date=D(2027, 1, 1))
+        SubscriptionPart.objects.create(subscription=elsewhere, type=self.regular)
+        self.assertEqual(
+            self.ids(f'/api/subscriptions?member_id={self.member.id}&part_type_name_contains=gemüse'), [wanted.id])
+
+    def test_invalid_member_id_is_422(self):
+        self.assertEqual(self.get('/api/subscriptions?member_id=abc').status_code, 422)
 
     def paid_back_share(self, payback_date):
         return Share.objects.create(

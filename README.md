@@ -47,9 +47,15 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
   `amount` als String, Aufteilung je Abo), auch Jahre mit 0. Gezählt wie in juntagrico: Einsätze der Abo-Mitglieder
   (auch Mitbezüger) im Zeitfenster `join_date`–`leave_date` (inklusive, Ortszeit); die Jahressumme zählt jeden
   Einsatz einmal. Ohne Absenzen und Zuschläge. Die Zählregel steht ausführlich in der OpenAPI-Beschreibung.
+  Auch künftige und nicht aktivierte Abos/Bestandteile sind enthalten (keine Datumsfilterung).
+* **Zeitraum eines Bestandteils:** Bestandteile haben nur `activation_date`/`deactivation_date` (können in der
+  Zukunft liegen), kein `start_date`/`end_date`. Beginn = `activation_date`, sonst `start_date` des Abos (Wunschdatum);
+  Ende = `deactivation_date`, sonst `deactivation_date` des Abos, sonst `end_date` des Abos (nur bei Kündigung gesetzt),
+  sonst offen (unbegrenzt, nicht automatisch 31.12.). Stabiler Schlüssel des Typs ist `type.id`, der Name ist editierbar.
 * **Listen** mit denselben Feldern pro Eintrag, Antwort `{"items": [...], "count": <Gesamtzahl>}`:
   * `GET /api/subscriptions?cancelled_since=YYYY-MM-DD` / `?created_since=YYYY-MM-DD` /
-    `?not_deactivated_before=YYYY-MM-DD` (Deaktivierung leer oder ab Datum) / `?part_type_name_contains=probe`
+    `?not_deactivated_before=YYYY-MM-DD` (Deaktivierung leer oder ab Datum) / `?part_type_name_contains=probe` /
+    `?member_id=…` (Hauptbezüger oder Mitglied des Abos, auch beendete und noch nicht aktivierte)
   * `GET /api/shares?cancelled_since=YYYY-MM-DD` / `?not_paid_back_before=YYYY-MM-DD` (Rückzahlung leer oder ab Datum)
   * `GET /api/bills?paid=false` / `?member_id=…` / `?since=YYYY-MM-DD` / `?until=YYYY-MM-DD` / `?published=true`
   * Batch: `?ids=1,2,3` (höchstens 100, unbekannte Ids fehlen im Ergebnis); mit Filtern kombinierbar (UND)

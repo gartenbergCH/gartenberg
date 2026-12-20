@@ -202,6 +202,30 @@ class WorkHistoryTest(WorkHistoryBase):
         self.assertEqual(part['type'], {'id': self.regular.id, 'name': 'Gemüse', 'category': 'Gemüse',
                                         'required_assignments': 4.0, 'trial_days': 0})
 
+    def test_future_subscription_with_unactivated_part(self):
+        sub = self.sub(start_date=D(2027, 1, 1))
+        self.membership(sub, self.member, None)
+        SubscriptionPart.objects.create(subscription=sub, type=self.regular)
+        item = self.history()['subscriptions'][0]
+        self.assertEqual((item['id'], item['start_date'], item['activation_date']), (sub.id, '2027-01-01', None))
+        self.assertEqual([(p['activation_date'], p['deactivation_date']) for p in item['parts']], [(None, None)])
+
+    def test_future_part_in_active_subscription_sorted_last(self):
+        sub = self.sub(activation_date=D(2022, 1, 1))
+        self.membership(sub, self.member, D(2022, 1, 1))
+        future = SubscriptionPart.objects.create(
+            subscription=sub, type=self.trial, activation_date=D(2027, 1, 1), cancellation_date=D(2026, 12, 1),
+            deactivation_date=D(2027, 12, 31))
+        SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2022, 1, 1))
+        waiting = SubscriptionPart.objects.create(subscription=sub, type=self.trial)
+        parts = self.history()['subscriptions'][0]['parts']
+        self.assertEqual([p['activation_date'] for p in parts], ['2022-01-01', '2027-01-01', None])
+        self.assertEqual(parts[1]['deactivation_date'], '2027-12-31')
+        self.assertEqual(parts[2]['type']['id'], waiting.type_id)
+        self.assertEqual(future.type_id, parts[1]['type']['id'])
+        for part in parts:
+            self.assertEqual(set(part), {'type', 'activation_date', 'cancellation_date', 'deactivation_date'})
+
     def test_query_count_does_not_grow_with_assignments(self):
         sub = self.sub(activation_date=D(2022, 1, 1))
         self.membership(sub, self.member, D(2022, 1, 1))
@@ -240,3 +264,16 @@ class WorkHistoryOpenApiTest(WorkHistoryBase):
             self.assertTrue(schemas['PartTypeOut']['properties'][field]['description'])
         self.assertIn('CHF', schemas['ShareOut']['properties']['value']['description'])
         self.assertIn('Gleitkommazahl', self.spec['info']['description'])
+
+    def test_part_period_is_described(self):
+        schemas = self.spec['components']['schemas']
+        part = schemas['PartOut']['properties']
+        self.assertIn('start_date', part['activation_date']['description'])
+        for phrase in ('deactivation_date', 'end_date', 'offen'):
+            self.assertIn(phrase, part['deactivation_date']['description'])
+        for name in ('HistorySubscriptionOut', 'SubscriptionOut'):
+            props = schemas[name]['properties']
+            self.assertIn('Wunsch', props['start_date']['description'])
+            self.assertIn('Kündigung', props['end_date']['description'])
+        self.assertNotIn('start_date', schemas['PartOut']['properties'])
+        self.assertNotIn('end_date', schemas['PartOut']['properties'])
