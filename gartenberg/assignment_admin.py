@@ -19,7 +19,7 @@ AMOUNT_MAX = 10
 class AssignmentAmountForm(forms.ModelForm):
     class Meta:
         model = Assignment
-        fields = '__all__'
+        fields = ('job', 'member', 'core_cache', 'job_extras', 'amount')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
