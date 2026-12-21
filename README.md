@@ -48,7 +48,7 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
   `work-history`; Zugang nur mit Token.
 * `GET /api/subscriptions/{id}`: `activation_date`, `cancellation_date`, `deactivation_date`, `end_date`,
   `creation_date`, `start_date`, `depot` {`id`, `name`}, `notes`, `primary_member` (wie `member`, zusätzlich
-  `addr_street`, `addr_zipcode`, `addr_location`, `notes`), `parts` (Bestandteile mit `type` {`id`, `name`,
+  `addr_street`, `addr_zipcode`, `addr_location`, `notes`), `parts` (Bestandteile mit `id`, `type` {`id`, `name`,
   `category`, `bundle_name` (Name des Abo-Pakets, leer ohne Paket), `required_assignments`, `trial_days`} und den drei Daten), `bills` (Rechnungen des Hauptbezügers)
 * `GET /api/bills/{id}`: `date`, `paid`, `published` (zugestellt), `amount`, `open_amount` (Betrag minus
   Zahlungen), `member_id`, `member`
@@ -66,6 +66,9 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
   * `GET /api/subscriptions?cancelled_since=YYYY-MM-DD` / `?created_since=YYYY-MM-DD` /
     `?not_deactivated_before=YYYY-MM-DD` (Deaktivierung leer oder ab Datum) / `?part_type_name_contains=probe` /
     `?part_bundle_name_contains=nachhol` (Paketname, z. B. «Einsatz nachholen») /
+    `?open_part_change=true` (offene Änderung der Bestandteile: Abo ohne Kündigung mit mindestens einem
+    wegfallenden Bestandteil, d. h. gekündigt und nicht deaktiviert, und mindestens einem neuen Bestandteil
+    ohne Aktivierung, Kündigung und Deaktivierung; berücksichtigt alle Kategorien und Typen, `false` ergibt `422`) /
     `?member_id=…` (Hauptbezüger oder Mitglied des Abos, auch beendete und noch nicht aktivierte)
   * `GET /api/shares?cancelled_since=YYYY-MM-DD` / `?not_paid_back_before=YYYY-MM-DD` (Rückzahlung leer oder ab Datum)
   * `GET /api/bills?paid=false` / `?member_id=…` / `?since=YYYY-MM-DD` / `?until=YYYY-MM-DD` / `?published=true`

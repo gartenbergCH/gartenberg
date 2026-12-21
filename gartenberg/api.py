@@ -110,6 +110,7 @@ class PartTypeOut(Schema):
 
 
 class PartOut(Schema):
+    id: int = Field(description='Id des Bestandteils; unterscheidet mehrere Bestandteile desselben Typs')
     type: PartTypeOut = Field(description='Typ des Bestandteils')
     activation_date: datetime.date | None = Field(
         None, description='Aktivierungsdatum des Bestandteils; null = nicht aktiviert. Kann in der Zukunft liegen '
@@ -328,6 +329,13 @@ def _subscriptions():
         'parts__type__bundle__category', bills)
 
 
+OPEN_PART_CHANGE_HELP = (
+    'Nur `true` ist erlaubt (`false` ergibt 422). Abos mit offener Änderung der Bestandteile: das Abo hat kein '
+    '`cancellation_date`, mindestens einen wegfallenden Bestandteil (`cancellation_date` gesetzt, '
+    '`deactivation_date` leer) und mindestens einen neuen Bestandteil (`activation_date`, `cancellation_date` und '
+    '`deactivation_date` alle leer). Berücksichtigt alle Bestandteile unabhängig von Kategorie und Typ; die Antwort '
+    'enthält alle `parts` des Abos.')
+
 IDS_HELP = 'Kommagetrennte Ids (höchstens 100); unbekannte Ids werden ausgelassen'
 
 
@@ -353,6 +361,7 @@ def list_subscriptions(request, ids: Annotated[str | None, Query(description=IDS
                        not_deactivated_before: Annotated[datetime.date | None, Query(description='Deaktivierungsdatum leer oder am/nach diesem Datum (YYYY-MM-DD)')] = None,
                        part_type_name_contains: Annotated[str | None, Query(min_length=1, description='Mindestens ein Bestandteil, dessen Typname diesen Text enthält (ohne Gross-/Kleinschreibung)')] = None,
                        part_bundle_name_contains: Annotated[str | None, Query(min_length=1, description='Mindestens ein Bestandteil, dessen Typ zu einem Abo-Paket gehört, dessen Name diesen Text enthält (ohne Gross-/Kleinschreibung)')] = None,
+                       open_part_change: Annotated[bool | None, Query(description=OPEN_PART_CHANGE_HELP)] = None,
                        member_id: Annotated[int | None, Query(description='Abos, in denen das Mitglied Hauptbezüger ist oder eine Mitgliedschaft hat (auch beendete und noch nicht aktivierte)')] = None):
     of_member = None if member_id is None else Q(pk__in=Subscription.objects.filter(
         Q(primary_member_id=member_id) | Q(subscriptionmembership__member_id=member_id)).values('pk'))
@@ -360,8 +369,15 @@ def list_subscriptions(request, ids: Annotated[str | None, Query(description=IDS
         type__name__icontains=part_type_name_contains).values('subscription'))
     with_bundle = None if part_bundle_name_contains is None else Q(pk__in=SubscriptionPart.objects.filter(
         type__bundle__long_name__icontains=part_bundle_name_contains).values('subscription'))
+    if open_part_change is False:
+        raise HttpError(422, 'open_part_change kennt nur den Wert true')
+    open_change = None if open_part_change is None else Q(cancellation_date__isnull=True) & Q(
+        pk__in=SubscriptionPart.objects.filter(cancellation_date__isnull=False, deactivation_date__isnull=True)
+        .values('subscription')) & Q(pk__in=SubscriptionPart.objects.filter(
+            activation_date__isnull=True, cancellation_date__isnull=True, deactivation_date__isnull=True)
+        .values('subscription'))
     return _filtered(_subscriptions(), ids, _not_before('deactivation_date', not_deactivated_before), with_part,
-                     with_bundle, of_member,
+                     with_bundle, of_member, open_change,
                      cancellation_date__gte=cancelled_since, creation_date__gte=created_since)
 
 
@@ -424,6 +440,7 @@ WORK_HISTORY_EXAMPLE = {
              'join_date': '2022-01-01', 'leave_date': '2023-03-31'},
         ],
         'parts': [{
+            'id': 11,
             'type': {'id': 3, 'name': 'Ganz', 'category': 'Gemüse', 'bundle_name': 'Gemüse Ganz',
                      'required_assignments': 8.0, 'trial_days': 0},
             'activation_date': '2021-04-01', 'cancellation_date': None, 'deactivation_date': '2023-12-31'}],

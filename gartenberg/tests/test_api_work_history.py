@@ -197,8 +197,10 @@ class WorkHistoryTest(WorkHistoryBase):
     def test_parts_with_type(self):
         sub = self.sub(activation_date=D(2022, 1, 1))
         self.membership(sub, self.member, D(2022, 1, 1))
-        SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2022, 1, 1))
+        created = SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2022, 1, 1))
         part = self.history()['subscriptions'][0]['parts'][0]
+        self.assertEqual(part['id'], created.id)
+        self.assertEqual(part['id'], self.get(f'/api/subscriptions/{sub.id}').json()['parts'][0]['id'])
         self.assertEqual(part['type'], {'id': self.regular.id, 'name': 'Gemüse', 'category': 'Gemüse',
                                         'bundle_name': 'Paket', 'required_assignments': 4.0, 'trial_days': 0})
 
@@ -224,7 +226,7 @@ class WorkHistoryTest(WorkHistoryBase):
         self.assertEqual(parts[2]['type']['id'], waiting.type_id)
         self.assertEqual(future.type_id, parts[1]['type']['id'])
         for part in parts:
-            self.assertEqual(set(part), {'type', 'activation_date', 'cancellation_date', 'deactivation_date'})
+            self.assertEqual(set(part), {'id', 'type', 'activation_date', 'cancellation_date', 'deactivation_date'})
 
     def test_query_count_does_not_grow_with_assignments(self):
         sub = self.sub(activation_date=D(2022, 1, 1))

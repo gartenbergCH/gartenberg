@@ -345,18 +345,28 @@ class SubscriptionApiTest(SubscriptionTestBase):
 
     def test_parts_sorted_by_activation(self):
         sub = self.sub(activation_date=D(2026, 3, 1))
-        SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2026, 4, 1))
-        SubscriptionPart.objects.create(
+        regular_part = SubscriptionPart.objects.create(
+            subscription=sub, type=self.regular, activation_date=D(2026, 4, 1))
+        trial_part = SubscriptionPart.objects.create(
             subscription=sub, type=self.trial, activation_date=D(2026, 3, 1), cancellation_date=D(2026, 3, 20),
             deactivation_date=D(2026, 3, 31))
         parts = self.get(f'/api/subscriptions/{sub.id}').json()['parts']
         self.assertEqual(parts, [
-            {'type': {'id': self.trial.id, 'name': 'Probeabo', 'category': 'Gemüse', 'bundle_name': 'Paket',
+            {'id': trial_part.id, 'type': {'id': self.trial.id, 'name': 'Probeabo', 'category': 'Gemüse', 'bundle_name': 'Paket',
                           'required_assignments': 0.0, 'trial_days': 0}, 'activation_date': '2026-03-01',
              'cancellation_date': '2026-03-20', 'deactivation_date': '2026-03-31'},
-            {'type': {'id': self.regular.id, 'name': 'Gemüse', 'category': 'Gemüse', 'bundle_name': 'Paket',
-                          'required_assignments': 4.0, 'trial_days': 0}, 'activation_date': '2026-04-01',
+            {'id': regular_part.id, 'type': {'id': self.regular.id, 'name': 'Gemüse', 'category': 'Gemüse',
+                                             'bundle_name': 'Paket', 'required_assignments': 4.0, 'trial_days': 0}, 'activation_date': '2026-04-01',
              'cancellation_date': None, 'deactivation_date': None}])
+
+    def test_parts_have_distinct_ids_even_for_same_type(self):
+        sub = self.sub(activation_date=D(2026, 3, 1))
+        first = SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2026, 3, 1))
+        second = SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2026, 3, 1))
+        single = [part['id'] for part in self.get(f'/api/subscriptions/{sub.id}').json()['parts']]
+        listed = [part['id'] for part in self.get(f'/api/subscriptions?ids={sub.id}').json()['items'][0]['parts']]
+        self.assertEqual(single, [first.id, second.id])
+        self.assertEqual(listed, single)
 
     def test_part_type_without_category(self):
         type_ = SubscriptionType.objects.create(
@@ -502,6 +512,66 @@ class ListTest(SubscriptionTestBase):
 
     def test_empty_part_bundle_name_is_422(self):
         self.assertEqual(self.get('/api/subscriptions?part_bundle_name_contains=').status_code, 422)
+
+    def change_sub(self, leaving=True, new=True, **kwargs):
+        sub = self.sub(activation_date=D(2026, 1, 1), **kwargs)
+        SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2026, 1, 1),
+                                        cancellation_date=D(2026, 11, 1) if leaving else None,
+                                        deactivation_date=None)
+        if new:
+            SubscriptionPart.objects.create(subscription=sub, type=self.regular)
+        return sub
+
+    def test_open_part_change(self):
+        wanted = self.change_sub()
+        self.change_sub(new=False)
+        self.change_sub(leaving=False)
+        response = self.get('/api/subscriptions?open_part_change=true')
+        self.assertEqual([item['id'] for item in response.json()['items']], [wanted.id])
+        self.assertEqual(len(response.json()['items'][0]['parts']), 2)
+
+    def test_open_part_change_keeps_deactivated_parts_in_response(self):
+        sub = self.change_sub()
+        SubscriptionPart.objects.create(subscription=sub, type=self.trial, activation_date=D(2026, 1, 1),
+                                        cancellation_date=D(2026, 2, 1), deactivation_date=D(2026, 2, 28))
+        items = self.get('/api/subscriptions?open_part_change=true').json()['items']
+        self.assertEqual([item['id'] for item in items], [sub.id])
+        self.assertEqual(len(items[0]['parts']), 3)
+
+    def test_open_part_change_ignores_deactivated_leaving_part(self):
+        sub = self.sub(activation_date=D(2026, 1, 1))
+        SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2026, 1, 1),
+                                        cancellation_date=D(2026, 2, 1), deactivation_date=D(2026, 2, 28))
+        SubscriptionPart.objects.create(subscription=sub, type=self.regular)
+        self.assertEqual(self.ids('/api/subscriptions?open_part_change=true'), [])
+
+    def test_open_part_change_activated_part_is_not_new(self):
+        sub = self.change_sub(new=False)
+        SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2027, 1, 1))
+        self.assertEqual(self.ids('/api/subscriptions?open_part_change=true'), [])
+
+    def test_open_part_change_excludes_cancelled_subscription(self):
+        self.change_sub(cancellation_date=D(2026, 11, 1))
+        self.assertEqual(self.ids('/api/subscriptions?open_part_change=true'), [])
+
+    def test_open_part_change_combines_with_ids_and_not_deactivated_before(self):
+        keep, early = self.change_sub(), self.change_sub()
+        Subscription.objects.filter(pk=early.pk).update(deactivation_date=D(2026, 6, 30))
+        url = f'/api/subscriptions?open_part_change=true&ids={keep.id},{early.id}&not_deactivated_before=2026-12-01'
+        response = self.get(url)
+        self.assertEqual([item['id'] for item in response.json()['items']], [keep.id])
+        self.assertEqual(response.json()['count'], 1)
+
+    def test_open_part_change_lists_subscription_once(self):
+        sub = self.change_sub()
+        SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2026, 1, 1),
+                                        cancellation_date=D(2026, 12, 1))
+        SubscriptionPart.objects.create(subscription=sub, type=self.regular)
+        response = self.get('/api/subscriptions?open_part_change=true')
+        self.assertEqual(([item['id'] for item in response.json()['items']], response.json()['count']), ([sub.id], 1))
+
+    def test_open_part_change_false_is_422(self):
+        self.assertEqual(self.get('/api/subscriptions?open_part_change=false').status_code, 422)
 
     def other_member(self):
         return Member.objects.create(first_name='Hans', last_name='Test', email='hans@e2e-test.local', addr_street='x 1',
@@ -670,6 +740,7 @@ class ListTest(SubscriptionTestBase):
         self.assertTrue({'published', 'open_amount', 'member'} <= set(schemas['BillOut']['properties']))
         self.assertIn('category', schemas['PartTypeOut']['properties'])
         self.assertTrue(schemas['PartTypeOut']['properties']['bundle_name']['description'])
+        self.assertTrue(schemas['PartOut']['properties']['id']['description'])
         self.assertIn('addr_street', schemas['MemberDetailOut']['properties'])
         self.assertNotIn('addr_street', schemas['MemberOut']['properties'])
         self.assertTrue(schemas['MemberBankOut']['properties']['iban']['description'])
@@ -682,6 +753,7 @@ class ListTest(SubscriptionTestBase):
         params = {p['name'] for path, names in (
             ('/api/subscriptions', None), ('/api/shares', None), ('/api/bills', None))
             for p in spec['paths'][path]['get']['parameters']}
-        self.assertTrue({'not_deactivated_before', 'part_type_name_contains', 'part_bundle_name_contains', 'not_paid_back_before',
+        self.assertTrue({'not_deactivated_before', 'part_type_name_contains', 'part_bundle_name_contains', 'open_part_change',
+                         'not_paid_back_before',
                          'until',
                          'published'} <= params)
