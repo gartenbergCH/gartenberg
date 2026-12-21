@@ -96,8 +96,8 @@ class PartTypeOut(Schema):
         description='Soll-Einsätze pro Jahr für diesen Bestandteil-Typ. Nicht anteilig nach Dauer des Bestandteils '
                     'und ohne Zuschläge und Absenzen; kein berechnetes Soll.')
     trial_days: int = Field(
-        description='Probedauer in Tagen; 0 = kein Probe-Typ. Bei einem Probe-Typ bezieht sich das Soll auf die '
-                    'Probedauer statt auf ein Jahr.')
+        description='Probedauer in Tagen; 0 = kein Probe-Typ, `> 0` bezeichnet genau die Probe-Typen. '
+                    'Bei einem Probe-Typ bezieht sich das Soll auf die Probedauer statt auf ein Jahr.')
 
     @staticmethod
     def resolve_category(obj):
@@ -122,15 +122,41 @@ class PartOut(Schema):
                           '(unbegrenzt, nicht automatisch 31.12.). Ein Bestandteil hat keine eigenen `start_date`/`end_date`.')
 
 
+class MemberRefOut(Schema):
+    id: int = Field(description='Id des Mitglieds')
+    first_name: str = Field(description='Vorname')
+    last_name: str = Field(description='Nachname')
+
+
+class MembershipOut(Schema):
+    member: MemberRefOut = Field(description='Mitglied des Abos (ohne E-Mail und Adresse)')
+    join_date: datetime.date | None = Field(
+        None, description='Erster Tag, an dem das Mitglied das Abo bezieht; null = Beitritt ausstehend '
+                          '(zählt dann keine Einsätze)')
+    leave_date: datetime.date | None = Field(
+        None, description='Letzter Tag, an dem das Mitglied das Abo bezieht (inklusive); null = offen, unbegrenzt')
+
+
 class BillOut(Schema):
     id: int
     date: datetime.date = Field(alias='bill_date')
     paid: bool
     amount: float
     member_id: int
-    published: bool = Field(description='Dem Mitglied zugestellt')
+    published: bool = Field(description='Für das Mitglied veröffentlicht (in juntagrico sichtbar). Sagt nichts '
+                                        'darüber aus, ob die Benachrichtigung versandt wurde; siehe `notification_sent`')
+    notification_sent: bool = Field(description='Benachrichtigung zur Rechnung als versandt markiert. Unabhängig von '
+                                                '`published`; ein Zeitpunkt des Versands wird nicht erfasst')
+    subscription_ids: list[int] = Field(
+        description='Ids der Abos, deren Bestandteile auf der Rechnung stehen (aufsteigend, ohne Duplikate); '
+                    '[] ohne Bestandteil-Position (z. B. nur freie Positionen)')
     open_amount: float = Field(description='Rechnungsbetrag abzüglich der Zahlungen')
     member: MemberOut
+
+    @staticmethod
+    def resolve_subscription_ids(obj):
+        # Aus dem Prefetch der Positionen ableiten
+        return sorted({item.subscription_part.subscription_id for item in obj.items.all() if item.subscription_part})
 
     @staticmethod
     def resolve_open_amount(obj):
@@ -153,7 +179,19 @@ class SubscriptionOut(Schema):
     primary_member: MemberDetailOut | None = None
     parts: list[PartOut] = Field(description='Alle Bestandteile des Abos, auch beendete, künftige und nicht aktivierte; '
                                              'aufsteigend nach activation_date (nicht aktivierte zuletzt), dann id')
-    bills: list[BillOut]
+    memberships: list[MembershipOut] = Field(
+        description='Alle erfassten Mitgliedschaften des Abos (Haupt- und Mitbezüger), auch noch nicht beigetretene '
+                    '(join_date = null) und beendete, aufsteigend nach Id. Anders als in der Work-History ergänzt '
+                    'die API nichts: ohne erfasste Mitgliedschaft ist die Liste leer.')
+    bills: list[BillOut] = Field(
+        description='Alle Rechnungen des Hauptbezügers, auch solche, die dieses Abo nicht betreffen; der Bezug zum '
+                    'Abo steht in `subscription_ids` jeder Rechnung. Aufsteigend nach Datum und Id.')
+
+    @staticmethod
+    def resolve_memberships(obj):
+        # Aus dem Prefetch, unverändert (keine Ergänzung des Hauptbezügers)
+        return [{'member': ms.member, 'join_date': ms.join_date, 'leave_date': ms.leave_date}
+                for ms in sorted(obj.subscriptionmembership_set.all(), key=lambda ms: ms.id)]
 
     @staticmethod
     def resolve_parts(obj):
@@ -168,21 +206,6 @@ class SubscriptionOut(Schema):
 class ErrorOut(Schema):
     detail: str
 
-
-
-class MemberRefOut(Schema):
-    id: int = Field(description='Id des Mitglieds')
-    first_name: str = Field(description='Vorname')
-    last_name: str = Field(description='Nachname')
-
-
-class MembershipOut(Schema):
-    member: MemberRefOut = Field(description='Mitglied des Abos (ohne E-Mail und Adresse)')
-    join_date: datetime.date | None = Field(
-        None, description='Erster Tag, an dem das Mitglied das Abo bezieht; null = Beitritt ausstehend '
-                          '(zählt dann keine Einsätze)')
-    leave_date: datetime.date | None = Field(
-        None, description='Letzter Tag, an dem das Mitglied das Abo bezieht (inklusive); null = offen, unbegrenzt')
 
 
 class HistorySubscriptionOut(Schema):
@@ -316,7 +339,7 @@ def _not_before(field, value):
 
 
 def _bills():
-    return Bill.objects.select_related('member').prefetch_related('payments')
+    return Bill.objects.select_related('member').prefetch_related('payments', 'items__subscription_part')
 
 
 def _shares():
@@ -326,7 +349,7 @@ def _shares():
 def _subscriptions():
     bills = Prefetch('primary_member__bills', queryset=_bills().order_by('bill_date', 'id'))
     return Subscription.objects.select_related('primary_member', 'depot').prefetch_related(
-        'parts__type__bundle__category', bills)
+        'parts__type__bundle__category', 'subscriptionmembership_set__member', bills)
 
 
 OPEN_PART_CHANGE_HELP = (
@@ -335,6 +358,11 @@ OPEN_PART_CHANGE_HELP = (
     '`deactivation_date` leer) und mindestens einen neuen Bestandteil (`activation_date`, `cancellation_date` und '
     '`deactivation_date` alle leer). Berücksichtigt alle Bestandteile unabhängig von Kategorie und Typ; die Antwort '
     'enthält alle `parts` des Abos.')
+
+NOT_ACTIVATED_HELP = (
+    'Nur `true` ist erlaubt (`false` ergibt 422). Noch nicht aktivierte Abos: `activation_date`, `cancellation_date` '
+    'und `deactivation_date` sind alle leer, unabhängig vom Erfassungsdatum. Die Antwort enthält wie immer alle '
+    '`parts`, `primary_member`, `depot` und `memberships`.')
 
 IDS_HELP = 'Kommagetrennte Ids (höchstens 100); unbekannte Ids werden ausgelassen'
 
@@ -362,6 +390,7 @@ def list_subscriptions(request, ids: Annotated[str | None, Query(description=IDS
                        part_type_name_contains: Annotated[str | None, Query(min_length=1, description='Mindestens ein Bestandteil, dessen Typname diesen Text enthält (ohne Gross-/Kleinschreibung)')] = None,
                        part_bundle_name_contains: Annotated[str | None, Query(min_length=1, description='Mindestens ein Bestandteil, dessen Typ zu einem Abo-Paket gehört, dessen Name diesen Text enthält (ohne Gross-/Kleinschreibung)')] = None,
                        open_part_change: Annotated[bool | None, Query(description=OPEN_PART_CHANGE_HELP)] = None,
+                       not_activated: Annotated[bool | None, Query(description=NOT_ACTIVATED_HELP)] = None,
                        member_id: Annotated[int | None, Query(description='Abos, in denen das Mitglied Hauptbezüger ist oder eine Mitgliedschaft hat (auch beendete und noch nicht aktivierte)')] = None):
     of_member = None if member_id is None else Q(pk__in=Subscription.objects.filter(
         Q(primary_member_id=member_id) | Q(subscriptionmembership__member_id=member_id)).values('pk'))
@@ -371,13 +400,17 @@ def list_subscriptions(request, ids: Annotated[str | None, Query(description=IDS
         type__bundle__long_name__icontains=part_bundle_name_contains).values('subscription'))
     if open_part_change is False:
         raise HttpError(422, 'open_part_change kennt nur den Wert true')
+    if not_activated is False:
+        raise HttpError(422, 'not_activated kennt nur den Wert true')
+    not_active = None if not_activated is None else Q(
+        activation_date__isnull=True, cancellation_date__isnull=True, deactivation_date__isnull=True)
     open_change = None if open_part_change is None else Q(cancellation_date__isnull=True) & Q(
         pk__in=SubscriptionPart.objects.filter(cancellation_date__isnull=False, deactivation_date__isnull=True)
         .values('subscription')) & Q(pk__in=SubscriptionPart.objects.filter(
             activation_date__isnull=True, cancellation_date__isnull=True, deactivation_date__isnull=True)
         .values('subscription'))
     return _filtered(_subscriptions(), ids, _not_before('deactivation_date', not_deactivated_before), with_part,
-                     with_bundle, of_member, open_change,
+                     with_bundle, of_member, open_change, not_active,
                      cancellation_date__gte=cancelled_since, creation_date__gte=created_since)
 
 

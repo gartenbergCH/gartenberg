@@ -12,7 +12,7 @@ from juntagrico.entity.member import Member, Share, SubscriptionMembership
 from juntagrico.entity.subs import Subscription, SubscriptionPart
 from juntagrico.entity.subtypes import SubscriptionBundle, SubscriptionType
 from juntagrico.entity.subtypes import SubscriptionCategory
-from juntagrico_billing.models.bill import Bill, BusinessYear
+from juntagrico_billing.models.bill import Bill, BillItem, BusinessYear
 from juntagrico_billing.models.payment import Payment, PaymentType
 
 from gartenberg.models import ApiAccessLog, ApiToken, create_api_token
@@ -177,7 +177,8 @@ def member_detail_json(member):
 
 def bill_json(bill, **extra):
     return {'id': bill.id, 'date': bill.bill_date.isoformat(), 'paid': bill.paid, 'amount': bill.amount,
-            'member_id': bill.member_id, 'published': bill.published, 'open_amount': bill.amount,
+            'member_id': bill.member_id, 'published': bill.published, 'notification_sent': bill.notification_sent,
+            'subscription_ids': [], 'open_amount': bill.amount,
             'member': member_json(bill.member), **extra}
 
 
@@ -308,8 +309,8 @@ class SubscriptionApiTest(SubscriptionTestBase):
         self.assertEqual(self.get(f'/api/subscriptions/{sub.id}').json(), {
             'id': sub.id, 'activation_date': '2026-03-01', 'cancellation_date': None, 'deactivation_date': None,
             'end_date': None, 'creation_date': None, 'start_date': '2026-03-01',
-            'depot': {'id': self.depot.id, 'name': 'Aarau'}, 'notes': '', 'primary_member': None, 'parts': [],
-            'bills': []})
+            'depot': {'id': self.depot.id, 'name': 'Aarau'}, 'notes': '', 'primary_member': None, 'memberships': [],
+            'parts': [], 'bills': []})
 
     def test_registration_fields(self):
         sub = self.sub(start_date=D(2027, 1, 1))
@@ -403,6 +404,47 @@ class SubscriptionApiTest(SubscriptionTestBase):
             bill_json(early), bill_json(late)])
         self.assertEqual(bills[0]['published'], False)
 
+    def test_memberships_pending_and_joined(self):
+        sub = self.sub(activation_date=D(2027, 1, 1))
+        SubscriptionMembership.objects.create(member=self.member, subscription=sub)
+        other = Member.objects.create(
+            first_name='Eva', last_name='Muster', email='eva@e2e-test.local', addr_street='x 1',
+            addr_zipcode='5000', addr_location='Aarau', phone='1', confirmed=True)
+        SubscriptionMembership.objects.create(member=other, subscription=sub, join_date=D(2027, 1, 1))
+        expected = [
+            {'member': {'id': self.member.id, 'first_name': 'Franz', 'last_name': 'Muster'},
+             'join_date': None, 'leave_date': None},
+            {'member': {'id': other.id, 'first_name': 'Eva', 'last_name': 'Muster'},
+             'join_date': '2027-01-01', 'leave_date': None}]
+        self.assertEqual(self.get(f'/api/subscriptions/{sub.id}').json()['memberships'], expected)
+        listed = self.get(f'/api/subscriptions?ids={sub.id}').json()['items'][0]
+        self.assertEqual(listed['memberships'], expected)
+
+    def test_memberships_not_invented(self):
+        sub = self.sub(activation_date=D(2026, 3, 1), primary_member=self.member)
+        SubscriptionMembership.objects.filter(subscription=sub).delete()
+        self.assertEqual(self.get(f'/api/subscriptions/{sub.id}').json()['memberships'], [])
+
+    def test_bills_carry_subscription_ids(self):
+        sub = self.sub(activation_date=D(2026, 3, 1), primary_member=self.member)
+        sub2 = self.sub(activation_date=D(2026, 3, 1), primary_member=self.member)
+        mine = SubscriptionPart.objects.create(subscription=sub, type=self.regular)
+        mine2 = SubscriptionPart.objects.create(subscription=sub, type=self.trial)
+        theirs = SubscriptionPart.objects.create(subscription=sub2, type=self.regular)
+        both = self.bill(amount=10)
+        for part in (mine, mine2, theirs):
+            BillItem.objects.create(bill=both, subscription_part=part, amount=1)
+        only_second = self.bill(amount=5, bill_date=D(2026, 10, 1))
+        BillItem.objects.create(bill=only_second, subscription_part=theirs, amount=1)
+        free = self.bill(amount=1, bill_date=D(2026, 11, 1))
+        BillItem.objects.create(bill=free, description='frei', amount=1)
+        bills = self.get(f'/api/subscriptions/{sub.id}').json()['bills']
+        self.assertEqual([bill['subscription_ids'] for bill in bills],
+                         [sorted([sub.id, sub2.id]), [sub2.id], []])
+        self.assertEqual(self.get(f'/api/bills/{only_second.id}').json()['subscription_ids'], [sub2.id])
+        self.assertEqual(self.get(f'/api/bills?ids={both.id}').json()['items'][0]['subscription_ids'],
+                         sorted([sub.id, sub2.id]))
+
     def test_no_primary_member_has_no_bills(self):
         self.bill(amount=10)
         sub = self.sub(activation_date=D(2026, 3, 1))
@@ -427,6 +469,14 @@ class BillApiTest(SubscriptionTestBase):
             Payment.objects.create(bill=bill, type=payment_type, paid_date=D(2026, 9, 5), amount=amount)
         data = self.get(f'/api/bills/{bill.id}').json()
         self.assertEqual((data['amount'], data['open_amount']), (120.5, 50.25))
+
+    def test_notification_sent_independent_of_published(self):
+        bill = self.bill(amount=10, published=True)
+        data = self.get(f'/api/bills/{bill.id}').json()
+        self.assertEqual((data['published'], data['notification_sent']), (True, False))
+        Bill.objects.filter(pk=bill.pk).update(notification_sent=True, published=False)
+        data = self.get(f'/api/bills/{bill.id}').json()
+        self.assertEqual((data['published'], data['notification_sent']), (False, True))
 
     def test_not_published(self):
         bill = self.bill(amount=10)
@@ -569,6 +619,21 @@ class ListTest(SubscriptionTestBase):
         SubscriptionPart.objects.create(subscription=sub, type=self.regular)
         response = self.get('/api/subscriptions?open_part_change=true')
         self.assertEqual(([item['id'] for item in response.json()['items']], response.json()['count']), ([sub.id], 1))
+
+    def test_not_activated(self):
+        wanted = self.sub()
+        old = self.sub()
+        Subscription.objects.filter(pk=old.pk).update(creation_date=D(2020, 1, 1))
+        self.sub(activation_date=D(2026, 3, 1))
+        self.sub(cancellation_date=D(2026, 4, 1))
+        self.sub(activation_date=D(2026, 3, 1), cancellation_date=D(2026, 4, 1), deactivation_date=D(2026, 5, 1))
+        response = self.get('/api/subscriptions?not_activated=true')
+        self.assertEqual([item['id'] for item in response.json()['items']], [wanted.id, old.id])
+        response = self.get(f'/api/subscriptions?not_activated=true&ids={old.id}')
+        self.assertEqual([item['id'] for item in response.json()['items']], [old.id])
+
+    def test_not_activated_false_is_422(self):
+        self.assertEqual(self.get('/api/subscriptions?not_activated=false').status_code, 422)
 
     def test_open_part_change_false_is_422(self):
         self.assertEqual(self.get('/api/subscriptions?open_part_change=false').status_code, 422)
@@ -713,9 +778,11 @@ class ListTest(SubscriptionTestBase):
                     addr_street='x 1', addr_zipcode='5000', addr_location='Aarau', phone='1', confirmed=True)
                 Share.objects.create(member=member)
                 bill = self.bill(member=member, amount=1)
+                BillItem.objects.create(bill=bill, description='x', amount=1)
                 Payment.objects.create(bill=bill, type=self.payment_type, paid_date=D(2026, 9, 5), amount=0.5)
                 sub = self.sub(activation_date=D(2026, 1, 1), primary_member=member)
-                SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2026, 1, 1))
+                part = SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2026, 1, 1))
+                BillItem.objects.create(bill=bill, subscription_part=part, amount=1)
         self.payment_type = PaymentType.objects.create(name='Bank', booking_account='1000')
         urls = ('/api/subscriptions?created_since=2020-01-01', '/api/bills?paid=false', '/api/shares?not_paid_back_before=2000-01-01')
         build(1)
@@ -738,6 +805,11 @@ class ListTest(SubscriptionTestBase):
 
         self.assertTrue({'creation_date', 'start_date', 'depot'} <= set(schemas['SubscriptionOut']['properties']))
         self.assertTrue({'published', 'open_amount', 'member'} <= set(schemas['BillOut']['properties']))
+        for field in ('published', 'notification_sent', 'subscription_ids'):
+            self.assertTrue(schemas['BillOut']['properties'][field]['description'])
+        self.assertTrue(schemas['SubscriptionOut']['properties']['memberships']['description'])
+        self.assertIn('Probe-Typen', schemas['PartTypeOut']['properties']['trial_days']['description'])
+        self.assertIn('subscription_ids', schemas['SubscriptionOut']['properties']['bills']['description'])
         self.assertIn('category', schemas['PartTypeOut']['properties'])
         self.assertTrue(schemas['PartTypeOut']['properties']['bundle_name']['description'])
         self.assertTrue(schemas['PartOut']['properties']['id']['description'])
@@ -753,7 +825,7 @@ class ListTest(SubscriptionTestBase):
         params = {p['name'] for path, names in (
             ('/api/subscriptions', None), ('/api/shares', None), ('/api/bills', None))
             for p in spec['paths'][path]['get']['parameters']}
-        self.assertTrue({'not_deactivated_before', 'part_type_name_contains', 'part_bundle_name_contains', 'open_part_change',
+        self.assertTrue({'not_deactivated_before', 'part_type_name_contains', 'part_bundle_name_contains', 'open_part_change', 'not_activated',
                          'not_paid_back_before',
                          'until',
                          'published'} <= params)

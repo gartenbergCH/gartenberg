@@ -49,8 +49,8 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
 * `GET /api/subscriptions/{id}`: `activation_date`, `cancellation_date`, `deactivation_date`, `end_date`,
   `creation_date`, `start_date`, `depot` {`id`, `name`}, `notes`, `primary_member` (wie `member`, zusätzlich
   `addr_street`, `addr_zipcode`, `addr_location`, `notes`), `parts` (Bestandteile mit `id`, `type` {`id`, `name`,
-  `category`, `bundle_name` (Name des Abo-Pakets, leer ohne Paket), `required_assignments`, `trial_days`} und den drei Daten), `bills` (Rechnungen des Hauptbezügers)
-* `GET /api/bills/{id}`: `date`, `paid`, `published` (zugestellt), `amount`, `open_amount` (Betrag minus
+  `category`, `bundle_name` (Name des Abo-Pakets, leer ohne Paket), `required_assignments`, `trial_days`} und den drei Daten), `memberships` (nur erfasste Mitgliedschaften mit `join_date`/`leave_date`, nichts ergänzt), `bills` (alle Rechnungen des Hauptbezügers; Bezug zum Abo über `subscription_ids`)
+* `GET /api/bills/{id}`: `date`, `paid`, `published` (für das Mitglied veröffentlicht; nicht der Versand der Benachrichtigung), `notification_sent` (Benachrichtigung als versandt markiert, ohne Zeitstempel), `subscription_ids` (Abos, deren Bestandteile auf der Rechnung stehen), `amount`, `open_amount` (Betrag minus
   Zahlungen), `member_id`, `member`
 * `GET /api/members/{id}/work-history`: alle Abos des Mitglieds (auch beendete) mit Mitgliedschaften
   (`join_date`/`leave_date`) und Bestandteilen sowie `assignment_years`: Arbeitseinsätze pro Jahr (`count`,
@@ -69,6 +69,7 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
     `?open_part_change=true` (offene Änderung der Bestandteile: Abo ohne Kündigung mit mindestens einem
     wegfallenden Bestandteil, d. h. gekündigt und nicht deaktiviert, und mindestens einem neuen Bestandteil
     ohne Aktivierung, Kündigung und Deaktivierung; berücksichtigt alle Kategorien und Typen, `false` ergibt `422`) /
+    `?not_activated=true` (`activation_date`, `cancellation_date` und `deactivation_date` leer, ohne Altersgrenze; `false` ergibt `422`) /
     `?member_id=…` (Hauptbezüger oder Mitglied des Abos, auch beendete und noch nicht aktivierte)
   * `GET /api/shares?cancelled_since=YYYY-MM-DD` / `?not_paid_back_before=YYYY-MM-DD` (Rückzahlung leer oder ab Datum)
   * `GET /api/bills?paid=false` / `?member_id=…` / `?since=YYYY-MM-DD` / `?until=YYYY-MM-DD` / `?published=true`
