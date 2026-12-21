@@ -71,7 +71,7 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
     ohne Aktivierung, Kündigung und Deaktivierung; berücksichtigt alle Kategorien und Typen, `false` ergibt `422`) /
     `?not_activated=true` (`activation_date`, `cancellation_date` und `deactivation_date` leer, ohne Altersgrenze; `false` ergibt `422`) /
     `?member_id=…` (Hauptbezüger oder Mitglied des Abos, auch beendete und noch nicht aktivierte)
-  * `GET /api/shares?cancelled_since=YYYY-MM-DD` / `?not_paid_back_before=YYYY-MM-DD` (Rückzahlung leer oder ab Datum)
+  * `GET /api/shares?cancelled_since=YYYY-MM-DD` / `?not_paid_back_before=YYYY-MM-DD` (Rückzahlung leer oder ab Datum) / `?member_id=…` (Anteilscheine dieses Mitglieds, auch gekündigte und zurückbezahlte)
   * `GET /api/bills?paid=false` / `?member_id=…` / `?since=YYYY-MM-DD` / `?until=YYYY-MM-DD` / `?published=true`
   * Batch: `?ids=1,2,3` (höchstens 100, unbekannte Ids fehlen im Ergebnis); mit Filtern kombinierbar (UND)
   * Ohne Filter und ohne `ids` antwortet die API mit `422`. Paginierung mit `limit` (Standard 100,

@@ -678,6 +678,25 @@ class ListTest(SubscriptionTestBase):
         self.paid_back_share(D(2026, 6, 30))
         self.assertEqual(self.ids('/api/shares?not_paid_back_before=2026-12-01'), [open_.id, later.id])
 
+    def test_shares_member_id(self):
+        other = self.other_member()
+        mine = Share.objects.create(member=self.member)
+        paid_back = self.paid_back_share(D(2026, 6, 30))
+        Share.objects.create(member=other)
+        response = self.get(f'/api/shares?member_id={self.member.id}').json()
+        self.assertEqual(([item['id'] for item in response['items']], response['count']),
+                         ([mine.id, paid_back.id], 2))
+        empty = self.get(f'/api/shares?member_id={other.id + 1000}').json()
+        self.assertEqual((empty['items'], empty['count']), ([], 0))
+
+    def test_shares_member_id_combines_with_cancelled_since(self):
+        Share.objects.create(member=self.member)
+        cancelled = Share.objects.create(member=self.member, cancelled_date=D(2026, 11, 10))
+        self.assertEqual(self.ids(f'/api/shares?member_id={self.member.id}&cancelled_since=2026-11-01'), [cancelled.id])
+
+    def test_invalid_share_member_id_is_422(self):
+        self.assertEqual(self.get('/api/shares?member_id=abc').status_code, 422)
+
     def test_bills_until_includes_day_and_combines_with_since(self):
         for day in (D(2026, 10, 1), D(2026, 11, 1), D(2026, 11, 20)):
             self.bill(amount=1, bill_date=day)
@@ -829,3 +848,5 @@ class ListTest(SubscriptionTestBase):
                          'not_paid_back_before',
                          'until',
                          'published'} <= params)
+        share_params = {p['name']: p for p in spec['paths']['/api/shares']['get']['parameters']}
+        self.assertTrue(share_params['member_id']['description'])

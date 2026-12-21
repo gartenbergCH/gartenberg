@@ -371,9 +371,10 @@ IDS_HELP = 'Kommagetrennte Ids (höchstens 100); unbekannte Ids werden ausgelass
 @paginate(BoundedLimitOffsetPagination)
 def list_shares(request, ids: Annotated[str | None, Query(description=IDS_HELP)] = None,
                 cancelled_since: Annotated[datetime.date | None, Query(description='Gekündigt am oder nach diesem Datum (YYYY-MM-DD)')] = None,
-                not_paid_back_before: Annotated[datetime.date | None, Query(description='Rückzahlungsdatum leer oder am/nach diesem Datum (YYYY-MM-DD)')] = None):
+                not_paid_back_before: Annotated[datetime.date | None, Query(description='Rückzahlungsdatum leer oder am/nach diesem Datum (YYYY-MM-DD)')] = None,
+                member_id: Annotated[int | None, Query(description='Nur Anteilscheine dieses Mitglieds (auch gekündigte und zurückbezahlte)')] = None):
     return _filtered(_shares(), ids, _not_before('payback_date', not_paid_back_before),
-                     cancelled_date__gte=cancelled_since)
+                     cancelled_date__gte=cancelled_since, member_id=member_id)
 
 
 @api.get('/shares/{id}', response={200: ShareOut, **ERRORS}, summary='Daten eines Anteilscheins')
