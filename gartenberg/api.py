@@ -7,7 +7,7 @@ import secrets
 import time
 from collections import defaultdict
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
@@ -23,7 +23,7 @@ from ninja.pagination import LimitOffsetPagination, paginate
 from ninja.security import HttpBearer
 
 from .auth import client_ip
-from .models import ApiAccessLog, ApiToken
+from .models import ApiAccessLog, ApiToken, DepotChange
 
 logger = logging.getLogger(__name__)
 
@@ -221,6 +221,37 @@ class SubscriptionOut(Schema):
         return list(obj.primary_member.bills.all()) if obj.primary_member else []
 
 
+class ChangedDepotOut(Schema):
+    id: int | None = Field(description='Id des Depots; null = das Depot wurde inzwischen gelöscht')
+    name: str = Field(description='Name des Depots; bei einem gelöschten Depot der zuletzt aufgezeichnete Name')
+
+
+DepotChangeStatus = Literal['pending', 'applied', 'withdrawn']
+
+
+class DepotChangeOut(Schema):
+    id: int = Field(description='Id der Depotänderung; bleibt von der Meldung bis zur Anwendung gleich')
+    subscription_id: int = Field(description='Id des Abos; Angaben zu Abo und Mitglied über `/api/subscriptions?ids=…`')
+    status: DepotChangeStatus = Field(
+        description='`pending` = gemeldet, noch nicht angewendet; `applied` = das neue Depot gilt; `withdrawn` = vor '
+                    'der Anwendung zurückgezogen oder durch eine andere Änderung ersetzt')
+    old_depot: ChangedDepotOut = Field(description='Depot vor der Änderung')
+    new_depot: ChangedDepotOut = Field(description='Depot nach der Änderung')
+    requested_at: datetime.datetime | None = Field(
+        description='Zeitpunkt der Meldung. null = sofort wirksame Änderung ohne Meldung (direkt im Admin oder bei '
+                    'einem noch nicht aktiven Abo) oder schon vor der Einführung der Aufzeichnung gemeldet.')
+    applied_at: datetime.datetime | None = Field(description='Zeitpunkt der Anwendung; null = nicht angewendet')
+    withdrawn_at: datetime.datetime | None = Field(description='Zeitpunkt des Rückzugs; null = nicht zurückgezogen')
+
+    @staticmethod
+    def resolve_old_depot(obj):
+        return obj.old_depot or {'id': None, 'name': obj.old_depot_name}
+
+    @staticmethod
+    def resolve_new_depot(obj):
+        return obj.new_depot or {'id': None, 'name': obj.new_depot_name}
+
+
 class ErrorOut(Schema):
     detail: str
 
@@ -288,7 +319,7 @@ class BoundedLimitOffsetPagination(LimitOffsetPagination):
 api = NinjaAPI(
     title='GartenBerg API',
     version='1.0.0',
-    description='Schreibgeschützte Abfragen zu Anteilscheinen, Abos und Rechnungen. '
+    description='Schreibgeschützte Abfragen zu Anteilscheinen, Abos, Depotänderungen und Rechnungen. '
                 'Authentifizierung mit festem Bearer-Token; die Spezifikation selbst ist öffentlich. '
                 'Zahlenformat: Beträge der Rechnungen werden unverändert aus der Datenbank als Gleitkommazahl '
                 'übernommen; der Wert eines Anteilscheins (`value`) und die Einsatzeinheiten der Arbeitseinsätze '
@@ -436,6 +467,44 @@ def list_subscriptions(request, ids: Annotated[str | None, Query(description=IDS
 @api.get('/subscriptions/{id}', response={200: SubscriptionOut, **ERRORS}, summary='Daten eines Abos')
 def get_subscription(request, id: int):
     return get_object_or_404(_subscriptions(), pk=id)
+
+
+DEPOT_CHANGES_DESCRIPTION = """
+Depotänderungen von Abos, ausstehende und bereits angewendete, aufsteigend nach `id`.
+
+Aufgezeichnet wird **ab der Einführung dieser Funktion**; früher angewendete Änderungen sind nicht ermittelbar und
+fehlen. Damals bereits ausstehende sind mit `requested_at: null` enthalten.
+
+Um Prozesse zu starten, regelmässig mit `changed_since` abfragen (mit Überlappung, die Auflösung ist ein Tag) und
+bereits Verarbeitetes an `id` und `status` erkennen. Nur `status=pending` abzufragen genügt nicht: Sofort wirksame
+Änderungen sind nie ausstehend.
+"""
+
+CHANGED_SINCE_HELP = ('An oder nach diesem Tag (YYYY-MM-DD, Zeitzone Europe/Zurich) gemeldet, angewendet oder '
+                      'zurückgezogen')
+
+
+def _depot_changes():
+    return DepotChange.objects.select_related('old_depot', 'new_depot')
+
+
+@api.get('/depot-changes', response={200: list[DepotChangeOut], **LIST_ERRORS}, summary='Depotänderungen auflisten',
+         description=DEPOT_CHANGES_DESCRIPTION)
+@paginate(BoundedLimitOffsetPagination)
+def list_depot_changes(request, ids: Annotated[str | None, Query(description=IDS_HELP)] = None,
+                       status: Annotated[DepotChangeStatus | None, Query(description='Nur Änderungen in diesem Status')] = None,
+                       changed_since: Annotated[datetime.date | None, Query(description=CHANGED_SINCE_HELP)] = None,
+                       subscription_id: Annotated[int | None, Query(description='Nur Änderungen dieses Abos')] = None):
+    changed = None if changed_since is None else (
+        Q(requested_at__date__gte=changed_since) | Q(applied_at__date__gte=changed_since)
+        | Q(withdrawn_at__date__gte=changed_since))
+    return _filtered(_depot_changes(), ids, DepotChange.STATUS_FILTERS.get(status), changed,
+                     subscription_id=subscription_id)
+
+
+@api.get('/depot-changes/{id}', response={200: DepotChangeOut, **ERRORS}, summary='Daten einer Depotänderung')
+def get_depot_change(request, id: int):
+    return get_object_or_404(_depot_changes(), pk=id)
 
 
 @api.get('/bills', response={200: list[BillOut], **LIST_ERRORS}, summary='Rechnungen auflisten')

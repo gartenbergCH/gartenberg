@@ -15,7 +15,7 @@ from juntagrico.entity.subtypes import SubscriptionCategory
 from juntagrico_billing.models.bill import Bill, BillItem, BusinessYear
 from juntagrico_billing.models.payment import Payment, PaymentType
 
-from gartenberg.models import ApiAccessLog, ApiToken, ShareLoan, create_api_token
+from gartenberg.models import ApiAccessLog, ApiToken, DepotChange, ShareLoan, create_api_token
 
 D = datetime.date
 
@@ -523,6 +523,111 @@ class BillApiTest(SubscriptionTestBase):
         self.assertIs(self.get(f'/api/bills/{bill.id}').json()['published'], False)
 
 
+class DepotChangeApiTest(SubscriptionTestBase):
+    URL = '/api/depot-changes'
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.baden = Depot.objects.create(name='Baden', weekday=2, location=cls.depot.location)
+
+    def change(self, sub=None, **kwargs):
+        """Zeitpunkte als Ortszeit-Text, z.B. `requested_at='2026-12-01 10:00'`."""
+        kwargs = {key: timezone.make_aware(datetime.datetime.fromisoformat(value)) for key, value in kwargs.items()}
+        return DepotChange.objects.create(
+            subscription=sub or self.sub(), old_depot=self.depot, old_depot_name='Aarau',
+            new_depot=self.baden, new_depot_name='Baden', **kwargs)
+
+    def ids(self, query):
+        response = self.get(f'{self.URL}?{query}')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['count'], len(response.json()['items']))
+        return [item['id'] for item in response.json()['items']]
+
+    def three(self):
+        return (self.change(requested_at='2026-12-01 10:00'),
+                self.change(requested_at='2026-12-01 10:00', applied_at='2026-12-20 10:00'),
+                self.change(requested_at='2026-12-01 10:00', withdrawn_at='2026-12-10 10:00'))
+
+    def test_single_in_each_status(self):
+        for change, status in zip(self.three(), ('pending', 'applied', 'withdrawn'), strict=True):
+            data = self.get(f'{self.URL}/{change.id}').json()
+            self.assertEqual(data, {
+                'id': change.id, 'subscription_id': change.subscription_id, 'status': status,
+                'old_depot': {'id': self.depot.id, 'name': 'Aarau'}, 'new_depot': {'id': self.baden.id, 'name': 'Baden'},
+                'requested_at': '2026-12-01T09:00:00Z',
+                'applied_at': '2026-12-20T09:00:00Z' if status == 'applied' else None,
+                'withdrawn_at': '2026-12-10T09:00:00Z' if status == 'withdrawn' else None})
+            self.assertEqual(self.get(f'{self.URL}?ids={change.id}').json()['items'], [data])
+
+    def test_unknown_id_and_token(self):
+        self.assertEqual(self.get(f'{self.URL}/999999').status_code, 404)
+        change = self.change()
+        for url in (f'{self.URL}/{change.id}', f'{self.URL}?status=pending'):
+            self.assertEqual(self.get(url, token=None).status_code, 401)
+            self.assertEqual(self.get(url, token='falsch').status_code, 401)
+
+    def test_deleted_and_renamed_depot(self):
+        change = self.change(applied_at='2026-12-20 10:00')
+        Subscription.objects.update(depot=self.baden)
+        self.depot.delete()
+        Depot.objects.filter(pk=self.baden.pk).update(name='Baden Bahnhof')
+        data = self.get(f'{self.URL}/{change.id}').json()
+        self.assertEqual(data['old_depot'], {'id': None, 'name': 'Aarau'})
+        self.assertEqual(data['new_depot'], {'id': self.baden.id, 'name': 'Baden Bahnhof'})
+
+    def test_status(self):
+        pending, applied, withdrawn = self.three()
+        self.assertEqual(self.ids('status=pending'), [pending.id])
+        self.assertEqual(self.ids('status=applied'), [applied.id])
+        self.assertEqual(self.ids('status=withdrawn'), [withdrawn.id])
+
+    def test_changed_since_uses_every_timestamp(self):
+        pending, applied, withdrawn = self.three()
+        self.change()  # übernommen, ohne Zeitpunkt
+        self.assertEqual(self.ids('changed_since=2026-12-01'), [pending.id, applied.id, withdrawn.id])
+        self.assertEqual(self.ids('changed_since=2026-12-05'), [applied.id, withdrawn.id])
+        self.assertEqual(self.ids('changed_since=2026-12-15'), [applied.id])
+        self.assertEqual(self.ids('changed_since=2026-12-21'), [])
+
+    def test_changed_since_uses_local_day(self):
+        self.change(requested_at='2026-12-14 23:59')
+        # 00:30 Ortszeit ist in UTC noch der Vortag
+        after_midnight = self.change(requested_at='2026-12-15 00:30')
+        self.assertEqual(self.ids('changed_since=2026-12-15'), [after_midnight.id])
+
+    def test_subscription_id_and_combination(self):
+        sub = self.sub()
+        applied, pending = self.change(sub, applied_at='2026-12-20 10:00'), self.change(sub)
+        other = self.change()
+        self.assertEqual(self.ids(f'subscription_id={sub.id}'), [applied.id, pending.id])
+        self.assertEqual(self.ids(f'subscription_id={sub.id}&status=pending'), [pending.id])
+        self.assertEqual(self.ids(f'ids={other.id},{applied.id},999999'), [applied.id, other.id])
+
+    def test_invalid_requests_are_422(self):
+        too_many = ','.join(str(i) for i in range(101))
+        for query in ('', 'status=offen', 'changed_since=gestern', 'subscription_id=x', f'ids={too_many}',
+                      'status=pending&limit=501'):
+            self.assertEqual(self.get(f'{self.URL}?{query}').status_code, 422, query)
+
+    def test_pagination(self):
+        sub = self.sub()
+        changes = [self.change(sub) for _ in range(3)]
+        data = self.get(f'{self.URL}?status=pending&limit=2&offset=1').json()
+        self.assertEqual(([item['id'] for item in data['items']], data['count']), ([c.id for c in changes[1:]], 3))
+
+    def test_openapi(self):
+        spec = self.get('/api/openapi.json', token=None).json()
+        operation = spec['paths'][self.URL]['get']
+        self.assertIn('Einführung', operation['description'])
+        params = {p['name']: p for p in operation['parameters']}
+        for name in ('status', 'changed_since', 'subscription_id', 'ids'):
+            self.assertTrue(params[name]['description'], name)
+        self.assertIn(f'{self.URL}/{{id}}', spec['paths'])
+        for name, field in spec['components']['schemas']['DepotChangeOut']['properties'].items():
+            self.assertTrue(field.get('description'), name)
+
+
 class ListTest(SubscriptionTestBase):
     def ids(self, url):
         response = self.get(url)
@@ -853,8 +958,12 @@ class ListTest(SubscriptionTestBase):
                 sub = self.sub(activation_date=D(2026, 1, 1), primary_member=member)
                 part = SubscriptionPart.objects.create(subscription=sub, type=self.regular, activation_date=D(2026, 1, 1))
                 BillItem.objects.create(bill=bill, subscription_part=part, amount=1)
+                depots = [Depot.objects.create(name=f'{side}{sub.id}', weekday=2, location=self.depot.location)
+                          for side in ('alt', 'neu')]
+                DepotChange.objects.create(subscription=sub, old_depot=depots[0], new_depot=depots[1])
         self.payment_type = PaymentType.objects.create(name='Bank', booking_account='1000')
-        urls = ('/api/subscriptions?created_since=2020-01-01', '/api/bills?paid=false', '/api/shares?not_paid_back_before=2000-01-01')
+        urls = ('/api/subscriptions?created_since=2020-01-01', '/api/bills?paid=false', '/api/shares?not_paid_back_before=2000-01-01',
+                '/api/depot-changes?status=pending')
         build(1)
         with CaptureQueriesContext(connection) as one:
             for url in urls:

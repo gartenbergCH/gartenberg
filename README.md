@@ -63,6 +63,12 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
   `creation_date`, `start_date`, `depot` {`id`, `name`}, `notes`, `primary_member` (wie `member`, zusätzlich
   `addr_street`, `addr_zipcode`, `addr_location`, `notes`), `parts` (Bestandteile mit `id`, `type` {`id`, `name`,
   `category`, `bundle_name` (Name des Abo-Pakets, leer ohne Paket), `required_assignments`, `trial_days`} und den drei Daten), `memberships` (nur erfasste Mitgliedschaften mit `join_date`/`leave_date`, nichts ergänzt), `bills` (alle Rechnungen des Hauptbezügers; Bezug zum Abo über `subscription_ids`)
+* `GET /api/depot-changes/{id}`: Depotänderung eines Abos mit `subscription_id`, `status` (`pending` = gemeldet, `applied` = angewendet,
+  `withdrawn` = zurückgezogen oder ersetzt), `old_depot`/`new_depot` {`id` (`null`, wenn gelöscht), `name`}, `requested_at`,
+  `applied_at`, `withdrawn_at` (Zeitpunkte in ISO 8601 oder `null`). Sofort wirksame Änderungen (direkt im Admin oder bei noch
+  nicht aktivem Abo) sind gleich `applied`, mit `requested_at: null`.
+  juntagrico speichert keine Historie, darum zeichnet GartenBerg selbst auf (`gartenberg/depot_changes.py`), und zwar **erst ab
+  der Einführung**; frühere Änderungen fehlen. Direkt per SQL geänderte Depots werden nicht erfasst.
 * `GET /api/bills/{id}`: `date`, `paid`, `published` (für das Mitglied veröffentlicht; nicht der Versand der Benachrichtigung), `notification_sent` (Benachrichtigung als versandt markiert, ohne Zeitstempel), `subscription_ids` (Abos, deren Bestandteile auf der Rechnung stehen), `amount`, `open_amount` (Betrag minus
   Zahlungen), `member_id`, `member`
 * `GET /api/members/{id}/work-history`: alle Abos des Mitglieds (auch beendete) mit Mitgliedschaften
@@ -85,6 +91,9 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
     `?not_activated=true` (`activation_date`, `cancellation_date` und `deactivation_date` leer, ohne Altersgrenze; `false` ergibt `422`) /
     `?member_id=…` (Hauptbezüger oder Mitglied des Abos, auch beendete und noch nicht aktivierte)
   * `GET /api/shares?cancelled_since=YYYY-MM-DD` / `?not_paid_back_before=YYYY-MM-DD` (Rückzahlung leer oder ab Datum) / `?member_id=…` (Anteilscheine dieses Mitglieds, auch gekündigte und zurückbezahlte)
+  * `GET /api/depot-changes?changed_since=YYYY-MM-DD` (ab diesem Tag gemeldet, angewendet oder zurückgezogen) /
+    `?status=pending` / `?subscription_id=…`. Um Prozesse zu starten, regelmässig mit `changed_since` und etwas Überlappung
+    abfragen und Bekanntes an `id` und `status` erkennen; nur `status=pending` verpasst sofort wirksame Änderungen.
   * `GET /api/bills?paid=false` / `?member_id=…` / `?since=YYYY-MM-DD` / `?until=YYYY-MM-DD` / `?published=true`
   * Batch: `?ids=1,2,3` (höchstens 100, unbekannte Ids fehlen im Ergebnis); mit Filtern kombinierbar (UND)
   * Ohne Filter und ohne `ids` antwortet die API mit `422`. Paginierung mit `limit` (Standard 100,

@@ -362,6 +362,11 @@ LOGGING = {
             'propagate': True,
             'level': os.getenv('DJANGO_LOG_LEVEL', 'INFO')
         },
+        'gartenberg': {
+            'handlers': LOG_HANDLERS,
+            'propagate': True,
+            'level': os.getenv('DJANGO_LOG_LEVEL', 'INFO')
+        },
         # SQL-Konsole, nur bei Bedarf aktivieren (siehe README). Protokolliert jedes Statement mit Benutzer
         # (ab juntagrico-pg mit https://github.com/juntagrico/juntagrico-pg/pull/6)
         # 'juntagrico_pg': {

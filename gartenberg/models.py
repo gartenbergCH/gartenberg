@@ -131,6 +131,48 @@ class ShareLoan(models.Model):
         return 'ausgeliehen' if self.borrowed else 'nicht ausgeliehen'
 
 
+class DepotChange(models.Model):
+    """Depotänderung eines Abos, geschrieben von `gartenberg.depot_changes`.
+
+    juntagrico kennt nur das aktuelle und das zukünftige Depot; nach dem Anwenden sind das alte Depot und der
+    Zeitpunkt verloren. Der Status wird aus den Zeitpunkten abgeleitet, damit er ihnen nie widersprechen kann.
+    Die Namen sind Kopien für den Fall, dass ein Depot gelöscht wird.
+    """
+    PENDING, APPLIED, WITHDRAWN = 'pending', 'applied', 'withdrawn'
+    STATUS_FILTERS = {
+        PENDING: models.Q(applied_at__isnull=True, withdrawn_at__isnull=True),
+        APPLIED: models.Q(applied_at__isnull=False),
+        WITHDRAWN: models.Q(withdrawn_at__isnull=False),
+    }
+
+    subscription = models.ForeignKey(
+        'juntagrico.Subscription', on_delete=models.CASCADE, related_name='depot_changes', verbose_name='Abo')
+    old_depot = models.ForeignKey(
+        'juntagrico.Depot', on_delete=models.SET_NULL, null=True, related_name='+', verbose_name='Altes Depot')
+    old_depot_name = models.CharField('Name des alten Depots', max_length=100)
+    new_depot = models.ForeignKey(
+        'juntagrico.Depot', on_delete=models.SET_NULL, null=True, related_name='+', verbose_name='Neues Depot')
+    new_depot_name = models.CharField('Name des neuen Depots', max_length=100)
+    requested_at = models.DateTimeField(
+        'Gemeldet', null=True, help_text='Leer bei sofort wirksamer Änderung oder unbekanntem Zeitpunkt.')
+    applied_at = models.DateTimeField('Angewendet', null=True)
+    withdrawn_at = models.DateTimeField('Zurückgezogen', null=True)
+
+    class Meta:
+        ordering = ['id']
+        verbose_name = 'Depotänderung'
+        verbose_name_plural = 'Depotänderungen'
+
+    def __str__(self):
+        return f'{self.old_depot_name} → {self.new_depot_name} ({self.status})'
+
+    @property
+    def status(self):
+        if self.applied_at:
+            return self.APPLIED
+        return self.WITHDRAWN if self.withdrawn_at else self.PENDING
+
+
 class ApiToken(models.Model):
     """Festes Bearer-Token für die API (genau ein Datensatz, wird nach `migrate` automatisch angelegt)."""
     token = models.CharField(max_length=100, unique=True)
