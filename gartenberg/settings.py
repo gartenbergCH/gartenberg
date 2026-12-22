@@ -203,7 +203,9 @@ allow_impersonate = defaults.allow_group('impersonators')
 
 IMPERSONATE = {
     'REDIRECT_URL': '/my/profile',
-    'REQUIRE_SUPERUSER': True,  # sonst kann jeder Staff-Benutzer andere Benutzer imitieren
+    # Ohne Wirkung, solange CUSTOM_ALLOW gesetzt ist (dann entscheidet allein die Gruppe). Bleibt als Absicherung:
+    # fiele CUSTOM_ALLOW weg, könnte sonst jeder Staff-Benutzer andere Benutzer imitieren.
+    'REQUIRE_SUPERUSER': True,
     'CUSTOM_ALLOW': 'gartenberg.settings.allow_impersonate',
     'CUSTOM_USER_QUERYSET': 'juntagrico.defaults.unprivileged_only',
 }
