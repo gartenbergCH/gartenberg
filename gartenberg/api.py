@@ -59,6 +59,16 @@ class MemberBankOut(MemberOut):
                                            'nicht erfasst.')
     iban: str = Field(description='IBAN des Mitglieds, genau so wie in juntagrico erfasst (unverändert, ohne '
                                   'Formatierung oder Prüfung); "", wenn keine erfasst ist. Nur an Anteilscheinen.')
+    login_active: bool = Field(
+        description='true = Login nicht gesperrt; false = das Benutzerkonto ist deaktiviert oder das '
+                    'Deaktivierungsdatum des Mitglieds ist erreicht (beides sperrt das Login in juntagrico). Nie null. '
+                    'Sagt nichts über eine unbestätigte E-Mail-Adresse oder ein fehlendes Passwort. '
+                    'Nur an Anteilscheinen.')
+
+    @staticmethod
+    def resolve_login_active(obj):
+        # juntagrico sperrt das Login über beide Wege unabhängig voneinander (juntagrico.util.auth)
+        return obj.user.is_active and not obj.inactive
 
 
 class DepotOut(Schema):
@@ -343,7 +353,7 @@ def _bills():
 
 
 def _shares():
-    return Share.objects.select_related('member')
+    return Share.objects.select_related('member__user')
 
 
 def _subscriptions():

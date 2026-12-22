@@ -167,7 +167,7 @@ def member_json(member):
 
 def member_bank_json(member):
     return {**member_json(member), 'addr_street': member.addr_street, 'addr_zipcode': member.addr_zipcode,
-            'addr_location': member.addr_location, 'iban': member.iban}
+            'addr_location': member.addr_location, 'iban': member.iban, 'login_active': True}
 
 
 def member_detail_json(member):
@@ -255,6 +255,30 @@ class ShareApiTest(ApiTestBase):
         response = self.get(f'/api/shares/{share.id}', token=None)
         self.assertEqual(response.status_code, 401)
         self.assertNotIn('CH93', response.content.decode())
+
+    def assert_login_active(self, expected):
+        share = Share.objects.create(member=self.member, paid_date=D(2026, 1, 1))
+        single = self.get(f'/api/shares/{share.id}').json()
+        listed = self.get(f'/api/shares?ids={share.id}').json()['items'][0]
+        self.assertIs(single['member']['login_active'], expected)
+        self.assertIs(listed['member']['login_active'], expected)
+
+    def test_login_active(self):
+        self.assert_login_active(True)
+
+    def test_login_inactive_when_user_is_deactivated(self):
+        User.objects.filter(member=self.member).update(is_active=False)
+        self.assert_login_active(False)
+
+    def test_login_inactive_when_member_is_deactivated(self):
+        # juntagrico sperrt das Login auch über das Mitglied; das Benutzerkonto bleibt dabei aktiv
+        Member.objects.filter(pk=self.member.pk).update(deactivation_date=D.today())
+        self.assertTrue(User.objects.get(member=self.member).is_active)
+        self.assert_login_active(False)
+
+    def test_login_active_until_future_deactivation(self):
+        Member.objects.filter(pk=self.member.pk).update(deactivation_date=D.today() + datetime.timedelta(days=1))
+        self.assert_login_active(True)
 
     def test_not_cancelled(self):
         share = Share.objects.create(member=self.member, paid_date=D(2026, 1, 1))
@@ -783,6 +807,15 @@ class ListTest(SubscriptionTestBase):
             self.assertNotIn('iban', body, url)
             self.assertNotIn('CH93', body, url)
 
+    def test_login_active_only_on_shares(self):
+        member = Member.objects.get(pk=self.member.pk)
+        bill = self.bill(member=member, amount=1)
+        sub = self.sub(activation_date=D(2026, 3, 1), primary_member=member)
+        for url in (f'/api/bills/{bill.id}', f'/api/subscriptions/{sub.id}', f'/api/members/{member.id}/work-history'):
+            response = self.get(url)
+            self.assertEqual(response.status_code, 200, url)
+            self.assertNotIn('login_active', response.content.decode(), url)
+
     def test_address_not_on_bill_and_work_history(self):
         member = Member.objects.get(pk=self.member.pk)
         bill = self.bill(member=member, amount=1)
@@ -840,6 +873,14 @@ class ListTest(SubscriptionTestBase):
         self.assertNotIn('notes', schemas['MemberBankOut']['properties'])
         self.assertNotIn('iban', schemas['MemberOut']['properties'])
         self.assertNotIn('iban', schemas['MemberDetailOut']['properties'])
+        login_active = schemas['MemberBankOut']['properties']['login_active']
+        self.assertEqual(login_active['type'], 'boolean')
+        self.assertNotIn('anyOf', login_active)
+        self.assertNotIn('nullable', login_active)
+        self.assertTrue(login_active['description'])
+        self.assertIn('login_active', schemas['MemberBankOut']['required'])
+        self.assertNotIn('login_active', schemas['MemberOut']['properties'])
+        self.assertNotIn('login_active', schemas['MemberDetailOut']['properties'])
         self.assertEqual(schemas['ShareOut']['properties']['member']['$ref'], '#/components/schemas/MemberBankOut')
         params = {p['name'] for path, names in (
             ('/api/subscriptions', None), ('/api/shares', None), ('/api/bills', None))

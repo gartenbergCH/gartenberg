@@ -42,10 +42,11 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
 `/api/openapi.json` abrufbar (keine interaktive Docs-Seite).
 
 * `GET /api/shares/{id}`: `value` (Wert in CHF als String, z.B. `"250.00"`), `paid_date`, `cancelled_date`, `termination_date`, `payback_date`, `notes`,
-  `member` (`id`, `first_name`, `last_name`, `email`, `addr_street`, `addr_zipcode`, `addr_location`, `iban`; Adresse und
+  `member` (`id`, `first_name`, `last_name`, `email`, `addr_street`, `addr_zipcode`, `addr_location`, `iban`, `login_active`; Adresse und
   `iban` unverändert wie in juntagrico erfasst, `""` wenn nicht erfasst; keine Bemerkungen). IBAN und Adresse sind
   Personendaten; die IBAN erscheint nur an Anteilscheinen (auch in `GET /api/shares`), nicht in Rechnungen, Abos oder
-  `work-history`; Zugang nur mit Token.
+  `work-history`; Zugang nur mit Token. `login_active` (Boolean, nie `null`, ebenfalls nur an Anteilscheinen) ist `false`,
+  wenn das Benutzerkonto deaktiviert oder das Deaktivierungsdatum des Mitglieds erreicht ist; beides sperrt das Login.
 * `GET /api/subscriptions/{id}`: `activation_date`, `cancellation_date`, `deactivation_date`, `end_date`,
   `creation_date`, `start_date`, `depot` {`id`, `name`}, `notes`, `primary_member` (wie `member`, zusätzlich
   `addr_street`, `addr_zipcode`, `addr_location`, `notes`), `parts` (Bestandteile mit `id`, `type` {`id`, `name`,
