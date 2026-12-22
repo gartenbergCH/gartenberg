@@ -110,6 +110,27 @@ class SubscriptionTypeProductSize(models.Model):
             )
 
 
+class ShareLoan(models.Model):
+    """Angabe, ob ein Anteilschein nur ausgeliehen ist.
+
+    `Share` gehört juntagrico und lässt sich nicht um ein Feld erweitern, darum ein eigenes Modell. juntagrico
+    erzeugt Anteilscheine ohne diesen Datensatz: Fehlt er, ist der Anteilschein nicht ausgeliehen.
+    """
+    share = models.OneToOneField(
+        'juntagrico.Share', on_delete=models.CASCADE, related_name='share_loan', verbose_name='Anteilschein',
+    )
+    borrowed = models.BooleanField(
+        'Ausgeliehen', default=False,
+        help_text='Das Mitglied hat den Anteilschein nur geliehen. Reine Information, z.B. für die Rückzahlung.')
+
+    class Meta:
+        verbose_name = 'Ausleihe'
+        verbose_name_plural = 'Ausleihe'
+
+    def __str__(self):
+        return 'ausgeliehen' if self.borrowed else 'nicht ausgeliehen'
+
+
 class ApiToken(models.Model):
     """Festes Bearer-Token für die API (genau ein Datensatz, wird nach `migrate` automatisch angelegt)."""
     token = models.CharField(max_length=100, unique=True)

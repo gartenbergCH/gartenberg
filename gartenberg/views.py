@@ -19,8 +19,11 @@ from juntagrico.entity.jobs import ActivityArea, Job, JobType
 from juntagrico.entity.subs import Subscription
 from juntagrico.util.auth import MultiplePermissionsRequiredMixin
 from juntagrico.util.string import int_array_decompress
+# Vor views.manage nötig: das Modul greift auf forms.membership zu, ohne es selbst zu importieren
+import juntagrico.forms.membership  # noqa: F401
 from juntagrico.view_decorators import any_permission_required, requires_permission_to_contact
 from juntagrico.views.email import count_recipients, email_view
+from juntagrico.views.manage import ShareCanceledView, ShareView, SubscriptionView
 from juntagrico_assignment_request.models import AssignmentRequest
 
 from gartenberg.email_forms import CategoryEmailForm, CategoryRecipientsForm
@@ -179,9 +182,7 @@ class SubscriptionExportView(MultiplePermissionsRequiredMixin, View):
     Berechtigung und Umfang entsprechen juntagricos `SubscriptionView`. Vor- und Nachname
     sind die des Hauptbezügers; weitere Mitglieder des Abos werden nicht exportiert.
     """
-    # Wie juntagrico.views.manage.SubscriptionView (dort nicht importierbar: Importzyklus über forms)
-    permission_required = [['juntagrico.view_subscription', 'juntagrico.change_subscription',
-                            'juntagrico.can_filter_subscriptions']]
+    permission_required = SubscriptionView.permission_required
 
     def get(self, request):
         queryset = Subscription.objects.active().prefetch_for_list().select_related('depot').order_by('id')
@@ -191,3 +192,22 @@ class SubscriptionExportView(MultiplePermissionsRequiredMixin, View):
         response = HttpResponse(content, content_type='text/csv; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="abos-{timezone.localdate():%Y-%m-%d}.csv"'
         return response
+
+
+# --- Anteilschein-Listen mit Spalte «Ausgeliehen» ----------------------
+
+class ShareLoanListMixin:
+    """Lädt das Flag «Ausgeliehen» mit, damit die Spalte keine Abfrage pro Zeile auslöst."""
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if callable(queryset):  # juntagrico hinterlegt die Abfrage als Methode, damit sie pro Aufruf neu entsteht
+            queryset = queryset()
+        return queryset.select_related('share_loan')
+
+
+class ActiveSharesView(ShareLoanListMixin, ShareView):
+    pass
+
+
+class CanceledSharesView(ShareLoanListMixin, ShareCanceledView):
+    pass

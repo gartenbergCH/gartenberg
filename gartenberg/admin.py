@@ -1,9 +1,12 @@
 from django.contrib import admin
 
+from juntagrico.entity.share import Share
 from juntagrico.entity.subtypes import SubscriptionType
 from juntagrico.util import addons
 
-from .models import ApiAccessLog, ApiToken, EmailAuditLog, SubscriptionTypeProductSize, WatchedEmailAddress, WatchedEmailLog
+from .models import (
+    ApiAccessLog, ApiToken, EmailAuditLog, ShareLoan, SubscriptionTypeProductSize, WatchedEmailAddress, WatchedEmailLog,
+)
 
 
 class SubscriptionTypeProductSizeInline(admin.TabularInline):
@@ -16,6 +19,33 @@ class SubscriptionTypeProductSizeInline(admin.TabularInline):
 # dessen ModelAdmin neu zu registrieren. Funktioniert, weil 'gartenberg' in
 # INSTALLED_APPS vor 'juntagrico' steht und dieses Modul daher früher geladen wird.
 addons.config.register_model_inline(SubscriptionType, SubscriptionTypeProductSizeInline)
+
+
+class ShareLoanInline(admin.StackedInline):
+    """Checkbox «Ausgeliehen» am Anteilschein; immer genau eine Zeile, die Rechte sind die des Anteilscheins."""
+    model = ShareLoan
+    extra = 0
+    min_num = 1  # immer sichtbar und nicht entfernbar; unverändert entsteht kein Datensatz
+    max_num = 1
+    can_delete = False
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.has_perm('juntagrico.view_share') or self.has_change_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.has_perm('juntagrico.change_share')
+
+    def has_add_permission(self, request, obj=None):
+        # Beim ersten Setzen an einem bestehenden Anteilschein entsteht der Datensatz: dafür genügt «ändern»
+        return request.user.has_perm('juntagrico.add_share') or self.has_change_permission(request, obj)
+
+    def get_readonly_fields(self, request, obj=None):
+        # Die Zeile ohne Datensatz (`min_num`) zeigt Django auch bei reinem Leserecht als Eingabefeld
+        can_edit = self.has_change_permission(request, obj) if obj else self.has_add_permission(request, obj)
+        return () if can_edit else ('borrowed',)
+
+
+addons.config.register_model_inline(Share, ShareLoanInline)
 
 
 @admin.register(EmailAuditLog)

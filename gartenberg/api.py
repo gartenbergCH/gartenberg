@@ -90,11 +90,19 @@ class ShareOut(Schema):
     termination_date: datetime.date | None = None
     payback_date: datetime.date | None = None
     notes: str = ''
+    borrowed: bool = Field(
+        description='true = der Anteilschein ist als ausgeliehen erfasst (das Mitglied hat ihn nur geliehen, z.B. '
+                    'relevant für die Rückzahlung); sonst false, auch wenn nie etwas erfasst wurde. Nie null.')
     member: MemberBankOut
 
     @staticmethod
     def resolve_value(obj):
         return _money(obj.value)
+
+    @staticmethod
+    def resolve_borrowed(obj):
+        loan = getattr(obj, 'share_loan', None)  # ohne Datensatz nicht ausgeliehen
+        return loan is not None and loan.borrowed
 
 
 class PartTypeOut(Schema):
@@ -353,7 +361,7 @@ def _bills():
 
 
 def _shares():
-    return Share.objects.select_related('member__user')
+    return Share.objects.select_related('member__user', 'share_loan')
 
 
 def _subscriptions():

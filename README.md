@@ -15,7 +15,17 @@ Angepasste Seiten
 * signup.html -> Hinweis auf Probekorb
 * createsubscription -> select_start_date.html -> Hinweis auf sofort möglichen Start
 * manage/subscription/show.html -> Button «Export als CSV» (siehe unten)
+* manage/share/show.html, manage/share/canceled.html -> Spalte «Ausgeliehen» (siehe unten)
+* Admin Anteilschein -> Checkbox «Ausgeliehen» (siehe unten)
 * Admin Rechnung -> Betrag schreibgeschützt (Summe der Positionen), Änderungen nur über die Positionen
+
+### Ausgeliehene Anteilscheine
+
+Hält ein Mitglied einen Anteilschein nur leihweise, wird das im Admin am Anteilschein mit der Checkbox «Ausgeliehen»
+erfasst (Recht «Anteilschein ändern»). Die Listen «Aktive Anteilscheine» (`/manage/share`) und «Gekündigte
+Anteilscheine» (`/manage/share/canceled`) zeigen die filter- und sortierbare Spalte «Ausgeliehen» (`ja`/`nein`), die
+API liefert `borrowed`. Das Flag ist reine Information: Kündigung, Rückzahlung und Zahlungsdatei berücksichtigen es
+nicht. Nie erfasst bedeutet nicht ausgeliehen.
 
 ### Beobachtete E-Mail-Adressen
 
@@ -43,6 +53,7 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
 `/api/openapi.json` abrufbar (keine interaktive Docs-Seite).
 
 * `GET /api/shares/{id}`: `value` (Wert in CHF als String, z.B. `"250.00"`), `paid_date`, `cancelled_date`, `termination_date`, `payback_date`, `notes`,
+  `borrowed` (Boolean, nie `null`: `true`, wenn der Anteilschein als ausgeliehen erfasst ist, sonst `false`),
   `member` (`id`, `first_name`, `last_name`, `email`, `addr_street`, `addr_zipcode`, `addr_location`, `iban`, `login_active`; Adresse und
   `iban` unverändert wie in juntagrico erfasst, `""` wenn nicht erfasst; keine Bemerkungen). IBAN und Adresse sind
   Personendaten; die IBAN erscheint nur an Anteilscheinen (auch in `GET /api/shares`), nicht in Rechnungen, Abos oder

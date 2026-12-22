@@ -1,0 +1,27 @@
+{% extends "juntagrico/manage/share/canceled.html" %}
+
+{% comment %}
+    Ergänzt die Liste «Gekündigte Anteilscheine» um die Spalte «Ausgeliehen».
+    Die Daten dazu lädt CanceledSharesView (gartenberg/views.py).
+{% endcomment %}
+
+{% block inner_list_head %}
+    {{ block.super }}
+    <th class="filter">
+        Ausgeliehen
+    </th>
+{% endblock %}
+
+{% block inner_list_foot %}
+    {{ block.super }}
+    <th>
+        Ausgeliehen
+    </th>
+{% endblock %}
+
+{% block inner_list_entry %}
+    {{ block.super }}
+    <td>
+        {% if share.share_loan.borrowed %}ja{% else %}nein{% endif %}
+    </td>
+{% endblock %}

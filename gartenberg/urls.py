@@ -17,7 +17,8 @@ from django.contrib import admin
 
 from gartenberg.api import api
 from gartenberg.views import (
-    SubscriptionExportView, job_participants, email_write, email_count_recipients,
+    ActiveSharesView, CanceledSharesView, SubscriptionExportView, job_participants, email_write,
+    email_count_recipients,
 )
 
 urlpatterns = [
@@ -28,6 +29,9 @@ urlpatterns = [
     path('einsatzliste/', job_participants, name='job-participants'),
     # CSV-Export der Abo-Übersicht
     path('manage/subscription/export', SubscriptionExportView.as_view(), name='gartenberg-subscription-export'),
+    # Anteilschein-Listen mit Spalte «Ausgeliehen»; überschreiben juntagrico
+    path('manage/share', ActiveSharesView.as_view(), name='manage-share'),
+    path('manage/share/canceled', CanceledSharesView.as_view(), name='manage-share-canceled'),
     # Rundmail mit Empfängerauswahl nach Abokategorie; überschreibt juntagrico
     path('email/write/', email_write, name='email-write'),
     path('email/write/recipients/count', email_count_recipients, name='gartenberg-email-count-recipients'),

@@ -15,7 +15,7 @@ from juntagrico.entity.subtypes import SubscriptionCategory
 from juntagrico_billing.models.bill import Bill, BillItem, BusinessYear
 from juntagrico_billing.models.payment import Payment, PaymentType
 
-from gartenberg.models import ApiAccessLog, ApiToken, create_api_token
+from gartenberg.models import ApiAccessLog, ApiToken, ShareLoan, create_api_token
 
 D = datetime.date
 
@@ -192,7 +192,8 @@ class ShareApiTest(ApiTestBase):
         self.assertEqual(response.json(), {
             'id': share.id, 'paid_date': '2026-01-01', 'cancelled_date': '2026-02-01',
             'termination_date': '2026-12-31', 'payback_date': '2027-01-15',
-            'notes': 'Rückfrage offen', 'value': '750.00', 'member': member_bank_json(self.member)})
+            'notes': 'Rückfrage offen', 'value': '750.00', 'borrowed': False,
+            'member': member_bank_json(self.member)})
 
     def test_member_iban_unchanged(self):
         Member.objects.filter(pk=self.member.pk).update(iban='CH93 0076 2011 6238 5295 7')
@@ -279,6 +280,21 @@ class ShareApiTest(ApiTestBase):
     def test_login_active_until_future_deactivation(self):
         Member.objects.filter(pk=self.member.pk).update(deactivation_date=D.today() + datetime.timedelta(days=1))
         self.assert_login_active(True)
+
+    def assert_borrowed(self, share, expected):
+        single = self.get(f'/api/shares/{share.id}').json()
+        listed = self.get(f'/api/shares?ids={share.id}').json()['items'][0]
+        self.assertIs(single['borrowed'], expected)
+        self.assertIs(listed['borrowed'], expected)
+
+    def test_borrowed(self):
+        share = Share.objects.create(member=self.member, paid_date=D(2026, 1, 1))
+        self.assert_borrowed(share, False)  # nie erfasst
+        loan = ShareLoan.objects.create(share=share, borrowed=True)
+        self.assert_borrowed(share, True)
+        loan.borrowed = False
+        loan.save()
+        self.assert_borrowed(share, False)
 
     def test_not_cancelled(self):
         share = Share.objects.create(member=self.member, paid_date=D(2026, 1, 1))
@@ -828,7 +844,9 @@ class ListTest(SubscriptionTestBase):
                 member = Member.objects.create(
                     first_name='M', last_name='N', email=f'm{Member.objects.count()}@e2e-test.local',
                     addr_street='x 1', addr_zipcode='5000', addr_location='Aarau', phone='1', confirmed=True)
-                Share.objects.create(member=member)
+                share = Share.objects.create(member=member)
+                Share.objects.create(member=member)  # ohne ShareLoan
+                ShareLoan.objects.create(share=share, borrowed=True)
                 bill = self.bill(member=member, amount=1)
                 BillItem.objects.create(bill=bill, description='x', amount=1)
                 Payment.objects.create(bill=bill, type=self.payment_type, paid_date=D(2026, 9, 5), amount=0.5)
@@ -854,6 +872,12 @@ class ListTest(SubscriptionTestBase):
         schemas = spec['components']['schemas']
         self.assertTrue({'primary_member', 'parts', 'bills'} <= set(schemas['SubscriptionOut']['properties']))
         self.assertIn('member', schemas['ShareOut']['properties'])
+        borrowed = schemas['ShareOut']['properties']['borrowed']
+        self.assertEqual(borrowed['type'], 'boolean')
+        self.assertNotIn('anyOf', borrowed)
+        self.assertNotIn('nullable', borrowed)
+        self.assertTrue(borrowed['description'])
+        self.assertIn('borrowed', schemas['ShareOut']['required'])
 
         self.assertTrue({'creation_date', 'start_date', 'depot'} <= set(schemas['SubscriptionOut']['properties']))
         self.assertTrue({'published', 'open_amount', 'member'} <= set(schemas['BillOut']['properties']))
