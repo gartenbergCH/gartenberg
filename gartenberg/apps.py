@@ -8,5 +8,6 @@ class GartenbergConfig(AppConfig):
     def ready(self):
         # Läuft nach dem Admin-Autodiscover (JuntagricoAdminConfig steht in INSTALLED_APPS zuerst), die
         # juntagrico-Admins sind hier also registriert. gartenberg/admin.py wird dagegen vor juntagrico/admin.py geladen.
-        from gartenberg import assignment_admin
+        from gartenberg import assignment_admin, bill_admin
         assignment_admin.install()
+        bill_admin.install()

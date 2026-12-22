@@ -155,7 +155,8 @@ class AdminBillingPage:
         self.page.goto(f"/admin/juntagrico_billing/bill/{bill_id}/change/")
         self.page.wait_for_load_state("networkidle")
 
-        amount = self.page.locator("input[name='amount']").input_value()
+        # Der Rechnungsbetrag ist schreibgeschützt (gartenberg/bill_admin.py)
+        amount = self.page.locator(".field-amount_f .readonly").inner_text().strip()
 
         # Das Formular hat zwei Inlines (Positionen und Zahlungen) mit gleichnamigen
         # Feldern. 'paid_date' gibt es nur bei den Zahlungen -> daraus das Inline-Präfix

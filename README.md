@@ -15,6 +15,7 @@ Angepasste Seiten
 * signup.html -> Hinweis auf Probekorb
 * createsubscription -> select_start_date.html -> Hinweis auf sofort möglichen Start
 * manage/subscription/show.html -> Button «Export als CSV» (siehe unten)
+* Admin Rechnung -> Betrag schreibgeschützt (Summe der Positionen), Änderungen nur über die Positionen
 
 ### Beobachtete E-Mail-Adressen
 
