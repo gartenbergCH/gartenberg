@@ -133,8 +133,8 @@ Externe Systeme können die Datumsangaben eines Anteilscheins per Id abrufen.
 - **WHEN** `/api/openapi.json` abgerufen wird
 - **THEN** ist `login_active` am Mitglied des Anteilscheins ein Pflichtfeld vom Typ `boolean`, nicht nullbar und mit Beschreibung
 
-### Requirement: Login-Status nur am Anteilschein
-`login_active` SHALL nicht in Rechnungen, Abos und der Work-History erscheinen. Benutzername, letzter Login und Berechtigungen des Benutzerkontos MUST in keiner Antwort der API enthalten sein.
+### Requirement: Login-Status nur am Anteilschein und am Mitglied
+`login_active` SHALL nur am Mitglied des Anteilscheins und in `GET /api/members/{id}` erscheinen, nicht in Rechnungen, Abos und der Work-History. Benutzername, letzter Login und Berechtigungen des Benutzerkontos MUST in keiner Antwort der API enthalten sein.
 
 #### Scenario: Andere Endpunkte
 - **GIVEN** ein Mitglied mit Anteilschein, Rechnung und Abo (als Hauptbezüger)
