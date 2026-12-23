@@ -20,9 +20,8 @@ AMOUNT_DISPLAY = 'amount_f'
 
 
 class BillForm(forms.ModelForm):
+    """Ergänzt nur den Hilfetext; Modell und Felder gibt der Admin vor (``ModelAdmin.get_form``)."""
     class Meta:
-        model = Bill
-        exclude = ('amount',)
         help_texts = {
             AMOUNT_DISPLAY: _('Summe der Rechnungspositionen, wird beim Speichern berechnet. '
                               'Zum Ändern die Beträge der Positionen anpassen oder eine Position hinzufügen.'),
