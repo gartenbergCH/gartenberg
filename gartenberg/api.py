@@ -50,7 +50,19 @@ class MemberDetailOut(MemberOut):
     notes: str = ''
 
 
-class MemberBankOut(MemberOut):
+class MemberLoginOut(MemberOut):
+    login_active: bool = Field(
+        description='true = Login nicht gesperrt; false = das Benutzerkonto ist deaktiviert oder das '
+                    'Deaktivierungsdatum des Mitglieds ist erreicht (beides sperrt das Login in juntagrico). Nie null. '
+                    'Sagt nichts über eine unbestätigte E-Mail-Adresse oder ein fehlendes Passwort.')
+
+    @staticmethod
+    def resolve_login_active(obj):
+        # juntagrico sperrt das Login über beide Wege unabhängig voneinander (juntagrico.util.auth)
+        return obj.user.is_active and not obj.inactive
+
+
+class MemberBankOut(MemberLoginOut):
     addr_street: str = Field(description='Strasse und Hausnummer des Mitglieds, unverändert wie in juntagrico '
                                          'erfasst; "", wenn nicht erfasst.')
     addr_zipcode: str = Field(description='PLZ des Mitglieds, unverändert wie in juntagrico erfasst; "", wenn '
@@ -59,16 +71,6 @@ class MemberBankOut(MemberOut):
                                            'nicht erfasst.')
     iban: str = Field(description='IBAN des Mitglieds, genau so wie in juntagrico erfasst (unverändert, ohne '
                                   'Formatierung oder Prüfung); "", wenn keine erfasst ist. Nur an Anteilscheinen.')
-    login_active: bool = Field(
-        description='true = Login nicht gesperrt; false = das Benutzerkonto ist deaktiviert oder das '
-                    'Deaktivierungsdatum des Mitglieds ist erreicht (beides sperrt das Login in juntagrico). Nie null. '
-                    'Sagt nichts über eine unbestätigte E-Mail-Adresse oder ein fehlendes Passwort. '
-                    'Nur an Anteilscheinen.')
-
-    @staticmethod
-    def resolve_login_active(obj):
-        # juntagrico sperrt das Login über beide Wege unabhängig voneinander (juntagrico.util.auth)
-        return obj.user.is_active and not obj.inactive
 
 
 class DepotOut(Schema):
@@ -600,6 +602,14 @@ def _assignment_years(windows, start_year):
         'subscriptions': [{'subscription_id': subscription_id, 'count': len(values), 'amount': _money(sum(values, Decimal(0)))}
                           for subscription_id, values in sorted(per_sub[year].items())],
     } for year in range(start_year, last_year + 1)]
+
+
+@api.get('/members/{id}', response={200: MemberLoginOut, **ERRORS}, summary='Daten eines Mitglieds',
+         description='Name, E-Mail-Adresse und Login-Status eines Mitglieds, unabhängig von Anteilscheinen und Abos. '
+                     'Auch deaktivierte Mitglieder werden geliefert. `404` heisst, dass es das Mitglied nicht oder '
+                     'nicht mehr gibt; mit einem gelöschten Mitglied ist auch sein Benutzerkonto gelöscht.')
+def get_member(request, id: int):
+    return get_object_or_404(Member.objects.select_related('user'), pk=id)
 
 
 @api.get('/members/{id}/work-history', response={200: WorkHistoryOut, **ERRORS},

@@ -57,7 +57,7 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
   `member` (`id`, `first_name`, `last_name`, `email`, `addr_street`, `addr_zipcode`, `addr_location`, `iban`, `login_active`; Adresse und
   `iban` unverändert wie in juntagrico erfasst, `""` wenn nicht erfasst; keine Bemerkungen). IBAN und Adresse sind
   Personendaten; die IBAN erscheint nur an Anteilscheinen (auch in `GET /api/shares`), nicht in Rechnungen, Abos oder
-  `work-history`; Zugang nur mit Token. `login_active` (Boolean, nie `null`, ebenfalls nur an Anteilscheinen) ist `false`,
+  `work-history`; Zugang nur mit Token. `login_active` (Boolean, nie `null`, nur an Anteilscheinen und in `GET /api/members/{id}`) ist `false`,
   wenn das Benutzerkonto deaktiviert oder das Deaktivierungsdatum des Mitglieds erreicht ist; beides sperrt das Login.
 * `GET /api/subscriptions/{id}`: `activation_date`, `cancellation_date`, `deactivation_date`, `end_date`,
   `creation_date`, `start_date`, `depot` {`id`, `name`}, `notes`, `primary_member` (wie `member`, zusätzlich
@@ -71,6 +71,9 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
   der Einführung**; frühere Änderungen fehlen. Direkt per SQL geänderte Depots werden nicht erfasst.
 * `GET /api/bills/{id}`: `date`, `paid`, `published` (für das Mitglied veröffentlicht; nicht der Versand der Benachrichtigung), `notification_sent` (Benachrichtigung als versandt markiert, ohne Zeitstempel), `subscription_ids` (Abos, deren Bestandteile auf der Rechnung stehen), `amount`, `open_amount` (Betrag minus
   Zahlungen), `member_id`, `member`
+* `GET /api/members/{id}`: `id`, `first_name`, `last_name`, `email` und `login_active` (Bedeutung wie am Anteilschein) jedes
+  Mitglieds, auch deaktivierter und solcher ohne Anteilschein oder Abo. `404` heisst, dass es das Mitglied nicht (mehr)
+  gibt; beim Löschen eines Mitglieds löscht juntagrico auch sein Benutzerkonto.
 * `GET /api/members/{id}/work-history`: alle Abos des Mitglieds (auch beendete) mit Mitgliedschaften
   (`join_date`/`leave_date`) und Bestandteilen sowie `assignment_years`: Arbeitseinsätze pro Jahr (`count`,
   `amount` als String, Aufteilung je Abo), auch Jahre mit 0. Gezählt wie in juntagrico: Einsätze der Abo-Mitglieder
@@ -99,7 +102,8 @@ JSON-API unter `/api/` mit festem Bearer-Token. Die OpenAPI-Spezifikation ist ö
   * Ohne Filter und ohne `ids` antwortet die API mit `422`. Paginierung mit `limit` (Standard 100,
     höchstens 500) und `offset`; die Liste ist vollständig, wenn `offset + len(items) >= count`.
 * Nicht gesetzte Daten sind `null`, eine unbekannte Id ergibt `404`, fehlendes/falsches Token `401`.
-* **Personenbezogene Daten:** Namen (auch von Mitbezügern in `work-history`), E-Mail-Adressen, Adressen und Notizen sind über das Token abrufbar. Das Token
+* **Personenbezogene Daten:** Namen (auch von Mitbezügern in `work-history`), E-Mail-Adressen, Adressen und Notizen sind über das Token abrufbar,
+  Name und E-Mail-Adresse von jedem Mitglied (`GET /api/members/{id}`). Das Token
   daher wie ein Passwort behandeln.
 * **Token:** wird beim ersten `migrate` (Containerstart) automatisch angelegt und bleibt danach
   unverändert. Einsehbar für Superuser im Admin unter «Api tokens». Rotation: den Datensatz dort

@@ -62,7 +62,7 @@ class TokenTest(ApiTestBase):
         self.assertIn('/api/shares/{id}', spec['paths'])
         self.assertIn('/api/subscriptions/{id}', spec['paths'])
         self.assertIn('/api/bills/{id}', spec['paths'])
-        for path in ('shares', 'subscriptions', 'bills'):
+        for path in ('shares', 'subscriptions', 'bills', 'members'):
             responses = spec['paths'][f'/api/{path}/{{id}}']['get']['responses']
             self.assertTrue({'200', '401', '404'} <= set(responses))
         self.assertEqual(spec['components']['securitySchemes']['BearerAuth']['scheme'], 'bearer')
@@ -304,6 +304,54 @@ class ShareApiTest(ApiTestBase):
         self.assertIsNone(data['termination_date'])
         self.assertIsNone(data['payback_date'])
         self.assertEqual(data['notes'], '')
+
+
+class MemberApiTest(ApiTestBase):
+    def get_member(self):
+        response = self.get(f'/api/members/{self.member.id}')
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_only_base_data_and_login_status(self):
+        # ohne Anteilschein und Abo; Adresse ist erfasst
+        Member.objects.filter(pk=self.member.pk).update(iban='CH93 0076 2011 6238 5295 7', notes='intern')
+        self.assertEqual(self.get_member(), {**member_json(self.member), 'login_active': True})
+
+    def test_login_inactive_when_user_is_deactivated(self):
+        User.objects.filter(member=self.member).update(is_active=False)
+        self.assertIs(self.get_member()['login_active'], False)
+
+    def test_login_status_follows_deactivation_date(self):
+        for days, expected in ((-1, False), (0, False), (1, True)):
+            with self.subTest(days=days):
+                Member.objects.filter(pk=self.member.pk).update(
+                    deactivation_date=D.today() + datetime.timedelta(days=days))
+                self.assertTrue(User.objects.get(member=self.member).is_active)
+                self.assertIs(self.get_member()['login_active'], expected)
+
+    def test_previous_holder_of_moved_share(self):
+        other = Member.objects.create(
+            first_name='Berta', last_name='Beispiel', email='berta@e2e-test.local',
+            addr_street='x 1', addr_zipcode='5000', addr_location='Aarau', phone='1', confirmed=True)
+        share = Share.objects.create(member=self.member, paid_date=D(2026, 1, 1))
+        share.member = other
+        share.save()
+        User.objects.filter(member=self.member).update(is_active=False)
+        self.assertEqual(self.get_member(), {**member_json(self.member), 'login_active': False})
+        self.assertEqual(self.get(f'/api/shares/{share.id}').json()['member'], member_bank_json(other))
+
+    def test_unknown_id_is_404_with_detail(self):
+        # Am JSON erkennen Abnehmer ein gelöschtes Mitglied (gegenüber einem fehlenden Endpunkt)
+        response = self.get('/api/members/999999')
+        self.assertEqual(response.status_code, 404)
+        self.assertIn('detail', response.json())
+
+    def test_no_data_without_token(self):
+        for token in (None, 'falsch'):
+            response = self.get(f'/api/members/{self.member.id}', token=token)
+            self.assertEqual(response.status_code, 401)
+            self.assertNotIn(self.member.last_name, response.content.decode())
+            self.assertNotIn(self.member.email, response.content.decode())
 
 
 class SubscriptionTestBase(ApiTestBase):
@@ -928,7 +976,7 @@ class ListTest(SubscriptionTestBase):
             self.assertNotIn('iban', body, url)
             self.assertNotIn('CH93', body, url)
 
-    def test_login_active_only_on_shares(self):
+    def test_login_active_only_on_shares_and_member(self):
         member = Member.objects.get(pk=self.member.pk)
         bill = self.bill(member=member, amount=1)
         sub = self.sub(activation_date=D(2026, 3, 1), primary_member=member)
@@ -1006,12 +1054,13 @@ class ListTest(SubscriptionTestBase):
         self.assertNotIn('notes', schemas['MemberBankOut']['properties'])
         self.assertNotIn('iban', schemas['MemberOut']['properties'])
         self.assertNotIn('iban', schemas['MemberDetailOut']['properties'])
-        login_active = schemas['MemberBankOut']['properties']['login_active']
-        self.assertEqual(login_active['type'], 'boolean')
-        self.assertNotIn('anyOf', login_active)
-        self.assertNotIn('nullable', login_active)
-        self.assertTrue(login_active['description'])
-        self.assertIn('login_active', schemas['MemberBankOut']['required'])
+        for name in ('MemberBankOut', 'MemberLoginOut'):
+            login_active = schemas[name]['properties']['login_active']
+            self.assertEqual(login_active['type'], 'boolean')
+            self.assertNotIn('anyOf', login_active)
+            self.assertNotIn('nullable', login_active)
+            self.assertTrue(login_active['description'])
+            self.assertIn('login_active', schemas[name]['required'])
         self.assertNotIn('login_active', schemas['MemberOut']['properties'])
         self.assertNotIn('login_active', schemas['MemberDetailOut']['properties'])
         self.assertEqual(schemas['ShareOut']['properties']['member']['$ref'], '#/components/schemas/MemberBankOut')
