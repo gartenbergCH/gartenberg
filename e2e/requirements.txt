@@ -2,7 +2,7 @@ pytest==9.2.0
 pytest-playwright==0.10.0
 # Einzige Quelle der Playwright-Version: `tooling/docker.sh e2e` leitet daraus den Tag des Docker-Images
 # (mcr.microsoft.com/playwright/python, enthält die passenden Browser) ab. Dependabot hebt nur diese Zeile an.
-playwright==1.66.0
+playwright==1.66.1
 pytest-html==4.2.0
 requests==2.34.2
 pypdf==7.4.2  # Depotlisten (PDF) inhaltlich prüfen
