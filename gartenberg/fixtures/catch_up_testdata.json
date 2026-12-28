@@ -1,0 +1,21 @@
+[
+  {
+    "model": "juntagrico.subscriptionbundle",
+    "pk": 1000,
+    "fields": {
+      "long_name": "Einsatz nachholen",
+      "category": null
+    }
+  },
+  {
+    "model": "juntagrico.subscriptiontype",
+    "pk": 1000,
+    "fields": {
+      "name": "1 Einsatz",
+      "long_name": "1 Einsatz",
+      "bundle": 1000,
+      "required_assignments": 1,
+      "price": "0.00"
+    }
+  }
+]

@@ -14,10 +14,29 @@ This repository sets up a project to be used with juntagrico.science as hosting.
 Angepasste Seiten
 * signup.html -> Hinweis auf Probekorb
 * createsubscription -> select_start_date.html -> Hinweis auf sofort möglichen Start
+* menu/admin/assignments.html -> Menüpunkt «Nachholen» (siehe unten)
 * manage/subscription/show.html -> Button «Export als CSV» (siehe unten)
 * manage/share/show.html, manage/share/canceled.html -> Spalte «Ausgeliehen» (siehe unten)
 * Admin Anteilschein -> Checkbox «Ausgeliehen» (siehe unten)
 * Admin Rechnung -> Betrag schreibgeschützt (Summe der Positionen), Änderungen nur über die Positionen
+
+### Nachholeinsätze
+
+Leistet ein Abo in einem Jahr zu wenige Arbeitseinsätze, holt es sie im Folgejahr nach. Dafür erhält es je Einsatz einen
+Bestandteil aus dem Paket «Einsatz nachholen» (Name in `CATCH_UP_BUNDLE_NAME`, `settings.py`). Das Paket braucht genau
+einen Abo-Typ mit 1 benötigten Arbeitseinsatz.
+
+«Arbeitseinsätze» > «Nachholen» (`/manage/assignments/catch-up`) zeigt pro Jahr alle betroffenen Abos:
+
+* **Grün:** alle benötigten Einsätze sind geleistet (reguläre und nachzuholende).
+* **Gelb:** mindestens so viele Einsätze geleistet, wie nachzuholen sind, aber noch nicht alle benötigten.
+* **Rot:** noch nicht so viele Einsätze geleistet, wie nachzuholen sind.
+
+Als geleistet zählen Einsätze bis und mit heute, spätere stehen als «angemeldet» daneben. Ein Nachholeinsatz gehört zum
+Jahr seines Deaktivierungsdatums; ohne dieses Datum zählt er ab der Aktivierung jedes Jahr.
+
+Eintragen lassen sich Nachholeinsätze auf derselben Seite für das aktuelle und das nächste Jahr (Recht «Abo Bestandteil
+hinzufügen»). Ändern und Löschen geht in der Datenverwaltung beim Abo. Umgesetzt in `gartenberg/catch_up.py`.
 
 ### Ausgeliehene Anteilscheine
 

@@ -16,6 +16,7 @@ from django.urls import include, re_path, path
 from django.contrib import admin
 
 from gartenberg.api import api
+from gartenberg.catch_up import CatchUpView
 from gartenberg.views import (
     ActiveSharesView, CanceledSharesView, SubscriptionExportView, job_participants, email_write,
     email_count_recipients,
@@ -27,6 +28,8 @@ urlpatterns = [
     path('api/', api.urls),
     # GartenBerg-eigene Seiten vor dem juntagrico-Catch-all (r'^')
     path('einsatzliste/', job_participants, name='job-participants'),
+    # «manage-assignments» im Namen klappt in juntagrico das Untermenü «Arbeitseinsätze» auf
+    path('manage/assignments/catch-up', CatchUpView.as_view(), name='manage-assignments-catch-up'),
     # CSV-Export der Abo-Übersicht
     path('manage/subscription/export', SubscriptionExportView.as_view(), name='gartenberg-subscription-export'),
     # Anteilschein-Listen mit Spalte «Ausgeliehen»; überschreiben juntagrico

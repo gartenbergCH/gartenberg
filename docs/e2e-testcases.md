@@ -96,6 +96,10 @@ Assertions, sondern um einen schnellen Überblick, was grob getestet wird.
 - **Einsatzübersicht** (`test_admin_assignments.py`): «E-Mails unter 100 % kopieren» kopiert genau
   die Adressen der nicht deaktivierten Abos unter 100 %, berücksichtigt den Schalter für Mitbezüger/innen und ist ohne
   Treffer deaktiviert.
+- **Arbeitseinsätze nachholen** (`test_admin_catch_up.py`): Über das Menü auf die Seite «Nachholen», zwei
+  Nachholeinsätze für eine Person eintragen; ihr Abo erscheint mit Anzahl, Status und Legende in der Übersicht, der Name
+  führt auf die Account-Seite. Die Übersicht lässt sich nach Status sortieren. Jahreszuordnung, Statusregeln, Rechte und Fehlerfälle sind in
+  `gartenberg/tests/test_catch_up.py` abgedeckt.
 - **Abo-Export** (`test_admin_subscription_export.py`): Export-Button auf der Abo-Übersicht
   (`/manage/subscription`); Download einer CSV-Datei `abos-YYYY-MM-DD.csv` mit UTF-8-BOM, der
   erwarteten Kopfzeile und je Zeile einer Abo-Id.

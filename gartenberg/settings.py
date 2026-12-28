@@ -281,6 +281,9 @@ SUB_OVERVIEW_FORMAT = {
     'part_format': '{bundle} {type}',
 }
 
+# Name des Abo-Pakets, dessen Bestandteile je einen nachzuholenden Arbeitseinsatz bedeuten (siehe gartenberg/catch_up.py)
+CATCH_UP_BUNDLE_NAME = 'Einsatz nachholen'
+
 BUSINESS_REGULATIONS = 'https://gartenberg.ch/wp-content/uploads/2024/06/2024_03_21_betriebsreglement-1.pdf'
 BYLAWS = 'https://gartenberg.ch/wp-content/uploads/2023/02/statuten.pdf'
 FAQ_DOC = 'https://gartenberg.ch/faq'

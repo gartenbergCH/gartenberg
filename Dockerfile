@@ -28,6 +28,8 @@ RUN pip install --no-cache-dir -r requirements.txt \
 	# produktionsnahen Werten von GartenBerg überschreiben (gleiche PKs, loaddata
 	# aktualisiert die bestehenden Objekte); das Geschäftsjahr von oben bleibt erhalten.
 	&& ./manage.py loaddata billing_testdata \
+	# Paket «Einsatz nachholen» für die Seite «Nachholen» (gartenberg/catch_up.py)
+	&& ./manage.py loaddata catch_up_testdata \
 	&& ./manage.py collectstatic
 ENV JUNTAGRICO_SECRET_KEY $juntagrico_secret_key
 EXPOSE 8000

@@ -1,0 +1,93 @@
+{% extends "juntagrico/manage/base.html" %}
+{% load crispy_forms_tags %}
+
+{% block page_title %}
+    <h3>Arbeitseinsätze nachholen</h3>
+{% endblock %}
+
+{% block content %}
+    {% if form %}
+        <details class="card card-body mb-4" id="catch-up-add"{% if form.is_bound %} open{% endif %}>
+            <summary>Nachholeinsätze eintragen</summary>
+            <div class="mt-3">{% crispy form %}</div>
+        </details>
+    {% elif missing_type %}
+        <div class="alert alert-warning" id="catch-up-missing-type">
+            Eintragen ist nicht möglich: In der Datenverwaltung braucht es im Abo-Paket «{{ bundle_name }}» genau einen
+            Abo-Typ mit 1 benötigten Arbeitseinsatz.
+        </div>
+    {% endif %}
+
+    <form method="get" id="catch-up-year-form" class="form-inline mb-3">
+        <label class="mr-2" for="catch-up-year">Jahr:</label>
+        <select class="form-control mr-2" name="year" id="catch-up-year">
+            {% for choice in years %}
+                <option value="{{ choice }}"{% if choice == year %} selected{% endif %}>{{ choice }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-success">Anzeigen</button>
+    </form>
+
+    {% if object_list %}
+        <ul class="list-unstyled" id="catch-up-legend">
+            {% for status in statuses %}
+                <li><i class="bi bi-circle-fill {{ status.css }} mr-2" aria-hidden="true"></i>{{ status.label }}</li>
+            {% endfor %}
+        </ul>
+        {% include 'juntagrico/manage/member/snippets/toggle_buttons.html' with co_members=True %}
+        {{ block.super }}
+    {% else %}
+        <p id="catch-up-empty">{{ year }} muss niemand Arbeitseinsätze nachholen.</p>
+    {% endif %}
+{% endblock %}
+
+{% block list %}
+    <table id="filter-table" class="list table">
+        <thead>
+            <tr>
+                <th>Status</th>
+                <th class="filter">BezieherInnen</th>
+                <th>Nachzuholen</th>
+                <th>Geleistet</th>
+                <th>Benötigt (inkl. Nachholen)</th>
+                <th>Abo-Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for subscription in object_list %}
+                {% with status=subscription.catch_up_status %}
+                    <tr data-subscription-id="{{ subscription.id }}">
+                        <td data-order="{{ status.order }}" data-status="{{ status.key }}" title="{{ status.label }}">
+                            <i class="bi bi-circle-fill {{ status.css }}" aria-hidden="true"></i>
+                            <span class="sr-only">{{ status.label }}</span>
+                        </td>
+                        <td class="members">
+                            {% include 'juntagrico/manage/subscription/snippets/members_linked.html' %}
+                        </td>
+                        <td class="catch-up-count">{{ subscription.catch_up_count }}</td>
+                        <td class="catch-up-done" data-order="{{ subscription.assignment_count|floatformat:'2u' }}">
+                            {{ subscription.assignment_count|floatformat:-2 }}
+                            {% if subscription.planned_assignment_count %}
+                                <small class="text-muted text-nowrap">(+{{ subscription.planned_assignment_count|floatformat:-2 }} angemeldet)</small>
+                            {% endif %}
+                        </td>
+                        <td class="catch-up-required">{{ subscription.required_assignments|floatformat:-1 }}</td>
+                        <td>
+                            <a href="{% url 'admin:juntagrico_subscription_change' subscription.id %}{% querystring next=request.get_full_path %}">
+                                {{ subscription.state_text }}
+                            </a>
+                            {% if subscription.canceled %}
+                                - Gekündigt am {{ subscription.cancellation_date|date:"Y-m-d" }}
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endwith %}
+            {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}
+
+{% block datatable_constructor %}
+    {{ block.super }}
+    config.order = [[1, 'asc']]
+{% endblock %}
