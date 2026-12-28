@@ -3,7 +3,7 @@
 services:
 
   db:
-    image: postgres:18-alpine
+    image: postgres:18-alpine  # gleiche Hauptversion wie die Produktion
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: gartenberg
@@ -18,7 +18,7 @@ services:
       retries: 60
 
   app:
-    image: python:3.14
+    image: ${PYTHON_IMAGE:?Bitte über tooling/docker.sh dump-up starten}  # aus dem Dockerfile
     user: "${HOST_UID}:${HOST_GID}"
     working_dir: /opt
     depends_on:

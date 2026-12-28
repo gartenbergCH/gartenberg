@@ -38,7 +38,7 @@ Available commands:
 - `tooling/docker.sh dump-download`   — neuesten Produktionsdump per ssh von `cyon` nach `dump/dump.sql` holen (gitignored; braucht ssh, nicht in der Sandbox)
 - `tooling/docker.sh dump-up`         — Produktionsstand lokal starten (Postgres mit `dump/dump.sql`, App, MailHog auf :8025); `dump-stop` beendet ihn
 
-Python 3.14 im Container als Host-Benutzer. Das venv und der pip-Cache liegen persistent unter
+Python im Container als Host-Benutzer; die Version steht nur im `Dockerfile` (`FROM python:x.y`, von Dependabot gepflegt). Das venv und der pip-Cache liegen persistent unter
 `.docker-cache/` (gitignored); Abhängigkeiten werden nur bei geänderter `requirements.txt` neu installiert.
 Die Datenbank liegt standardmässig unter `/data/gartenberg.db` (= `.docker-cache/data/`), nicht im Repo;
 `JUNTAGRICO_*` und `DJANGO_SUPERUSER_*` aus der Umgebung werden durchgereicht.

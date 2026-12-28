@@ -5,7 +5,10 @@ CMD="${1:-}"
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 CURRENT_USER="$(id -u):$(id -g)"
-PYTHON_IMAGE="python:3.14"
+# Python-Version nur im Dockerfile pflegen: Dependabot hebt sie dort an, CI und compose-dump.yml folgen.
+PYTHON_IMAGE="$(sed -n 's/^FROM \(python:[^ ]*\).*/\1/p' "${PROJECT_ROOT}/Dockerfile")"
+[ -n "${PYTHON_IMAGE}" ] || { echo "FROM python:x.y fehlt im Dockerfile" >&2; exit 1; }
+export PYTHON_IMAGE
 CACHE_DIR="${PROJECT_ROOT}/.docker-cache"
 
 TTY_ARGS=(-i)
