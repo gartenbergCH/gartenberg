@@ -81,6 +81,10 @@ Assertions, sondern um einen schnellen Überblick, was grob getestet wird.
 - **Ausgeliehene Anteilscheine** (`test_admin_shares.py`): Flag «Ausgeliehen» im Admin setzen; die
   Listen «Aktive» und «Gekündigte Anteilscheine» zeigen es und lassen sich nach der Spalte sortieren
   und filtern. Rechte und übrige Listen sind in `gartenberg/tests/test_share_loan.py` abgedeckt.
+- **Mitgliedschaftsjahre** (`test_admin_shares.py`): Aktivierungsdaten von Mitgliedschaften im Admin ändern;
+  die Liste «Aktive Anteilscheine» zeigt die Jahre bis heute, sortiert sie nach Zahlenwert (auch mit
+  leeren Zellen) und filtert danach. Berechnung, massgebende Mitgliedschaft und übrige Listen sind in
+  `gartenberg/tests/test_membership_years.py` abgedeckt.
 - **Impersonation** (`test_admin_impersonate.py`): Admin übernimmt eine Mitglieder-Session und
   beendet sie wieder.
 - **Wiederkehrende Einsätze** (`test_admin_jobs.py`): Admin legt einen wiederkehrenden Job an,

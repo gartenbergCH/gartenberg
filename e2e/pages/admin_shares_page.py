@@ -2,15 +2,18 @@ import re
 
 from playwright.sync_api import Page
 
-COLUMN = "Ausgeliehen"
+BORROWED = "Ausgeliehen"
+MEMBERSHIP_YEARS = "Mitgliedschaftsjahre"
 
 
 class AdminShareListPage:
     """Listen «Aktive» (/manage/share) und «Gekündigte Anteilscheine» (/manage/share/canceled)."""
 
-    def __init__(self, page: Page, path: str):
+    def __init__(self, page: Page, path: str, column: str):
+        """`column`: Titel der Spalte, die gelesen, sortiert und gefiltert wird."""
         self.page = page
         self.path = path
+        self.column = column
 
     def navigate(self):
         self.page.goto(self.path)
@@ -19,9 +22,9 @@ class AdminShareListPage:
         self.page.locator("#filter-table tbody tr").first.wait_for(state="visible")
 
     def _header(self):
-        return self.page.locator("#filter-table thead th").filter(has_text=COLUMN)
+        return self.page.locator("#filter-table thead th").filter(has_text=self.column)
 
-    def borrowed_by_id(self) -> dict:
+    def values_by_id(self) -> dict:
         """Sichtbare Zeilen in Tabellenreihenfolge: Id des Anteilscheins -> Wert der Spalte."""
         index = self._header().evaluate("th => th.cellIndex")
         result = {}
@@ -33,7 +36,7 @@ class AdminShareListPage:
     def sort(self, direction: str):
         """Klickt auf den Spaltentitel und wartet auf die Sortierung ('ascending' oder 'descending')."""
         self._header().click(position={"x": 5, "y": 5})
-        self.page.locator(f"#filter-table thead th[aria-sort='{direction}']").filter(has_text=COLUMN).wait_for()
+        self.page.locator(f"#filter-table thead th[aria-sort='{direction}']").filter(has_text=self.column).wait_for()
 
     def filter(self, text: str):
         self._header().locator("input").press_sequentially(text)
@@ -51,7 +54,7 @@ class AdminShareChangePage:
 
     def borrowed_checkbox(self):
         # nach Rolle: ignoriert die versteckte Vorlagenzeile (__prefix__) des Inlines
-        return self.page.get_by_role("checkbox", name=COLUMN, exact=True)
+        return self.page.get_by_role("checkbox", name=BORROWED, exact=True)
 
     def set_cancelled(self, cancelled: str, termination: str):
         """Kündigungsdaten im Format TT.MM.JJJJ."""
@@ -64,3 +67,21 @@ class AdminShareChangePage:
         self.page.wait_for_load_state("networkidle")
         errors = self.page.locator(".errornote, .errorlist").all_text_contents()
         assert not errors, f"Anteilschein nicht gespeichert: {errors}"
+
+
+class AdminMembershipPage:
+    """Mitgliedschaft im Django-Admin bearbeiten (/admin/juntagrico/membership/)."""
+
+    def __init__(self, page: Page):
+        self.page = page
+
+    def set_activation(self, member: str, date: str):
+        """Aktivierungsdatum im Format TT.MM.JJJJ; leer = beantragt."""
+        self.page.goto("/admin/juntagrico/membership/")
+        row = self.page.locator("#result_list tbody tr").filter(has_text=member)
+        self.page.goto(row.locator("th a").get_attribute("href"))
+        self.page.locator("#id_activation_date").fill(date)
+        with self.page.expect_navigation():
+            self.page.locator("input[name='_continue']").click()
+        errors = self.page.locator(".errornote, .errorlist").all_text_contents()
+        assert not errors, f"Mitgliedschaft nicht gespeichert: {errors}"

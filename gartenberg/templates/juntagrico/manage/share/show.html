@@ -1,11 +1,16 @@
 {% extends "juntagrico/manage/share/show.html" %}
+{% load gartenberg.membership %}
 
 {% comment %}
-    Ergänzt die Liste «Aktive Anteilscheine» um die Spalte «Ausgeliehen».
+    Ergänzt die Liste «Aktive Anteilscheine» um die Spalten «Mitgliedschaftsjahre» (nach «Kontakt»)
+    und «Ausgeliehen».
     Die Daten dazu lädt ActiveSharesView (gartenberg/views.py).
 {% endcomment %}
 
 {% block inner_list_head %}
+    <th class="filter">
+        Mitgliedschaftsjahre
+    </th>
     {{ block.super }}
     <th class="filter">
         Ausgeliehen
@@ -13,6 +18,9 @@
 {% endblock %}
 
 {% block inner_list_foot %}
+    <th>
+        Mitgliedschaftsjahre
+    </th>
     {{ block.super }}
     <th>
         Ausgeliehen
@@ -20,6 +28,9 @@
 {% endblock %}
 
 {% block inner_list_entry %}
+    <td>
+        {{ share.membership_since|years_since }}
+    </td>
     {{ block.super }}
     <td>
         {% if share.share_loan.borrowed %}ja{% else %}nein{% endif %}

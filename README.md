@@ -17,6 +17,7 @@ Angepasste Seiten
 * menu/admin/assignments.html -> Menüpunkt «Nachholen» (siehe unten)
 * manage/subscription/show.html -> Button «Export als CSV» (siehe unten)
 * manage/share/show.html, manage/share/canceled.html -> Spalte «Ausgeliehen» (siehe unten)
+* manage/share/show.html -> Spalte «Mitgliedschaftsjahre» (siehe unten)
 * Admin Anteilschein -> Checkbox «Ausgeliehen» (siehe unten)
 * Admin Rechnung -> Betrag schreibgeschützt (Summe der Positionen), Änderungen nur über die Positionen
 
@@ -45,6 +46,13 @@ erfasst (Recht «Anteilschein ändern»). Die Listen «Aktive Anteilscheine» (`
 Anteilscheine» (`/manage/share/canceled`) zeigen die filter- und sortierbare Spalte «Ausgeliehen» (`ja`/`nein`), die
 API liefert `borrowed`. Das Flag ist reine Information: Kündigung, Rückzahlung und Zahlungsdatei berücksichtigen es
 nicht. Nie erfasst bedeutet nicht ausgeliehen.
+
+### Mitgliedschaftsjahre
+
+Die Liste «Aktive Anteilscheine» (`/manage/share`) zeigt nach «Kontakt», wie viele Jahre die Person bis heute Mitglied
+ist, gerundet auf eine Nachkommastelle (z. B. `4.8`). Gezählt wird ab dem Aktivierungsdatum der aktiven Mitgliedschaft,
+auch wenn sie schon gekündigt ist; frühere, beendete Mitgliedschaften zählen nicht. Ohne aktive Mitgliedschaft bleibt
+die Zelle leer. Stimmt ein Wert nicht, wird das Datum im Admin an der Mitgliedschaft korrigiert.
 
 ### Beobachtete E-Mail-Adressen
 

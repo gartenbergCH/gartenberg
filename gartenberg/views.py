@@ -5,6 +5,7 @@ Für die Koordination der Ernteverteilung (Abpacken, Leitung Abpacken, Verteilfa
 der Setzlingsfahrten braucht es den Überblick über mehrere Einsätze hinweg — ohne ihn
 werden diese Angaben parallel in Excel geführt.
 """
+from django.db.models import OuterRef, Subquery
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -16,6 +17,7 @@ from import_export.fields import Field
 from import_export.formats.base_formats import CSV
 
 from juntagrico.entity.jobs import ActivityArea, Job, JobType
+from juntagrico.entity.membership import Membership
 from juntagrico.entity.subs import Subscription
 from juntagrico.util.auth import MultiplePermissionsRequiredMixin
 from juntagrico.util.string import int_array_decompress
@@ -194,7 +196,7 @@ class SubscriptionExportView(MultiplePermissionsRequiredMixin, View):
         return response
 
 
-# --- Anteilschein-Listen mit Spalte «Ausgeliehen» ----------------------
+# --- Anteilschein-Listen mit Spalten «Ausgeliehen» und «Mitgliedschaftsjahre» ---
 
 class ShareLoanListMixin:
     """Lädt das Flag «Ausgeliehen» mit, damit die Spalte keine Abfrage pro Zeile auslöst."""
@@ -206,7 +208,12 @@ class ShareLoanListMixin:
 
 
 class ActiveSharesView(ShareLoanListMixin, ShareView):
-    pass
+    """Liefert zusätzlich, seit wann die Person Mitglied ist (Spalte «Mitgliedschaftsjahre»)."""
+    def get_queryset(self):
+        # Unterabfrage statt Join: Beendete Mitgliedschaften würden sonst Zeilen verdoppeln
+        active_membership = Membership.objects.active().filter(account=OuterRef('member'))
+        return super().get_queryset().annotate(
+            membership_since=Subquery(active_membership.values('activation_date')[:1]))
 
 
 class CanceledSharesView(ShareLoanListMixin, ShareCanceledView):

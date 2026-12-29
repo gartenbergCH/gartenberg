@@ -23,7 +23,7 @@ def is_borrowed(share):
 
 
 @override_settings(STORAGES=STORAGES)
-class ShareLoanTestBase(TestCase):
+class ShareTestBase(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.member = make_member('Helen', 'helen@e2e-test.local')
@@ -39,13 +39,24 @@ class ShareLoanTestBase(TestCase):
 
     def share(self, borrowed=None, **kwargs):
         """`borrowed=None`: Flag nie erfasst (kein Datensatz)."""
-        share = Share.objects.create(member=self.member, **{'paid_date': TODAY - 10 * DAY, **kwargs})
+        share = Share.objects.create(**{'member': self.member, 'paid_date': TODAY - 10 * DAY, **kwargs})
         if borrowed is not None:
             ShareLoan.objects.create(share=share, borrowed=borrowed)
         return share
 
+    def table(self, name, *args):
+        response = self.client.get(reverse(name, args=args))
+        self.assertEqual(response.status_code, 200)
+        table = re.search(r'<table id="filter-table".*?</table>', response.content.decode(), re.S)[0]
+        return [re.search(rf'<{part}>.*?</{part}>', table, re.S)[0] for part in ('thead', 'tfoot', 'tbody')]
 
-class ShareLoanAdminTest(ShareLoanTestBase):
+    @staticmethod
+    def query_count(queries):
+        # juntagrico prüft in jeder Mitgliederzeile, ob die Person imitieren darf; das hängt nicht an der Spalte
+        return len([q for q in queries if 'impersonators' not in q['sql']])
+
+
+class ShareLoanAdminTest(ShareTestBase):
     def url(self, share):
         return reverse('admin:juntagrico_share_change', args=[share.pk])
 
@@ -118,15 +129,9 @@ class ShareLoanAdminTest(ShareLoanTestBase):
         self.assertFalse(ShareLoan.objects.exists())
 
 
-class ShareLoanListTest(ShareLoanTestBase):
+class ShareLoanListTest(ShareTestBase):
     CANCELLED = {'cancelled_date': TODAY - 2 * DAY, 'termination_date': TODAY - DAY}
     LISTS = {'manage-share': {}, 'manage-share-canceled': CANCELLED}
-
-    def table(self, name, *args):
-        response = self.client.get(reverse(name, args=args))
-        self.assertEqual(response.status_code, 200)
-        table = re.search(r'<table id="filter-table".*?</table>', response.content.decode(), re.S)[0]
-        return [re.search(rf'<{part}>.*?</{part}>', table, re.S)[0] for part in ('thead', 'tfoot', 'tbody')]
 
     def test_spalte_mit_ja_und_nein(self):
         self.login('change_share')
@@ -165,11 +170,6 @@ class ShareLoanListTest(ShareLoanTestBase):
                 head, _, body = self.table(name, *args)
                 self.assertIn('<td', body)
                 self.assertNotIn('Ausgeliehen', head)
-
-    @staticmethod
-    def query_count(queries):
-        # juntagrico prüft in jeder Mitgliederzeile, ob die Person imitieren darf; das hängt nicht an der Spalte
-        return len([q for q in queries if 'impersonators' not in q['sql']])
 
     def test_spalte_ohne_abfrage_pro_zeile(self):
         self.login('change_share')
