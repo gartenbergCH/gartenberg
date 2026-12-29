@@ -561,3 +561,16 @@ page.wait_for_load_state("networkidle")
 - **JS-Helfer `timed_text_class_change`** hat neu die Signatur `(button, dt, node, text, class)` und wird in
   `action` aufgerufen. Eine eigene DataTables-Schaltfläche mit der alten Signatur wirft beim Init, worauf
   die **ganze** Button-Leiste (auch die juntagrico-Buttons) fehlt.
+
+---
+
+## `wait_for_url("**/")` trifft auch die Login-Seite
+
+Das Muster passt auf jede Adresse mit Schrägstrich am Ende, also auch auf `/accounts/login/`. Eine gescheiterte oder noch
+laufende Anmeldung bleibt so unbemerkt; erst der nächste Test landet auf der Login-Seite.
+
+**Fix:** Darauf warten, dass die Login-Seite verlassen ist:
+
+```python
+page.wait_for_url(lambda url: "/accounts/login/" not in url)
+```

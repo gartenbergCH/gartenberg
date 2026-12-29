@@ -102,7 +102,7 @@ def admin_context(playwright: Playwright) -> BrowserContext:
     page.locator("#username").fill(ADMIN_EMAIL)
     page.locator("#password").fill(ADMIN_PASSWORD)
     page.get_by_role("button", name="Anmelden").click()
-    page.wait_for_url("**/")
+    page.wait_for_url(lambda url: "/accounts/login/" not in url)  # "**/" träfe auch die Login-Seite
     page.close()
     yield context
     context.close()
@@ -202,7 +202,7 @@ def member_context(playwright: Playwright) -> BrowserContext:
     page.locator("#username").fill(MEMBER_EMAIL)
     page.locator("#password").fill(password)
     page.get_by_role("button", name="Anmelden").click()
-    page.wait_for_url("**/")
+    page.wait_for_url(lambda url: "/accounts/login/" not in url)  # "**/" träfe auch die Login-Seite
     page.close()
 
     yield context
