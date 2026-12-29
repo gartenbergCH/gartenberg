@@ -1,0 +1,17 @@
+{% if perms.gartenberg.view_key_figures %}
+    {% with name=request.resolver_match.url_name|default:'' %}
+        <li class="nav-item">
+            <a class="nav-link{% if 'key-figures' not in name %} collapsed{% endif %}" data-toggle="collapse" href="#keyfigures">
+                <i class="bi bi-caret-down turn"></i>
+                Kennzahlen
+            </a>
+            <div class="collapse{% if 'key-figures' in name %} show{% endif %}" id="keyfigures">
+                <ul class="nav flex-column subadmin-menu">
+                    <li class="nav-item"><a class="nav-link" href="{% url 'key-figures-yearly' %}">Jahreskennzahlen</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'key-figures-subscriptions' %}">Aboverlauf</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'key-figures-shares' %}">Anteilscheinverlauf</a></li>
+                </ul>
+            </div>
+        </li>
+    {% endwith %}
+{% endif %}

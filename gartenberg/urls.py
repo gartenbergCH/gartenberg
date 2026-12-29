@@ -17,6 +17,7 @@ from django.contrib import admin
 
 from gartenberg.api import api
 from gartenberg.catch_up import CatchUpView
+from gartenberg.key_figures.views import ShareHistoryView, SubscriptionHistoryView, YearlyKeyFiguresView
 from gartenberg.views import (
     ActiveSharesView, CanceledSharesView, SubscriptionExportView, job_participants, email_write,
     email_count_recipients,
@@ -38,6 +39,10 @@ urlpatterns = [
     # Rundmail mit Empfängerauswahl nach Abokategorie; überschreibt juntagrico
     path('email/write/', email_write, name='email-write'),
     path('email/write/recipients/count', email_count_recipients, name='gartenberg-email-count-recipients'),
+    # Kennzahlen; «key-figures» im Namen klappt das Untermenü auf
+    path('manage/key-figures/yearly', YearlyKeyFiguresView.as_view(), name='key-figures-yearly'),
+    path('manage/key-figures/subscriptions', SubscriptionHistoryView.as_view(), name='key-figures-subscriptions'),
+    path('manage/key-figures/shares', ShareHistoryView.as_view(), name='key-figures-shares'),
     re_path(r'^', include('juntagrico.urls')),
     re_path(r'^impersonate/', include('impersonate.urls')),
     re_path(r'', include('juntagrico_assignment_request.urls')),

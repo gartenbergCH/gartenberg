@@ -574,3 +574,10 @@ laufende Anmeldung bleibt so unbemerkt; erst der nächste Test landet auf der Lo
 ```python
 page.wait_for_url(lambda url: "/accounts/login/" not in url)
 ```
+
+---
+
+## Diagramme: gezeichnetes Ergebnis prüfen, nicht die Optionen
+
+Chart.js ignoriert unbekannte Optionen stillschweigend; die Seite lädt fehlerfrei und zeichnet trotzdem falsch. Deshalb
+über `Chart.getChart(canvas)` Achsen, Lage der Punkte und Segmente auslesen (`e2e/pages/admin_key_figures_page.py`).

@@ -15,6 +15,7 @@ Angepasste Seiten
 * signup.html -> Hinweis auf Probekorb
 * createsubscription -> select_start_date.html -> Hinweis auf sofort möglichen Start
 * menu/admin/assignments.html -> Menüpunkt «Nachholen» (siehe unten)
+* menu/admin/key_figures.html -> Menüpunkt «Kennzahlen» (siehe unten)
 * manage/subscription/show.html -> Button «Export als CSV» (siehe unten)
 * manage/share/show.html, manage/share/canceled.html -> Spalte «Ausgeliehen» (siehe unten)
 * manage/share/show.html -> Spalte «Mitgliedschaftsjahre» (siehe unten)
@@ -38,6 +39,23 @@ Jahr seines Deaktivierungsdatums; ohne dieses Datum zählt er ab der Aktivierung
 
 Eintragen lassen sich Nachholeinsätze auf derselben Seite für das aktuelle und das nächste Jahr (Recht «Abo Bestandteil
 hinzufügen»). Ändern und Löschen geht in der Datenverwaltung beim Abo. Umgesetzt in `gartenberg/catch_up.py`.
+
+### Kennzahlen
+
+«Kennzahlen» im Adminmenü zeigt «Jahreskennzahlen», «Aboverlauf» und «Anteilscheinverlauf» (`/manage/key-figures/…`).
+Nötig ist die Berechtigung «Kennzahlen ansehen» (`gartenberg.view_key_figures`), zuweisbar in der Datenverwaltung.
+
+Alle Werte werden bei jedem Aufruf aus den aktuellen Daten berechnet, gespeichert wird nichts. Korrekturen an alten Daten
+ändern deshalb auch vergangene Jahre. Umgesetzt in `gartenberg/key_figures/`, die Zählregeln stehen in den
+Spezifikationen `key-figures-yearly` und `key-figures-history` unter `openspec/`.
+
+* **Preisänderung:** Juntagrico kennt nur den aktuellen Preis eines Abo-Typs. Bei jeder Änderung den bisherigen Preis in
+  `FORMER_SUBSCRIPTION_PRICES` (`settings.py`) ergänzen, mit dem letzten Jahr, in dem er galt. Sonst ändert sich der
+  Aboumsatz vergangener Jahre.
+* **Umbenennung:** Korbgrössen und Kategorien werden am Namen erkannt (`BASKET_SIZES`, `VEGETABLE_CATEGORY_NAME`,
+  `FARM_PRODUCT_CATEGORY_NAME`). Fehlt einer in der Datenverwaltung, weisen die Jahreskennzahlen darauf hin.
+* **Chart.js:** Die Datei liegt im Repo, die Version steht in `package.json` und wird von Dependabot gepflegt.
+  `.github/workflows/dependabot-assets.yml` zieht die Datei im selben PR nach. Von Hand: `tooling/docker.sh assets`.
 
 ### Ausgeliehene Anteilscheine
 

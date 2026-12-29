@@ -1,0 +1,8 @@
+{
+  "name": "gartenberg-assets",
+  "description": "Nur zur Versionspflege durch Dependabot, siehe tooling/sync_assets.py. Node wird nicht gebraucht.",
+  "private": true,
+  "dependencies": {
+    "chart.js": "4.6.4"
+  }
+}

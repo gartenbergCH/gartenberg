@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block body_extra_classes %}wide-layout{% endblock %}
+
+{% block scripts %}
+    <script src="{% static 'gartenberg/external/chart.js/chart.umd.min.js' %}"></script>
+    <script src="{% static 'gartenberg/js/key_figures.js' %}"></script>
+{% endblock %}

@@ -30,6 +30,7 @@ Available commands:
 - `tooling/docker.sh lint [args]`     — Ruff-Prüfung (`ruff.toml`, Regeln E/F/B wie juntagrico); `--fix` für automatische Korrekturen; läuft auch in der GitHub-Pipeline
 - `tooling/docker.sh manage ...`      — arbitrary Django management command
 - `tooling/docker.sh python|pip|ruff|bash ...` — Befehl im venv des Projekts
+- `tooling/docker.sh assets [--check]` — Chart.js in der Version aus `package-lock.json` holen bzw. nur vergleichen; `--check` läuft auch in der GitHub-Pipeline
 - `tooling/docker.sh runserver [port]` — Entwicklungsserver (DEBUG) mit eigener SQLite-DB; vorher einmal `manage migrate`
 - `tooling/docker.sh install`         — Abhängigkeiten im venv neu installieren
 - `tooling/docker.sh e2e`             — Playwright-E2E-Tests im eigenen Compose-Stack ausführen

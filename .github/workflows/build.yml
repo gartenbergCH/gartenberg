@@ -2,6 +2,8 @@ name: Build
 
 on:
   push:
+  # Gestartet von dependabot-assets.yml: dessen Commit löst selbst keinen Lauf aus
+  workflow_dispatch:
   schedule:
     - cron: '0 20 1 * *'
 
@@ -28,6 +30,8 @@ jobs:
         pip install -r requirements.txt -r requirements-dev.txt
     - name: Lint with ruff
       run: ruff check .
+    - name: Check bundled assets against package-lock.json
+      run: python tooling/sync_assets.py --check
     - name: Run tests
       env:
         JUNTAGRICO_SECRET_KEY: dummy

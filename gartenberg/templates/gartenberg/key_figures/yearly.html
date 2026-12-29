@@ -1,0 +1,70 @@
+{% extends "gartenberg/key_figures/base.html" %}
+
+{% block page_title %}
+    <h3>Jahreskennzahlen</h3>
+{% endblock %}
+
+{% block content %}
+    {% if missing_names %}
+        <div class="alert alert-warning" id="key-figures-missing">
+            In der Datenverwaltung fehlt: {{ missing_names|join:", " }}. Wurde ein Name geändert, muss er auch in den
+            Einstellungen (<code>settings.py</code>) angepasst werden. Bis dahin sind die davon abhängigen Werte falsch.
+        </div>
+    {% endif %}
+    {% if charts %}
+        <p>
+            Stichtag ist jeweils der 31.12. Die Werte für {{ today.year }} sind ein Zwischenstand per
+            {{ today|date:"d.m.Y" }} und noch nicht mit ganzen Jahren vergleichbar. Alle Werte stammen aus den aktuellen
+            Daten; Korrekturen wirken auch auf vergangene Jahre.
+        </p>
+        <div class="row">
+            {% for chart in charts %}
+                <div class="col-xl-6 mb-4">
+                    <section class="card h-100 key-figure" data-chart="{{ chart.id }}">
+                        <div class="card-body">
+                            <h5 class="card-title">{{ chart.title }}{% if chart.percent %} <small class="text-muted">in Prozent</small>{% endif %}</h5>
+                            {% if chart.description %}
+                                <p class="small text-muted">{{ chart.description }}</p>
+                            {% else %}
+                                <details class="small text-muted mb-3">
+                                    <summary>Was wird gezählt?</summary>
+                                    <dl class="mb-0 mt-2">
+                                        {% for series in chart.series %}
+                                            <dt>{{ series.label }}</dt>
+                                            <dd>{{ series.description }}</dd>
+                                        {% endfor %}
+                                    </dl>
+                                </details>
+                            {% endif %}
+                            <div class="key-figure-canvas{% if chart.series|length > 4 %} key-figure-canvas-large{% endif %}"><canvas id="{{ chart.id }}" role="img" aria-label="Diagramm {{ chart.title }}, Werte in der Tabelle darunter"></canvas></div>
+                            <div class="table-responsive">
+                                <table class="table table-sm mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Jahr</th>
+                                            {% for year in chart.labels %}
+                                                <th class="text-right">{{ year }}{% if forloop.last and chart.provisional %}*{% endif %}</th>
+                                            {% endfor %}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for series in chart.series %}
+                                            <tr>
+                                                <th>{{ series.label }}</th>
+                                                {% for text in series.texts %}<td class="text-right text-nowrap">{{ text }}</td>{% endfor %}
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% if chart.provisional %}<small class="text-muted">* Zwischenstand per {{ today|date:"d.m.Y" }}</small>{% endif %}
+                        </div>
+                    </section>
+                </div>
+            {% endfor %}
+        </div>
+        {{ charts|json_script:"key-figures-data" }}
+    {% else %}
+        <p id="key-figures-empty">Es gibt noch keine aktivierten Abos und keine bezahlten Anteilscheine.</p>
+    {% endif %}
+{% endblock %}

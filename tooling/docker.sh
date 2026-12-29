@@ -79,6 +79,12 @@ case "$CMD" in
     shift
     py_run ruff check "$@"
     ;;
+  assets)
+    # Chart.js in der Version aus package-lock.json holen; mit --check nur vergleichen
+    ensure_deps
+    shift
+    py_run python tooling/sync_assets.py "$@"
+    ;;
   runserver)
     # Entwicklungsserver mit DEBUG auf http://localhost:<port> (Standard 8000), eigene SQLite-DB
     # (Standard für alle Kommandos: /data/gartenberg.db = .docker-cache/data, getrennt von `demo`).
@@ -184,7 +190,7 @@ case "$CMD" in
     docker compose down
     ;;
   *)
-    echo "Usage: $0 {test|manage <django-command> [args...]|install|python|pip|ruff|bash|lint|runserver [port]|e2e|ref-src|demo|demo-stop|dump-download|dump-up|dump-stop}"
+    echo "Usage: $0 {test|manage <django-command> [args...]|install|python|pip|ruff|bash|lint|assets [--check]|runserver [port]|e2e|ref-src|demo|demo-stop|dump-download|dump-up|dump-stop}"
     echo ""
     echo "Examples:"
     echo "  $0 test"

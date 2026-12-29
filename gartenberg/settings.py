@@ -284,6 +284,17 @@ SUB_OVERVIEW_FORMAT = {
 # Name des Abo-Pakets, dessen Bestandteile je einen nachzuholenden Arbeitseinsatz bedeuten (siehe gartenberg/catch_up.py)
 CATCH_UP_BUNDLE_NAME = 'Einsatz nachholen'
 
+# Kennzahlen (siehe gartenberg/key_figures): Namen der Abokategorien und der Korbgrössen in der Datenverwaltung, die
+# Korbgrössen mit ihrem Ernteanteil. Wird dort ein Name geändert, weist die Seite «Jahreskennzahlen» darauf hin.
+VEGETABLE_CATEGORY_NAME = 'Gemüse'
+FARM_PRODUCT_CATEGORY_NAME = 'Hofprodukte'
+BASKET_SIZES = {'Ganz': '1', 'Halb': '0.5', 'Mini Korb': '0.25'}
+# Frühere Preise je Abo-Typ; Schlüssel ist das letzte Jahr, in dem sie galten. Bei jeder Preisänderung die bisherigen
+# Preise ergänzen, sonst ändert sich der Aboumsatz vergangener Jahre: juntagrico kennt nur den aktuellen Preis.
+FORMER_SUBSCRIPTION_PRICES = {
+    2023: {'Ganz': 1400, 'Halb': 900},
+}
+
 BUSINESS_REGULATIONS = 'https://gartenberg.ch/wp-content/uploads/2024/06/2024_03_21_betriebsreglement-1.pdf'
 BYLAWS = 'https://gartenberg.ch/wp-content/uploads/2023/02/statuten.pdf'
 FAQ_DOC = 'https://gartenberg.ch/faq'

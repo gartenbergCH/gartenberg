@@ -29,3 +29,18 @@
 #job-participants-table > tbody > tr > td:nth-child(5) {
     white-space: nowrap;
 }
+
+/* Kennzahlen: Chart.js füllt mit maintainAspectRatio=false die Höhe des umgebenden Elements */
+.key-figure-canvas {
+    position: relative;
+    height: 240px;
+    margin-bottom: 1rem;
+}
+
+.key-figure-canvas-large {
+    height: 380px;
+}
+
+.key-figure-history {
+    max-width: 24rem;
+}

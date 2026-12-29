@@ -173,6 +173,18 @@ class DepotChange(models.Model):
         return self.WITHDRAWN if self.withdrawn_at else self.PENDING
 
 
+class KeyFigures(models.Model):
+    """Träger der Berechtigung für die Kennzahlen, ohne Datensätze (wie `JuntagricoPGRoles` in juntagrico-pg).
+
+    Bewusst nicht `managed = False`: Ohne Tabelle bricht `dumpdata` ab.
+    """
+    class Meta:
+        default_permissions = ()
+        permissions = [('view_key_figures', 'Kennzahlen ansehen')]
+        verbose_name = 'Kennzahlen'
+        verbose_name_plural = 'Kennzahlen'
+
+
 class ApiToken(models.Model):
     """Festes Bearer-Token für die API (genau ein Datensatz, wird nach `migrate` automatisch angelegt)."""
     token = models.CharField(max_length=100, unique=True)

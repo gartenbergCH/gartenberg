@@ -1,0 +1,43 @@
+name: Dependabot assets
+
+# Dependabot hebt bei npm-Paketen nur die Version in package.json und package-lock.json an. Dieser Workflow holt die
+# dazugehörige Datei (tooling/sync_assets.py) und committet sie in den PR. Vorher ist "build" wegen des Vergleichs rot.
+#
+# Ein Push mit GITHUB_TOKEN löst keine Workflows aus, deshalb wird das Build-Workflow auf dem Branch eigens gestartet.
+# Auto-Merge für Patch und Minor (dependabot-automerge.yml) greift, sobald die Checks auf dem neuen Commit grün sind.
+
+on:
+  pull_request:
+    paths:
+      - package-lock.json
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ github.event.pull_request.head.ref }}
+    - name: Sync bundled assets
+      run: python3 tooling/sync_assets.py
+    - name: Commit and start build
+      env:
+        BRANCH: ${{ github.event.pull_request.head.ref }}
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        git add gartenberg/static/gartenberg/external
+        if git diff --cached --quiet; then
+          echo "Dateien sind bereits aktuell"
+          exit 0
+        fi
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git commit -m "build(deps): Browser-Dateien an package-lock.json angleichen"
+        git push origin "HEAD:$BRANCH"
+        gh workflow run build.yml --ref "$BRANCH"

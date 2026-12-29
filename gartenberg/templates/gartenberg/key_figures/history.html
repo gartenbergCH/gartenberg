@@ -1,0 +1,44 @@
+{% extends "gartenberg/key_figures/base.html" %}
+
+{% block page_title %}
+    <h3>{{ title }}</h3>
+{% endblock %}
+
+{% block content %}
+    {% if chart %}
+        {% if invalid_period %}
+            <div class="alert alert-warning" id="key-figures-invalid-period">
+                Der gewählte Zeitraum ist ungültig oder enthält keine Daten. Angezeigt werden die letzten 30 Tage.
+            </div>
+        {% endif %}
+        <div class="btn-group mb-3" id="key-figures-presets">
+            {% for preset in presets %}
+                <a class="btn btn-outline-success{% if preset.active %} active{% endif %}"{% if preset.active %} aria-current="true"{% endif %} href="?start={{ preset.start|date:'Y-m-d' }}&amp;end={{ preset.end|date:'Y-m-d' }}">{{ preset.label }}</a>
+            {% endfor %}
+        </div>
+        <form method="get" class="form-inline mb-3" id="key-figures-period">
+            <label class="mr-2" for="period-start">Von</label>
+            <input class="form-control mr-3" type="date" name="start" id="period-start" value="{{ start|date:'Y-m-d' }}" min="{{ first_day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}">
+            <label class="mr-2" for="period-end">Bis</label>
+            <input class="form-control mr-3" type="date" name="end" id="period-end" value="{{ end|date:'Y-m-d' }}" min="{{ first_day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}">
+            <button type="submit" class="btn btn-success">Anzeigen</button>
+        </form>
+        <p class="text-muted" id="key-figures-resolution">
+            {{ resolution }}, {{ rows|length }} {{ rows|length|pluralize:"Wert,Werte" }}. Daten gibt es seit {{ since_text }} am {{ first_day|date:"d.m.Y" }}.
+        </p>
+        <div class="key-figure" data-chart="{{ chart.id }}">
+            <div class="key-figure-canvas key-figure-canvas-large mb-4"><canvas id="{{ chart.id }}" role="img" aria-label="Diagramm {{ chart.title }}, Werte in der Tabelle darunter"></canvas></div>
+            <table class="table table-sm key-figure-history">
+                <thead><tr><th>Datum</th><th class="text-right">{{ chart.title }}</th></tr></thead>
+                <tbody>
+                    {% for day, value in rows %}
+                        <tr><td>{{ day }}</td><td class="text-right">{{ value }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {{ chart|json_script:"key-figures-data" }}
+    {% else %}
+        <p id="key-figures-empty">Es gibt noch keine Daten für diesen Verlauf.</p>
+    {% endif %}
+{% endblock %}

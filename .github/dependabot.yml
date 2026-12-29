@@ -29,3 +29,12 @@ updates:
     open-pull-requests-limit: 10
     reviewers:
       - "patrickuhlmann"
+
+  # Chart.js (package.json); die Datei im Repo zieht .github/workflows/dependabot-assets.yml nach.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    reviewers:
+      - "patrickuhlmann"
