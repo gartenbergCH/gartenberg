@@ -1,0 +1,8 @@
+# Fordert Reviews für die Dateien an, die Dependabot aktualisiert (siehe dependabot.yml).
+# Auto-Merge wartet nicht darauf, solange das Ruleset von main keine Code-Owner-Review verlangt.
+/requirements.txt       @patrickuhlmann
+/e2e/requirements.txt   @patrickuhlmann
+/Dockerfile*            @patrickuhlmann
+/.github/workflows/     @patrickuhlmann
+/package.json           @patrickuhlmann
+/package-lock.json      @patrickuhlmann

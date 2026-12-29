@@ -1,3 +1,4 @@
+# Wer Reviews erhält, steht in .github/CODEOWNERS; die Option «reviewers» hat GitHub 2025 entfernt.
 version: 2
 updates:
   # Python deps: app (/requirements.txt) and E2E suite (/e2e/requirements.txt).
@@ -8,8 +9,6 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
-    reviewers:
-      - "patrickuhlmann"
 
   # Base image of the app's Dockerfiles. Dependabot matches any filename containing
   # "dockerfile" (case-insensitive), so this also covers DockerfileTestsystem.
@@ -18,8 +17,6 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
-    reviewers:
-      - "patrickuhlmann"
 
   # GitHub Actions used in .github/workflows/*.yml.
   - package-ecosystem: "github-actions"
@@ -27,8 +24,6 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
-    reviewers:
-      - "patrickuhlmann"
 
   # Chart.js (package.json); die Datei im Repo zieht .github/workflows/dependabot-assets.yml nach.
   - package-ecosystem: "npm"
@@ -36,5 +31,3 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
-    reviewers:
-      - "patrickuhlmann"
