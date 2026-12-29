@@ -37,6 +37,7 @@ services:
     environment:
       - BASE_URL=http://juntagrico:8000
       - MAILHOG_URL=http://mailhog:8025
+      - TZ=Europe/Zurich  # wie die Anwendung, sonst weicht «heute» nach Mitternacht ab
     command: >
       bash -c "pip install -r requirements.txt --quiet &&
                python -c 'import importlib.metadata as m; print(\"playwright\", m.version(\"playwright\"))' &&

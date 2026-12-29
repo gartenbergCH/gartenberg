@@ -370,6 +370,24 @@ class ChartsTest(SimpleTestCase):
         self.assertTrue(all(c['provisional'] for c in charts.values()))
         self.assertEqual(len(charts['Aboveränderungen']['series']), 3)
 
+    def test_new_farm_product_is_zero_in_earlier_years(self):
+        farm = Farm()
+        farm.part(1, 'Dinkel', '1.1.2025', category='Hofprodukte', bundle='Mehl')
+        farm.part(1, 'Roggen', '1.1.2026', category='Hofprodukte', bundle='Mehl')
+        farm.subscription(('Halb', '1.1.2025', None))
+        chart = self.charts(farm)['Hofprodukte: Mehl']
+        self.assertEqual(chart['labels'], [2025, 2026, 2027])
+        self.assertEqual({s['label']: s['values'] for s in chart['series']}, {'Dinkel': [1, 1, 1], 'Roggen': [0, 1, 1]})
+
+    def test_year_without_ended_trial_is_a_gap(self):
+        farm = Farm()
+        for year in (2024, 2026):
+            farm.subscription(('Halb Probekorb', f'1.1.{year}', f'31.3.{year}'), ('Halb', f'1.4.{year}', None))
+        chart = self.charts(farm)['Verlängerte Probeabos']
+        self.assertEqual(chart['labels'], [2024, 2025, 2026, 2027])
+        self.assertEqual(chart['series'][0]['values'], [100, None, 100, None])
+        self.assertEqual(chart['series'][0]['texts'], ['100%', '–', '100%', '–'])
+
     def test_every_figure_is_described(self):
         farm = Farm()
         farm.subscription(('Halb', '1.1.2026', None))
