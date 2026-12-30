@@ -120,7 +120,7 @@ Verwaltet sind die vier hinterlegten Ziellisten, nicht «Interessierte (manuell)
 - [Abgleich löscht wegen eines Fehlers zu viel] → Vorschau vor der Aktivierung, vollständiges Lesen vor der ersten Änderung, Abbruch ohne Hauptbezüger, Ablauf und Bericht mit jeder Löschung. Ein gelöschter Kontakt lässt sich neu anlegen, sein Verlauf bei Brevo nicht.
 - [Gelöschter Kontakt ohne Mitglied ist im Protokoll nur mit der Brevo-Id genannt, die es danach nicht mehr gibt] → Name und E-Mail-Adresse stehen im Änderungsbericht per Mail. Deshalb muss die Berechtigung vor dem Aktivieren jemandem zugewiesen sein.
 - [Mitglied ändert seine E-Mail-Adresse] → alter Kontakt gelöscht, neuer angelegt, wie bisher. Eine Blockierung der alten Adresse gilt für die neue nicht.
-- [Brevo blockiert unbekannte IP-Adressen] → bei den Kontoeinstellungen «Authorized IPs» prüfen; ein Abweisen meldet die Fehlermail.
+- [Brevo blockiert unbekannte IP-Adressen] → beim Konto Irene eingeschaltet, das Konto GartenBerg nahm Anfragen von einer beliebigen Adresse an. Ein Abweisen meldet die Fehlermail mit `401 unauthorized`, gleich wie ein falscher Schlüssel. Zieht das Hosting um, ändert sich die Adresse.
 - [Dashboard und juntagrico gleichen beide ab] → gleiche Sollbestände, darum verträglich, aber das Dashboard löscht weiterhin beim Listenwechsel. Es soll noch am selben Tag abgeschaltet werden.
 - [Bericht lässt sich nicht versenden] → Lauf gilt als fehlgeschlagen, die Änderungen stehen mit Ids im Ablauf.
 - [Deployment beendet einen von Hand gestarteten Lauf] → Lauf steht auf «läuft», ein neuer ist nach spätestens einer Stunde möglich; der Abgleich holt den Rest nach.
@@ -128,11 +128,14 @@ Verwaltet sind die vier hinterlegten Ziellisten, nicht «Interessierte (manuell)
 
 ## Migration Plan
 
-1. Bei Brevo in beiden Konten die Einstellung zu unbekannten IP-Adressen prüfen.
+Zuerst wird nur das Konto GartenBerg umgestellt. Irene folgt, sobald die IP-Freigabe geklärt ist (Schritt 7); bis dahin gleicht das Dashboard dieses Konto weiterhin ab.
+
+1. Bei Brevo im Konto GartenBerg prüfen, dass unbekannte IP-Adressen nicht blockiert werden.
 2. Deployment mit Migrationen. Ohne Schlüssel und Einstellungen geschieht nichts.
-3. Konten (inaktiv, `delete_unlisted` nur bei GartenBerg) und geschützte Adressen aus dem Dashboard übernehmen, danach die Umgebungsvariablen setzen und die App neu starten. Patrick «Aufgabenläufe ansehen», «Aufgaben starten» und «Kontaktsync ansehen und Meldungen erhalten» zuweisen, die letzte auch weiteren zuständigen Personen.
+3. Konto GartenBerg (inaktiv, mit `delete_unlisted`) und geschützte Adressen aus dem Dashboard übernehmen, danach `BREVO_API_KEY_GARTENBERG` setzen und die App neu starten. Für Irene weder Konto noch Schlüssel erfassen: Ein Schlüssel ohne Konto lässt jeden Lauf fehlschlagen, ein Konto ohne Freigabe jede Vorschau. Patrick «Aufgabenläufe ansehen», «Aufgaben starten» und «Kontaktsync ansehen und Meldungen erhalten» zuweisen, die letzte auch weiteren zuständigen Personen.
 4. Im Dashboard «Brevo: Synchronisation» von Hand starten, gleich danach hier die Vorschau. Jede Änderung klären und wiederholen, bis nur noch begründete bleiben.
-5. Im Dashboard «Brevo: Synchronisation» und den Teilschritt «Brevo: Blockierte Kontakte melden» abschalten, hier die Konten aktivieren und den Abgleich einmal von Hand starten. Erwartet ist ein Lauf ohne Änderungen.
+5. Im Dashboard den Teilschritt «Brevo: Blockierte Kontakte melden» und aus «Brevo: Synchronisation» alle Teilschritte ausser «Verteilerlisten aktualisieren (Irene)» entfernen. Einzeln abschalten lassen sie sich dort nicht, es braucht eine Codeänderung; den ganzen Job abzuschalten hielte auch Irene an. Danach hier das Konto GartenBerg aktivieren und den Abgleich einmal von Hand starten. Erwartet ist ein Lauf ohne Änderungen.
 6. Am nächsten Morgen Protokoll, Ablauf und Mails prüfen.
+7. Irene: beim Betreiber des Hostings (`host1.juntagrico.org`) die ausgehende IP-Adresse erfragen und ob sie fest ist, sie im Konto Irene freigeben. Danach Konto (inaktiv, ohne `delete_unlisted`) und Schlüssel erfassen, Schritt 4 für Irene wiederholen, die Synchronisation im Dashboard ganz abschalten und das Konto aktivieren.
 
 Rückbau: Konten auf inaktiv setzen und die Aufgaben im Dashboard wieder einschalten.

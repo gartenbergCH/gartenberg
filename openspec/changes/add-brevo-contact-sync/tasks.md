@@ -42,9 +42,10 @@
 - [x] 6.1 `tooling/docker.sh test`, `tooling/docker.sh lint` und `tooling/docker.sh e2e` ausführen. Prüfung: alle grün, E2E-Laufzeit unter 4 Minuten
 - [x] 6.2 Annahmen zu Brevo mit einem eigenen Testkontakt und zwei Testlisten prüfen, nach Freigabe durch Patrick und mit dem Schlüssel aus dessen Umgebung: Ein blockierter Kontakt wechselt per `PUT` die Liste und erhält einen neuen Namen. Prüfung: Er bleibt blockiert, nicht gesendete Felder sind unverändert; danach Kontakt und Listen löschen
 - [x] 6.3 Sollbestände mit dem Dashboard vergleichen: in `tooling/docker.sh dump-up` die vier SQL-Abfragen aus `JdbcKontaktRepository` und `JdbcAboRepository` und `targets.py` auf demselben Dump ausführen, nur lesend, mit einem Skript ausserhalb des Repos. Prüfung: je Liste dieselben Personen mit gleichem Namen; jede Abweichung ist begründet
-- [ ] 6.4 Vorschau mit aktuellem Produktionsdump lokal gegen das echte Brevo ausführen (`BREVO_API_URL` gesetzt, Konten inaktiv), nach Freigabe durch Patrick und kurz nach einem Lauf des Dashboards. Prüfung: null Änderungen, oder jede ist begründet
+- [x] 6.4 Vorschau mit aktuellem Produktionsdump lokal gegen das echte Brevo ausführen, für das Konto GartenBerg (`BREVO_API_URL` gesetzt, Konto inaktiv; Irene folgt nach dem Deployment, siehe unten), nach Freigabe durch Patrick und kurz nach einem Lauf des Dashboards. Prüfung: null Änderungen, oder jede ist begründet
 
 ## Workflow follow-up
 
 - Einführung nach dem Migration Plan in design.md: Aktiviert wird erst, wenn die Vorschau in der Produktion nach einem Lauf des Dashboards keine unbegründete Änderung zeigt. Am Folgetag Protokoll, Ablauf und Mails prüfen.
-- Im Dashboard die Synchronisation, die Meldung und die Seite entfernen (Repository gartenberg-dashboard).
+- Irene nach dem Deployment (Entscheid Patrick vom 30.12.2026): Das Konto lässt nur freigegebene IP-Adressen zu, die Vorschau dagegen steht deshalb noch aus. Vorgehen in Schritt 7 des Migration Plans.
+- Im Dashboard die Synchronisation, die Meldung und die Seite entfernen (Repository gartenberg-dashboard), den Teilschritt für Irene erst nach dessen Umstellung.

@@ -157,6 +157,10 @@ einzigen Hauptbezüger, bleibt das Konto unverändert, und die Aufgabe schlägt 
   wird erst nach dem Aktivieren abgeglichen. Die API-Schlüssel stehen in den Umgebungsvariablen `BREVO_API_KEY_GARTENBERG` und
   `BREVO_API_KEY_IRENE`; die Datenverwaltung zeigt nur, ob sie gesetzt sind. Fehlt zu einem aktiven Konto der Schlüssel oder
   zu einem Schlüssel das Konto, schlägt die Aufgabe fehl.
+* **IP-Freigabe:** Brevo kann ein Konto auf freigegebene IP-Adressen beschränken, beim Konto Irene ist das eingeschaltet. Eine nicht
+  freigegebene Adresse und ein falscher Schlüssel sehen im Protokoll gleich aus (`401 unauthorized`), also beides prüfen. Freigeben
+  lässt sich die ausgehende Adresse des Hostings bei Brevo unter «Security» → «Authorised IPs»
+  (https://app.brevo.com/security/authorised_ips).
 * **Vorschau:** Sie zeigt bei den Aufgabenläufen für alle erfassten Konten, auch inaktive, was ein Lauf ändern würde. Vor dem
   Aktivieren und nach jeder Änderung der Einstellungen ausführen.
 * **Seite «Kontaktsync»** im Adminmenü (`/manage/contact-sync`): blockierte Kontakte des Kontos GartenBerg, die auf mindestens
