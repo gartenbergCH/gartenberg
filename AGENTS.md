@@ -55,6 +55,15 @@ For one-off scripts outside these commands (e.g. `docker run ... manage.py shell
 - Plain `docker run` (not through this wrapper) executes as root, so anything Django writes
   (`gartenberg.log`) lands root-owned in the repo and can't be `rm`'d without another container.
 
+## Migrationen
+
+- Erzeugen immer mit App-Namen: `tooling/docker.sh manage makemigrations gartenberg`. Ohne Namen schreibt Django auch
+  Migrationen für juntagrico-billing und -assignment-request ins venv.
+- Fehlende Migrationen meldet `gartenberg/tests/test_migrations.py` bei jedem Testlauf, `makemigrations --check` von Hand
+  ist nicht nötig (auch nicht als Prüfschritt in OpenSpec-Tasks).
+- Abweichungen in den beiden Paketen sind bekannt und harmlos: Sie betreffen nur übersetzte Feldbezeichnungen und
+  Hilfetexte, nicht das Datenbankschema. Nicht melden.
+
 ## Zuständigkeit: GartenBerg vs. juntagrico-Pakete
 
 Geändert wird in diesem Repo. juntagrico, juntagrico-billing, -assignment-request und -pg gehören anderen
