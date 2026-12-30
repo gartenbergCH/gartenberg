@@ -1,27 +1,18 @@
 import uuid
 from contextlib import contextmanager
-from urllib.parse import urlparse
 
 from playwright.sync_api import Page, Playwright
 
-from conftest import BASE_URL, shot
+from conftest import new_context, shot
 from pages.admin_subscription_page import AdminMemberPage
 from pages.config_page import ConfigPage
 from pages.wizard_page import SignupWizardPage
-
-_COOKIE_CONSENT = {
-    "name": "cookieconsent_status",
-    "value": "dismiss",
-    "domain": urlparse(BASE_URL).hostname,
-    "path": "/",
-}
 
 
 @contextmanager
 def _anon_page(playwright: Playwright) -> Page:
     browser = playwright.chromium.launch(headless=True)
-    context = browser.new_context(base_url=BASE_URL)
-    context.add_cookies([_COOKIE_CONSENT])
+    context = new_context(browser)
     page = context.new_page()
     try:
         yield page

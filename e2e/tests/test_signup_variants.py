@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from playwright.sync_api import Page, Playwright
 
 from conftest import (
-    BASE_URL, _COOKIE_CONSENT_COOKIE, extract_confirm_path, extract_password, shot, wait_for_email,
+    extract_confirm_path, extract_password, new_context, shot, wait_for_email,
 )
 from pages.wizard_page import SignupWizardPage
 
@@ -24,8 +24,7 @@ from pages.wizard_page import SignupWizardPage
 @contextmanager
 def _anon_page(playwright: Playwright) -> Page:
     browser = playwright.chromium.launch(headless=True)
-    context = browser.new_context(base_url=BASE_URL)
-    context.add_cookies([_COOKIE_CONSENT_COOKIE])
+    context = new_context(browser)
     page = context.new_page()
     try:
         yield page

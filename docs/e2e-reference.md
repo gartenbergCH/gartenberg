@@ -14,6 +14,17 @@ Juntagrico zeigt beim ersten Seitenaufruf einen Cookie-Consent-Banner, der Eleme
 context.add_cookies([{"name": "cookieconsent_status", "value": "dismiss", ...}])
 ```
 
+Das erledigt `new_context(browser)` in `conftest.py`. Eigene Kontexte immer damit erstellen, nie mit
+`browser.new_context(...)`.
+
+---
+
+## Statistik-Skript des Produktionsservers
+
+Jede Seite lädt ein Skript von `statistics.gartenberg.ch`. Ist der Server nicht erreichbar, wartet `page.goto` bis zum
+30-s-Timeout auf `load`, und Tests, die auf Konsolenfehler prüfen, schlagen fehl (`ERR_CONNECTION_REFUSED`).
+`new_context(browser)` ersetzt das Skript deshalb durch ein leeres. Neue Fremdressourcen dort ebenfalls abfangen.
+
 ---
 
 ## Bootstrap 4 Custom Checkboxes
@@ -164,8 +175,7 @@ frischen anonymen Browser-Kontext mit dem `playwright`-Fixture erstellen:
 @contextmanager
 def _anon_page(playwright: Playwright) -> Page:
     browser = playwright.chromium.launch(headless=True)
-    context = browser.new_context(base_url=BASE_URL)
-    context.add_cookies([_COOKIE_CONSENT_COOKIE])
+    context = new_context(browser)
     page = context.new_page()
     try:
         yield page

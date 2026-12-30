@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 import pytest
 import requests
-from playwright.sync_api import BrowserContext, Page, Playwright
+from playwright.sync_api import Browser, BrowserContext, Page, Playwright
 
 _SCREENSHOT_DIR = Path("/e2e/screenshots")
 
@@ -27,6 +27,21 @@ _COOKIE_CONSENT_COOKIE = {
     "domain": urlparse(BASE_URL).hostname,
     "path": "/",
 }
+
+_STATISTICS_URL = "https://statistics.gartenberg.ch/**"
+
+
+def new_context(browser: Browser) -> BrowserContext:
+    """Browser-Kontext für alle Tests: Cookie-Banner bestätigt, Statistik-Skript durch ein leeres ersetzt.
+
+    Sonst hängt jeder Seitenaufruf vom produktiven Statistik-Server ab (Timeouts, Konsolenfehler), und die Testläufe
+    landen in seiner Statistik.
+    """
+    context = browser.new_context(base_url=BASE_URL)
+    context.add_cookies([_COOKIE_CONSENT_COOKIE])
+    context.route(_STATISTICS_URL, lambda route: route.fulfill(content_type="text/javascript", body=""))
+    return context
+
 
 ADMIN_EMAIL = "test@test.ch"
 ADMIN_PASSWORD = "test"
@@ -95,8 +110,7 @@ def extract_confirm_path(email_body: str) -> str:
 @pytest.fixture(scope="session")
 def admin_context(playwright: Playwright) -> BrowserContext:
     browser = playwright.chromium.launch(headless=True)
-    context = browser.new_context(base_url=BASE_URL)
-    context.add_cookies([_COOKIE_CONSENT_COOKIE])
+    context = new_context(browser)
     page = context.new_page()
     page.goto("/accounts/login/")
     page.locator("#username").fill(ADMIN_EMAIL)
@@ -113,9 +127,7 @@ def admin_context(playwright: Playwright) -> BrowserContext:
 def member_context(playwright: Playwright) -> BrowserContext:
     """Goes through the full signup wizard and returns a logged-in browser context."""
     browser = playwright.chromium.launch(headless=True)
-    context = browser.new_context(base_url=BASE_URL)
-    # Pre-accept cookie consent so the banner never blocks interactions
-    context.add_cookies([_COOKIE_CONSENT_COOKIE])
+    context = new_context(browser)
     page = context.new_page()
 
     requests.delete(f"{MAILHOG_URL}/api/v1/messages", timeout=5)

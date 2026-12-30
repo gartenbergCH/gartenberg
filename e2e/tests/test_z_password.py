@@ -5,7 +5,7 @@ member's session on the next request after the password is saved.  Any test
 that runs after this one with the shared member_context would find itself
 logged out.
 """
-from conftest import BASE_URL, MEMBER_CREDENTIALS, MEMBER_EMAIL, _COOKIE_CONSENT_COOKIE, shot
+from conftest import MEMBER_CREDENTIALS, MEMBER_EMAIL, new_context, shot
 from pages.password_page import PasswordPage
 
 
@@ -24,8 +24,7 @@ def test_change_password(member_page):
 def test_login_with_new_password(member_context, playwright):
     """EX-PW01: Neues Passwort funktioniert in einem frischen Browser-Kontext."""
     browser2 = playwright.chromium.launch(headless=True)
-    ctx2 = browser2.new_context(base_url=BASE_URL)
-    ctx2.add_cookies([_COOKIE_CONSENT_COOKIE])
+    ctx2 = new_context(browser2)
     p2 = ctx2.new_page()
     try:
         p2.goto("/accounts/login/")
