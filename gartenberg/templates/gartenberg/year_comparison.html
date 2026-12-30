@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block page_title %}
+    <h3>Arbeitseinsätze im Jahresvergleich</h3>
+{% endblock %}
+
+{% block content %}
+    <form method="get" id="year-comparison-form" class="form-inline mb-3">
+        {% for name, label, selected in selections %}
+            <label class="mr-2" for="{{ name }}">{{ label }}:</label>
+            <select class="form-control mr-3" name="{{ name }}" id="{{ name }}">
+                {% for choice in choices %}
+                    <option value="{{ choice }}"{% if choice == selected %} selected{% endif %}>{{ choice }}</option>
+                {% endfor %}
+            </select>
+        {% endfor %}
+        <button type="submit" class="btn btn-success">Vergleichen</button>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-sm" id="year-comparison-table">
+            <thead>
+                <tr>
+                    <th rowspan="2" scope="col">Monat</th>
+                    {% for year in figures %}
+                        <th colspan="2" scope="colgroup" class="text-center border-left">{{ year.year }}</th>
+                    {% endfor %}
+                </tr>
+                <tr>
+                    {% for year in figures %}
+                        <th scope="col" class="text-right border-left">Ausgeschrieben</th>
+                        <th scope="col" class="text-right">Belegt</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for month, values in rows %}
+                    <tr>
+                        <th scope="row" class="border-top">{{ month|date:"F" }}</th>
+                        {% for value in values %}
+                            <td class="text-right text-nowrap border-left">
+                                {{ value.slots|default_if_none:"–" }}
+                                <small class="text-muted">({{ value.running_slots }})</small>
+                            </td>
+                            <td class="text-right text-nowrap">
+                                {% if value.amount is None %}–{% else %}{{ value.amount|floatformat:-2 }}{% endif %}
+                                <small class="text-muted">({{ value.running_amount|floatformat:-2 }})</small>
+                            </td>
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot class="border-top font-weight-bold">
+                <tr>
+                    <th scope="row" class="font-weight-bold">Gesamttotal</th>
+                    {% for year in figures %}
+                        <td class="text-right border-left">{{ year.total_slots }}</td>
+                        <td class="text-right">{{ year.total_amount|floatformat:-2 }}</td>
+                    {% endfor %}
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    <p class="small text-muted" id="year-comparison-hint">
+        «Ausgeschrieben» ist die Summe der Plätze, «Belegt» die Summe der Werte aller Zuweisungen; ein halber Einsatz zählt
+        0,5. Bevorstehende Einsätze zählen mit, abgesagte nicht. In Klammern steht das laufende Total seit Jahresbeginn.
+    </p>
+{% endblock %}

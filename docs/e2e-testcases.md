@@ -104,6 +104,10 @@ Assertions, sondern um einen schnellen Überblick, was grob getestet wird.
   Nachholeinsätze für eine Person eintragen; ihr Abo erscheint mit Anzahl, Status und Legende in der Übersicht, der Name
   führt auf die Account-Seite. Die Übersicht lässt sich nach Status sortieren. Jahreszuordnung, Statusregeln, Rechte und Fehlerfälle sind in
   `gartenberg/tests/test_catch_up.py` abgedeckt.
+- **Arbeitseinsätze im Jahresvergleich** (`test_admin_year_comparison.py`): Über das Menü öffnen; vorausgewählt sind das
+  Vorjahr und das laufende Jahr, die Tabelle zeigt zwölf Monate. Ein neu erfasster Einsatz erhöht Plätze, laufendes Total
+  und Gesamttotal; danach andere Jahre vergleichen. Zählregeln, Rechte und ungültige Jahre sind in
+  `gartenberg/tests/test_year_comparison.py` abgedeckt.
 - **Kennzahlen** (`test_admin_key_figures.py`): «Jahreskennzahlen», «Aboverlauf» und «Anteilscheinverlauf» über das Menü
   öffnen, Schnellwahl und eigener Zeitraum. Die Tests lesen das gezeichnete Diagramm aus Chart.js aus (Werte wie in der
   Tabelle, Achse, Legende, Tooltip, gestrichelter Zwischenstand, keine Konsolenfehler) und schützen damit vor Breaking

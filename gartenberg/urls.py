@@ -22,6 +22,7 @@ from gartenberg.views import (
     ActiveSharesView, CanceledSharesView, SubscriptionExportView, job_participants, email_write,
     email_count_recipients,
 )
+from gartenberg.year_comparison import YearComparisonView
 
 urlpatterns = [
     re_path(r'^admin/', admin.site.urls),
@@ -31,6 +32,7 @@ urlpatterns = [
     path('einsatzliste/', job_participants, name='job-participants'),
     # «manage-assignments» im Namen klappt in juntagrico das Untermenü «Arbeitseinsätze» auf
     path('manage/assignments/catch-up', CatchUpView.as_view(), name='manage-assignments-catch-up'),
+    path('manage/assignments/year-comparison', YearComparisonView.as_view(), name='manage-assignments-year-comparison'),
     # CSV-Export der Abo-Übersicht
     path('manage/subscription/export', SubscriptionExportView.as_view(), name='gartenberg-subscription-export'),
     # Anteilschein-Listen mit Spalte «Ausgeliehen»; überschreiben juntagrico

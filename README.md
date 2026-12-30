@@ -14,7 +14,7 @@ This repository sets up a project to be used with juntagrico.science as hosting.
 Angepasste Seiten
 * signup.html -> Hinweis auf Probekorb
 * createsubscription -> select_start_date.html -> Hinweis auf sofort möglichen Start
-* menu/admin/assignments.html -> Menüpunkt «Nachholen» (siehe unten)
+* menu/admin/assignments.html -> Menüpunkte «Nachholen» und «Jahresvergleich» (siehe unten)
 * menu/admin/key_figures.html -> Menüpunkt «Kennzahlen» (siehe unten)
 * manage/subscription/show.html -> Button «Export als CSV» (siehe unten)
 * manage/share/show.html, manage/share/canceled.html -> Spalte «Ausgeliehen» (siehe unten)
@@ -39,6 +39,17 @@ Jahr seines Deaktivierungsdatums; ohne dieses Datum zählt er ab der Aktivierung
 
 Eintragen lassen sich Nachholeinsätze auf derselben Seite für das aktuelle und das nächste Jahr (Recht «Abo Bestandteil
 hinzufügen»). Ändern und Löschen geht in der Datenverwaltung beim Abo. Umgesetzt in `gartenberg/catch_up.py`.
+
+### Jahresvergleich der Arbeitseinsätze
+
+«Arbeitseinsätze» > «Jahresvergleich» (`/manage/assignments/year-comparison`) stellt zwei der letzten sechs Jahre je Monat
+gegenüber, ohne Auswahl das Vorjahr und das laufende Jahr. Sichtbar für alle, die Arbeitseinsätze ansehen oder ändern dürfen.
+
+* **Ausgeschrieben:** Summe der erfassten Plätze.
+* **Belegt:** Summe der Werte aller Zuweisungen, nicht die Anzahl Personen.
+
+Abgesagte Einsätze zählen nicht, bevorstehende zählen mit. In Klammern steht das laufende Total seit Jahresbeginn. Umgesetzt
+in `gartenberg/year_comparison.py`.
 
 ### Kennzahlen
 
