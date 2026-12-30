@@ -15,6 +15,10 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    ignore:
+      # Python bleibt auf der Version der Produktion (3.14); dort zuerst anheben, dann hier.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     open-pull-requests-limit: 10
 
   # GitHub Actions used in .github/workflows/*.yml.
