@@ -71,7 +71,8 @@ class AdminBillingPage:
         self._admin_save()
 
     def ensure_business_year(self, name: str, start: str, end: str):
-        """start/end im Schweizer Eingabeformat (TT.MM.JJJJ), passend zu DATE_INPUT_FORMATS."""
+        """start/end im Schweizer Eingabeformat (TT.MM.JJJJ), passend zu DATE_INPUT_FORMATS.
+        Der Name ist nötig: Die Rechnungsseiten finden das gewählte Jahr nur darüber."""
         if self._changelist_rows("juntagrico_billing/businessyear") > 0:
             return
         self.page.goto("/admin/juntagrico_billing/businessyear/add/")
@@ -91,8 +92,8 @@ class AdminBillingPage:
     def row_count(self) -> int:
         """Anzahl echter Datenzeilen.
 
-        Zwei Fallstricke: DataTables rendert das tbody erst nach 'networkidle' neu
-        (siehe docs/e2e-reference.md), und bei leerer Tabelle steht dort eine
+        Zwei Fallstricke: DataTables rendert das tbody erst nach 'networkidle' neu,
+        count() liefert bis dahin evtl. 0, und bei leerer Tabelle steht dort eine
         Platzhalterzeile ("Keine Daten vorhanden") mit einer einzigen colspan-Zelle.
         Deshalb nur Zeilen mit mehr als einer Zelle zählen."""
         try:

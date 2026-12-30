@@ -9,16 +9,18 @@ für die Genossenschaft GartenBerg.
 
 ## Dokumentation
 
-- [docs/e2e-reference.md](docs/e2e-reference.md) — Nicht-offensichtliche Fallstricke (Lessons
-  Learned) aus der Implementierung der Playwright-E2E-Tests. **Bitte diese Referenz
-  konsultieren, sobald E2E-Tests geschrieben oder angepasst werden sollen.**
-- [docs/e2e-testcases.md](docs/e2e-testcases.md) — Überblick über die durch die E2E-Tests
-  abgedeckten Funktionalitäten, gruppiert nach Funktionsblock. **Bitte aktuell halten, wenn
-  sich die Testabdeckung ändert — insbesondere wenn neue Testfälle geschrieben werden.**
+Bewusst knapp halten, Details gehören nicht ins README:
+
+- [README.md](README.md) — Übersicht der Anpassungen. Neue Funktionen mit ein bis zwei Sätzen ergänzen, neue Berechtigungen
+  und überschriebene Seiten in den Tabellen.
+- `openspec/specs/` — genaues Verhalten der Funktionen.
+- [docs/betrieb.md](docs/betrieb.md) — Einrichtung, Störungen, Umgebungsvariablen; nur was nicht in Oberfläche oder Spec steht.
 
 ## E2E-Tests
 
-- Bei allen E2E-Tests, die geschrieben werden, an Schlüsselmomenten Screenshots erstellen.
+- Bei allen E2E-Tests, die geschrieben werden, an Schlüsselmomenten Screenshots erstellen (`shot` in `e2e/conftest.py`).
+- Vor neuen Tests `e2e/conftest.py` und ähnliche Page Objects lesen: Die Fallstricke stehen dort als Kommentar an der
+  betroffenen Stelle. Neue ebenso festhalten, nicht in einem eigenen Dokument.
 
 ## Tooling
 
@@ -74,6 +76,8 @@ Internet zu suchen, liegt deren Quellcode im Stand des Release-Tags der Version 
 - Aufgenommen werden alle Pins mit Präfix `juntagrico` aus `requirements.txt`. Eine auskommentierte
   Git-Zeile (eigener Fork) wird nicht berücksichtigt.
 - Enthalten sind das ganze Repository inkl. Tests und Doku im Stand des Tags.
+- Nach einem Versions-Bump die Pfade der überschriebenen Templates vergleichen: Verschiebt juntagrico ein Template, wird das
+  Override am alten Pfad ohne Fehler nicht mehr verwendet.
 - Vor dem Implementieren zuerst hier nachlesen (z. B. Template, das überschrieben wird, oder
   Signal/Hook, an dem man sich einhängt), statt anzunehmen.
 

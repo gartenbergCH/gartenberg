@@ -114,7 +114,8 @@ class JobDetailPage:
         confirm_button = self.page.get_by_role("button", name="Bestätigen")
         if confirm_button.count() == 0:
             return False
-        # Override window.confirm so initJob.js's confirmation dialog auto-accepts
+        # Override window.confirm so initJob.js's confirmation dialog auto-accepts.
+        # page.on("dialog") is racy in the sync API: the default (dismiss) can win.
         self.page.evaluate("window.confirm = () => true")
         # Wait for the GET response of the redirect target (not the POST's 302).
         # After a successful POST the server redirects back to the same job URL.

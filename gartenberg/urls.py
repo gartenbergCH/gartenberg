@@ -58,6 +58,6 @@ urlpatterns = [
     re_path(r'^impersonate/', include('impersonate.urls')),
     re_path(r'', include('juntagrico_assignment_request.urls')),
     path('', include('juntagrico_billing.urls')),
-    # SQL-Konsole, nur bei Bedarf aktivieren (siehe README)
+    # SQL-Konsole, nur bei Bedarf aktivieren (siehe docs/betrieb.md)
     # path('', include('juntagrico_pg.urls')),
 ]

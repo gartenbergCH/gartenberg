@@ -27,7 +27,7 @@ class AdminJobAssignmentsPage(AdminJobsPage):
         return re.search(r"/member/(\d+)/change/", href).group(1)
 
     def save_and_continue(self):
-        # initJob.js fragt beim Absenden per window.confirm nach (siehe docs/e2e-reference.md)
+        # initJob.js fragt beim Absenden per window.confirm nach (siehe JobDetailPage.subscribe)
         self.page.evaluate("window.confirm = () => true")
         self.page.get_by_role("button", name="Sichern und weiter bearbeiten").click()
         self.page.wait_for_load_state("networkidle")

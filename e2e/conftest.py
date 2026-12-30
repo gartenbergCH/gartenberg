@@ -35,7 +35,8 @@ def new_context(browser: Browser) -> BrowserContext:
     """Browser-Kontext für alle Tests: Cookie-Banner bestätigt, Statistik-Skript durch ein leeres ersetzt.
 
     Sonst hängt jeder Seitenaufruf vom produktiven Statistik-Server ab (Timeouts, Konsolenfehler), und die Testläufe
-    landen in seiner Statistik.
+    landen in seiner Statistik. Neue Fremdressourcen hier ebenfalls abfangen; eigene Kontexte immer mit dieser Funktion
+    erstellen.
     """
     context = browser.new_context(base_url=BASE_URL)
     context.add_cookies([_COOKIE_CONSENT_COOKIE])

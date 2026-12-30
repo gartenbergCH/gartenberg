@@ -1,0 +1,78 @@
+# Betrieb
+
+Was sich weder aus der Oberfläche noch aus den Spezifikationen unter `openspec/specs/` ergibt.
+
+## Tägliche Aufgaben
+
+Ausgelöst werden sie vom stündlichen Cronjob «Mitglieder an Einsätze erinnern» des Hostings (`remind_members`), den GartenBerg
+erweitert. **Wird dieser Cronjob ausgeschaltet, steht alles still, ohne Fehlermail.** Ob die Aufgaben laufen, zeigen die
+«Aufgabenläufe» in der Datenverwaltung.
+
+Von Hand: `./manage.py run_jobs <name>`, mit `--preview` nur als Vorschau. Neue Aufgaben werden in `gartenberg/scheduled.py`
+registriert.
+
+Fehlermails gehen an `CONTACTS['general']`, solange niemand die Berechtigung dafür hat.
+
+## Brevo
+
+* **Einrichtung:** «Brevo-Konten» in der Datenverwaltung enthält je Konto die Nummern der Listen, die Schlüssel stehen in den
+  Umgebungsvariablen. Vor dem Aktivieren und nach jeder Änderung die Vorschau ausführen.
+* **`401 unauthorized`:** Der Schlüssel ist falsch oder die ausgehende IP-Adresse des Hostings nicht freigegeben; beides sieht
+  gleich aus. Beim Konto Irene ist die IP-Beschränkung eingeschaltet
+  ([Authorised IPs](https://app.brevo.com/security/authorised_ips)).
+* **Staging und Debug-Modus:** Brevo ist abgeschaltet, ausser `BREVO_API_URL` ist gesetzt.
+
+## Änderungen in der Datenverwaltung, die Code brauchen
+
+Werte in `gartenberg/settings.py`:
+
+* **Preis eines Abo-Typs:** den bisherigen Preis in `FORMER_SUBSCRIPTION_PRICES` ergänzen, sonst ändert sich der Aboumsatz
+  vergangener Jahre.
+* **Umbenennungen:** Korbgrössen und Abokategorien (`BASKET_SIZES`, `VEGETABLE_CATEGORY_NAME`, `FARM_PRODUCT_CATEGORY_NAME`),
+  das Depot Telli (`TELLIDEPOT_NAME`) und das Paket «Einsatz nachholen» (`CATCH_UP_BUNDLE_NAME`) werden am Namen erkannt.
+
+## Verfrühte Arbeitseinsätze nachtragen
+
+Vergangene Einsätze lassen sich in der Datenverwaltung nur mit der juntagrico-Berechtigung «kann vergangene Jobs editieren»
+(`juntagrico.can_edit_past_jobs`) erfassen oder verschieben.
+
+## Login-Sperre aufheben
+
+In der Datenverwaltung unter «Axes» → «Access attempts» den Eintrag löschen, oder `manage.py axes_reset_ip <ip>` bzw.
+`manage.py axes_reset`. Die Client-IP stimmt nur mit genau einem Proxy vor der Applikation (`gartenberg/auth.py`); kommt
+einer dazu, sperren sich sonst alle gegenseitig.
+
+## API-Token
+
+Einsehbar für Superuser unter «Api tokens». Es gibt Zugriff auf Personendaten aller Mitglieder, also wie ein Passwort
+behandeln. Erneuern: Datensatz löschen und `./manage.py migrate` ausführen. Aufrufe stehen 90 Tage unter «API-Zugriffe».
+
+```
+curl -H "Authorization: Bearer <token>" "https://<host>/api/bills?paid=false&limit=50"
+```
+
+## SQL-Konsole
+
+Die Konsole führt beliebiges SQL aus. Wer sie benutzen darf, kann alle Daten ändern und sich zum Superuser machen. Deshalb nur
+kurz einschalten, etwa um Daten bei einer Migration zu korrigieren:
+
+1. In `gartenberg/settings.py` `'juntagrico_pg'` in `INSTALLED_APPS` und den gleichnamigen Logger einkommentieren.
+2. In `gartenberg/urls.py` die Zeile mit `juntagrico_pg.urls` einkommentieren.
+3. Deployen. Superuser finden sie unter `/jpg/home`. `juntagrico_pg.can_sql` niemandem zuweisen.
+4. Danach alles wieder auskommentieren und deployen.
+
+## Umgebungsvariablen
+
+| Variable | Bedeutung | Standard |
+| --- | --- | --- |
+| `JUNTAGRICO_SECRET_KEY` | Schlüssel für Django (zwingend) | - |
+| `JUNTAGRICO_DEBUG` | Debug-Modus, nicht in der Produktion | `False` |
+| `JUNTAGRICO_STAGING` | `1` schaltet Mailversand und Brevo ab | - |
+| `JUNTAGRICO_HTTPS_ONLY` | Cookies nur über HTTPS; `False` für Testsysteme mit HTTP | `True` |
+| `JUNTAGRICO_DATABASE_NAME`, `_USER`, `_PASSWORD`, `_HOST`, `_PORT` | Postgres-Datenbank | Name `gartenberg` |
+| `JUNTAGRICO_EMAIL_HOST`, `_USER`, `_PASSWORD`, `_PORT` | Mailserver | Port `25` |
+| `JUNTAGRICO_EMAIL_TLS`, `JUNTAGRICO_EMAIL_SSL` | Verschlüsselung, höchstens eine davon `True` | `False` |
+| `BREVO_API_KEY_GARTENBERG`, `BREVO_API_KEY_IRENE` | API-Schlüssel der Brevo-Konten (geheim) | - |
+| `BREVO_API_URL` | Adresse der Brevo-API | Produktion: `https://api.brevo.com/v3`, sonst leer |
+| `GARTENBERG_LOG_FILE` | Logdatei | `gartenberg.log` |
+| `DJANGO_LOG_LEVEL` | Log-Level | `INFO` |

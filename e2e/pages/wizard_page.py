@@ -2,6 +2,15 @@ from playwright.sync_api import Page
 
 
 class SignupWizardPage:
+    """Anmelde- und Abo-Wizard.
+
+    Nur in einem anonymen Kontext verwenden, nie mit admin_page oder member_page: /my/signup/ meldet
+    angemeldete Benutzer ab. Die Seite lädt fehlerfrei, erst der nächste Test mit dieser Sitzung scheitert.
+
+    Welche Schritte erscheinen, entscheidet juntagrico zur Laufzeit. Den Schritt "Extras" gibt es nur mit
+    einem Zusatzabo-Typ, die Testdaten enthalten keinen.
+    """
+
     def __init__(self, page: Page):
         self.page = page
 

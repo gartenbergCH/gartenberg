@@ -5,10 +5,10 @@ Anmeldevarianten bei der Mitgliedschaftsbeantragung, die das member_context-Fixt
   Anteilscheine und die Person ist nach der Anmeldung nicht Mitglied.
 - Mitbezüger/in zusammen mit einem Probeabo: Der Anteilschein-Schritt wird
   übersprungen; genau dieser Weg liess die Zusammenfassung in juntagrico 2.1.1 mit
-  KeyError 'shares' abstürzen (Backport in gartenberg.views.SummaryView).
+  KeyError 'shares' abstürzen.
 
-Jeder Test meldet sich in einem frischen anonymen Browser an (siehe e2e-reference.md:
-"SignupView loggt authentifizierte User aus") und mit einer eigenen E-Mail-Adresse.
+Jeder Test meldet sich in einem frischen anonymen Browser an (siehe SignupWizardPage)
+und mit einer eigenen E-Mail-Adresse.
 """
 import uuid
 from contextlib import contextmanager
@@ -56,7 +56,7 @@ def _confirm_and_login(page: Page, email: str) -> None:
     page.locator("#username").fill(email)
     page.locator("#password").fill(password)
     page.get_by_role("button", name="Anmelden").click()
-    page.wait_for_url("**/")
+    page.wait_for_url(lambda url: "/accounts/login/" not in url)  # "**/" träfe auch die Login-Seite
 
 
 def test_signup_probeabo_ohne_beitrittserklaerung(playwright: Playwright):
