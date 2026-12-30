@@ -242,7 +242,7 @@ Die drei Sammel-Endpunkte SHALL den Parameter `ids` (kommagetrennte Ids, höchst
 - **THEN** antwortet die API mit `422`
 
 ### Requirement: Filter für noch nicht aktivierte Abos
-`GET /api/subscriptions` SHALL den optionalen Filter `not_activated` unterstützen. Bei `true` MUST die Liste genau die Abos enthalten, deren `activation_date`, `cancellation_date` und `deactivation_date` alle leer sind, unabhängig vom Erfassungsdatum. `not_activated=false` MUST mit `422` abgelehnt werden. Der Filter zählt als Filter im Sinne der Filterpflicht, ist mit allen übrigen Filtern und `ids` UND-kombinierbar, und die Antwort enthält wie immer alle `parts`, `primary_member`, `depot` und `memberships`.
+`GET /api/subscriptions` SHALL den optionalen Filter `not_activated` unterstützen. Bei `true` MUST die Liste genau die Abos enthalten, deren `activation_date`, `cancellation_date` und `deactivation_date` alle leer sind, unabhängig vom Erfassungsdatum. `not_activated=false` MUST mit `422` abgelehnt werden.
 
 #### Scenario: Nicht aktiviertes Abo
 - **GIVEN** ein Abo ohne alle drei Daten, ein aktiviertes Abo, ein gekündigtes nicht aktiviertes Abo und ein deaktiviertes Abo
@@ -254,11 +254,14 @@ Die drei Sammel-Endpunkte SHALL den Parameter `ids` (kommagetrennte Ids, höchst
 - **WHEN** `/api/subscriptions?not_activated=true` abgerufen wird
 - **THEN** enthält die Liste das Abo
 
+#### Scenario: Ungültiger Wert
+- **WHEN** `/api/subscriptions?not_activated=false` abgerufen wird
+- **THEN** antwortet die API mit `422`
+
+### Requirement: Verknüpfung des Filters für noch nicht aktivierte Abos
+Der Filter `not_activated` SHALL als Filter im Sinne der Filterpflicht zählen und mit allen übrigen Filtern und `ids` UND-kombinierbar sein. Die Antwort enthält wie immer alle `parts`, `primary_member`, `depot` und `memberships`.
+
 #### Scenario: Kombination mit ids
 - **GIVEN** zwei nicht aktivierte Abos
 - **WHEN** `/api/subscriptions?not_activated=true&ids=<Id des ersten>` abgerufen wird
 - **THEN** enthält die Liste nur das erste Abo
-
-#### Scenario: Ungültiger Wert
-- **WHEN** `/api/subscriptions?not_activated=false` abgerufen wird
-- **THEN** antwortet die API mit `422`

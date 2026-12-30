@@ -55,27 +55,30 @@ Externe Systeme können die Datumsangaben eines Abos per Id abrufen.
 - **THEN** ist `parts` eine leere Liste
 
 ### Requirement: Rechnungen am Abo
-`GET /api/subscriptions/{id}` SHALL ein Feld `bills` liefern: **alle** Rechnungen des Hauptbezügers des Abos, auch solche, die nicht dieses Abo betreffen, jeweils mit denselben Feldern wie `GET /api/bills/{id}` (`id`, `date`, `paid`, `amount`, `member_id`, `published`, `notification_sent`, `subscription_ids`, `open_amount`, `member`), aufsteigend nach Datum und Id sortiert. Welche Rechnung dieses Abo betrifft, ist an `subscription_ids` erkennbar. Hat das Abo keinen Hauptbezüger oder dieser keine Rechnungen, MUST `bills` eine leere Liste sein. Die OpenAPI-Beschreibung von `bills` MUST diese Zuordnung ausweisen.
-
-#### Scenario: Offene und bezahlte Rechnung
-- **GIVEN** ein Abo, dessen Hauptbezüger eine bezahlte und eine offene, zugestellte Rechnung hat
-- **WHEN** das Abo abgerufen wird
-- **THEN** enthält `bills` beide Rechnungen mit `id`, `date`, `paid`, `amount`, `published`, `notification_sent`, `subscription_ids`, `open_amount` und `member`
+`GET /api/subscriptions/{id}` SHALL ein Feld `bills` liefern: **alle** Rechnungen des Hauptbezügers des Abos, auch solche, die nicht dieses Abo betreffen, aufsteigend nach Datum und Id sortiert. Hat das Abo keinen Hauptbezüger oder dieser keine Rechnungen, MUST `bills` eine leere Liste sein.
 
 #### Scenario: Rechnungen anderer Mitglieder
 - **GIVEN** eine Rechnung eines Mitglieds, das nicht Hauptbezüger des Abos ist
 - **WHEN** das Abo abgerufen wird
 - **THEN** fehlt diese Rechnung in `bills`
 
-#### Scenario: Rechnung eines anderen Abos desselben Hauptbezügers
-- **GIVEN** ein Hauptbezüger mit zwei Abos und einer Rechnung, die nur Bestandteile des zweiten Abos enthält
-- **WHEN** das erste Abo abgerufen wird
-- **THEN** enthält `bills` diese Rechnung, `subscription_ids` enthält aber nicht die Id des ersten Abos
-
 #### Scenario: Ohne Hauptbezüger
 - **GIVEN** ein Abo ohne Hauptbezüger
 - **WHEN** es abgerufen wird
 - **THEN** ist `bills` eine leere Liste
+
+### Requirement: Felder und Zuordnung der Rechnungen am Abo
+Die Einträge von `bills` SHALL dieselben Felder wie `GET /api/bills/{id}` enthalten (`id`, `date`, `paid`, `amount`, `member_id`, `published`, `notification_sent`, `subscription_ids`, `open_amount`, `member`). Welche Rechnung dieses Abo betrifft, ist an `subscription_ids` erkennbar. Die OpenAPI-Beschreibung von `bills` MUST diese Zuordnung ausweisen.
+
+#### Scenario: Offene und bezahlte Rechnung
+- **GIVEN** ein Abo, dessen Hauptbezüger eine bezahlte und eine offene, zugestellte Rechnung hat
+- **WHEN** das Abo abgerufen wird
+- **THEN** enthält `bills` beide Rechnungen mit `id`, `date`, `paid`, `amount`, `published`, `notification_sent`, `subscription_ids`, `open_amount` und `member`
+
+#### Scenario: Rechnung eines anderen Abos desselben Hauptbezügers
+- **GIVEN** ein Hauptbezüger mit zwei Abos und einer Rechnung, die nur Bestandteile des zweiten Abos enthält
+- **WHEN** das erste Abo abgerufen wird
+- **THEN** enthält `bills` diese Rechnung, `subscription_ids` enthält aber nicht die Id des ersten Abos
 
 ### Requirement: Registrierungsdaten des Abos
 `GET /api/subscriptions/{id}` SHALL zusätzlich `creation_date` (Erfassungsdatum, `YYYY-MM-DD` oder `null`, falls unbekannt), `start_date` (gewünschtes Startdatum, `YYYY-MM-DD`) und `depot` (Objekt mit `id` und `name` des Depots) liefern.
@@ -119,7 +122,19 @@ Jeder Eintrag von `parts` SHALL das Feld `id` enthalten: die Id des Bestandteils
 - **THEN** tragen entsprechende Bestandteile dieselbe `id`
 
 ### Requirement: Mitgliedschaften am Abo
-`GET /api/subscriptions/{id}` und die Einträge von `GET /api/subscriptions` SHALL ein Feld `memberships` liefern: alle tatsächlich erfassten Mitgliedschaften des Abos (Haupt- und Mitbezüger), auch noch nicht beigetretene und beendete. Jeder Eintrag MUST `member` (Objekt mit `id`, `first_name`, `last_name`), `join_date` (`YYYY-MM-DD`, `null` = Beitritt ausstehend) und `leave_date` (`YYYY-MM-DD`, `null` = offen) enthalten. Die API MUST keine Einträge ergänzen und keine Daten ableiten; hat das Abo keine Mitgliedschaft, ist `memberships` eine leere Liste. Die Einträge sind aufsteigend nach `id` sortiert.
+`GET /api/subscriptions/{id}` und die Einträge von `GET /api/subscriptions` SHALL ein Feld `memberships` liefern: alle tatsächlich erfassten Mitgliedschaften des Abos (Haupt- und Mitbezüger), auch noch nicht beigetretene und beendete, aufsteigend nach `id` sortiert. Die API MUST keine Einträge ergänzen und keine Daten ableiten; hat das Abo keine Mitgliedschaft, ist `memberships` eine leere Liste.
+
+#### Scenario: Keine Mitgliedschaft erfunden
+- **GIVEN** ein aktiviertes Abo ohne erfasste Mitgliedschaft
+- **WHEN** das Abo abgerufen wird
+- **THEN** ist `memberships` eine leere Liste
+
+#### Scenario: Liste und Einzelabruf
+- **WHEN** dasselbe Abo mit `GET /api/subscriptions/{id}` und in `GET /api/subscriptions?ids=…` abgerufen wird
+- **THEN** ist `memberships` identisch
+
+### Requirement: Felder der Mitgliedschaften am Abo
+Jeder Eintrag von `memberships` MUST `member` (Objekt mit `id`, `first_name`, `last_name`), `join_date` (`YYYY-MM-DD`, `null` = Beitritt ausstehend) und `leave_date` (`YYYY-MM-DD`, `null` = offen) enthalten.
 
 #### Scenario: Beitritt ausstehend
 - **GIVEN** ein nicht aktiviertes Abo, dessen Hauptbezüger eine Mitgliedschaft ohne Beitrittsdatum hat
@@ -130,12 +145,3 @@ Jeder Eintrag von `parts` SHALL das Feld `id` enthalten: die Id des Bestandteils
 - **GIVEN** ein Abo, dessen Hauptbezüger seit 2027-01-01 beigetreten ist
 - **WHEN** das Abo abgerufen wird
 - **THEN** trägt der Eintrag `join_date: "2027-01-01"` und `leave_date: null`
-
-#### Scenario: Keine Mitgliedschaft erfunden
-- **GIVEN** ein aktiviertes Abo ohne erfasste Mitgliedschaft
-- **WHEN** das Abo abgerufen wird
-- **THEN** ist `memberships` eine leere Liste
-
-#### Scenario: Liste und Einzelabruf
-- **WHEN** dasselbe Abo mit `GET /api/subscriptions/{id}` und in `GET /api/subscriptions?ids=…` abgerufen wird
-- **THEN** ist `memberships` identisch

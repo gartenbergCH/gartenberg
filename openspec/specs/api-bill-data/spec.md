@@ -31,8 +31,8 @@ Externe Systeme können Bezahlstatus und Betrag einer Rechnung per Id abrufen.
 - **WHEN** sie mit gültigem Token abgerufen wird
 - **THEN** enthält die Antwort `200` `date: "2026-11-02"` und die `member_id` dieses Mitglieds
 
-### Requirement: Zustellung, offener Betrag und Person der Rechnung
-`GET /api/bills/{id}` SHALL zusätzlich `published` (Boolean, Rechnung für das Mitglied veröffentlicht, also in juntagrico sichtbar; sagt nichts über den Versand einer Benachrichtigung aus), `open_amount` (Zahl) und `member` (Person der Rechnung) liefern. `open_amount` MUST den Rechnungsbetrag `amount` abzüglich der Summe aller zur Rechnung erfassten Zahlungen ausweisen, auf zwei Nachkommastellen gerundet; `amount` bleibt unverändert der Rechnungsbetrag. `member` MUST ein Objekt mit `id`, `first_name`, `last_name` und `email` sein; `member_id` bleibt erhalten und entspricht `member.id`.
+### Requirement: Zustellung und offener Betrag der Rechnung
+`GET /api/bills/{id}` SHALL zusätzlich `published` (Boolean, Rechnung für das Mitglied veröffentlicht, also in juntagrico sichtbar; sagt nichts über den Versand einer Benachrichtigung aus) und `open_amount` (Zahl) liefern. `open_amount` MUST den Rechnungsbetrag `amount` abzüglich der Summe aller zur Rechnung erfassten Zahlungen ausweisen, auf zwei Nachkommastellen gerundet; `amount` bleibt unverändert der Rechnungsbetrag.
 
 #### Scenario: Zugestellte Rechnung ohne Zahlung
 - **GIVEN** eine veröffentlichte Rechnung über 120.50 ohne Zahlungen
@@ -49,13 +49,16 @@ Externe Systeme können Bezahlstatus und Betrag einer Rechnung per Id abrufen.
 - **WHEN** sie abgerufen wird
 - **THEN** ist `published` `false`
 
+### Requirement: Person der Rechnung
+`GET /api/bills/{id}` SHALL zusätzlich `member` (Person der Rechnung) liefern. `member` MUST ein Objekt mit `id`, `first_name`, `last_name` und `email` sein; `member_id` bleibt erhalten und entspricht `member.id`.
+
 #### Scenario: Person der Rechnung
 - **GIVEN** eine Rechnung eines Mitglieds
 - **WHEN** sie abgerufen wird
 - **THEN** enthält `member` `id`, `first_name`, `last_name` und `email` dieses Mitglieds und `member_id` ist dessen Id
 
-### Requirement: Benachrichtigung und Abos der Rechnung
-`GET /api/bills/{id}` und die Einträge von `GET /api/bills` SHALL zusätzlich `notification_sent` (Boolean: Benachrichtigung zur Rechnung als versandt markiert) und `subscription_ids` (Liste der Ids der Abos, deren Bestandteile auf der Rechnung stehen, aufsteigend, ohne Duplikate) liefern. `subscription_ids` MUST `[]` sein, wenn die Rechnung keine Bestandteil-Position enthält. `notification_sent` und `published` sind unabhängig voneinander. Ein Zeitpunkt des Versands wird nicht geliefert, weil juntagrico-billing keinen erfasst.
+### Requirement: Benachrichtigung zur Rechnung
+`GET /api/bills/{id}` und die Einträge von `GET /api/bills` SHALL zusätzlich `notification_sent` (Boolean: Benachrichtigung zur Rechnung als versandt markiert) liefern. `notification_sent` und `published` sind unabhängig voneinander. Ein Zeitpunkt des Versands wird nicht geliefert, weil juntagrico-billing keinen erfasst.
 
 #### Scenario: Veröffentlicht, Benachrichtigung noch nicht versandt
 - **GIVEN** eine veröffentlichte Rechnung, deren Benachrichtigung nicht als versandt markiert ist
@@ -66,6 +69,9 @@ Externe Systeme können Bezahlstatus und Betrag einer Rechnung per Id abrufen.
 - **GIVEN** eine Rechnung mit gesetztem Versandkennzeichen
 - **WHEN** sie abgerufen wird
 - **THEN** ist `notification_sent` `true`
+
+### Requirement: Abos der Rechnung
+`GET /api/bills/{id}` und die Einträge von `GET /api/bills` SHALL zusätzlich `subscription_ids` (Liste der Ids der Abos, deren Bestandteile auf der Rechnung stehen, aufsteigend, ohne Duplikate) liefern. `subscription_ids` MUST `[]` sein, wenn die Rechnung keine Bestandteil-Position enthält.
 
 #### Scenario: Rechnung mit Bestandteilen zweier Abos
 - **GIVEN** eine Rechnung mit Positionen für je einen Bestandteil der Abos 5 und 7 (Bestandteil des Abos 5 doppelt)
