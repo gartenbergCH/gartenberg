@@ -83,8 +83,9 @@ ohne Fehlermail.** Ob die Aufgaben laufen, zeigt das Protokoll.
 * **Von Hand:** `./manage.py run_jobs <name>` startet eine Aufgabe sofort, zusätzlich zum automatischen Lauf. Ohne Name
   laufen die fälligen Aufgaben.
 
-Neue Aufgabe: eine Funktion in `gartenberg/scheduled.py` registrieren (wird beim Start geladen). Die Fachlogik gehört ins Modul ihres Themas. Der Rückgabewert steht im Protokoll und darf keine Namen,
-E-Mail-Adressen oder Telefonnummern enthalten. Fehler sind Ausnahmen; ihre Meldung steht in Protokoll und Mail.
+Neue Aufgabe: eine Funktion in `gartenberg/scheduled.py` registrieren (wird beim Start geladen). Die Fachlogik gehört ins
+Modul ihres Themas. Der Rückgabewert steht im Protokoll und darf keine Namen, E-Mail-Adressen oder Telefonnummern enthalten.
+Fehler sind Ausnahmen; ihre Meldung steht in Protokoll und Mail.
 
 ```python
 from gartenberg.jobs.registry import daily_job

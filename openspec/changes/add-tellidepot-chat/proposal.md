@@ -35,7 +35,7 @@ Keine.
 ## Impact
 
 - Code: neues Paket `gartenberg/jobs/`, neues Modul `gartenberg/tellidepot.py`, Kommandos unter `gartenberg/management/commands/` (`run_jobs` und eine Erweiterung von juntagricos `remind_members`), Templates für Seite, Mails und Menü, Route, Admin, Einstellungen.
-- Datenbank: eine Migration mit zwei Tabellen (Chat-Einträge, Aufgabenläufe) und der Berechtigung.
+- Datenbank: zwei Migrationen mit je einer Tabelle (Aufgabenläufe, Chat-Einträge) und der Berechtigung.
 - Betrieb: keine Änderung an den Cronjobs. «Mitglieder an Einsätze erinnern» muss aktiv bleiben. Nach dem Deployment Startbestand bestätigen, Berechtigung zuweisen und die Meldung im Dashboard abschalten.
 - Personendaten: Wer «Tellidepot verwalten» hat, sieht Name, E-Mail-Adresse und Telefonnummern der Mitglieder dieses Depots, auch ohne weitere Rechte.
 - Tests und Doku: Django-Tests, ein E2E-Test mit Testdepot, `docs/e2e-testcases.md`, README.
