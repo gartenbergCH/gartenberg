@@ -16,6 +16,7 @@ Angepasste Seiten
 * createsubscription -> select_start_date.html -> Hinweis auf sofort möglichen Start
 * menu/admin/assignments.html -> Menüpunkte «Nachholen» und «Jahresvergleich» (siehe unten)
 * menu/admin/key_figures.html -> Menüpunkt «Kennzahlen» (siehe unten)
+* menu/admin/depots.html -> Menüpunkt «Tellidepot» (siehe unten)
 * manage/subscription/show.html -> Button «Export als CSV» (siehe unten)
 * manage/share/show.html, manage/share/canceled.html -> Spalte «Ausgeliehen» (siehe unten)
 * manage/share/show.html -> Spalte «Mitgliedschaftsjahre» (siehe unten)
@@ -82,8 +83,7 @@ ohne Fehlermail.** Ob die Aufgaben laufen, zeigt das Protokoll.
 * **Von Hand:** `./manage.py run_jobs <name>` startet eine Aufgabe sofort, zusätzlich zum automatischen Lauf. Ohne Name
   laufen die fälligen Aufgaben.
 
-Neue Aufgabe: eine Funktion in `gartenberg/scheduled.py` registrieren (Datei anlegen, falls es sie noch nicht gibt; sie wird
-beim Start geladen). Die Fachlogik gehört ins Modul ihres Themas. Der Rückgabewert steht im Protokoll und darf keine Namen,
+Neue Aufgabe: eine Funktion in `gartenberg/scheduled.py` registrieren (wird beim Start geladen). Die Fachlogik gehört ins Modul ihres Themas. Der Rückgabewert steht im Protokoll und darf keine Namen,
 E-Mail-Adressen oder Telefonnummern enthalten. Fehler sind Ausnahmen; ihre Meldung steht in Protokoll und Mail.
 
 ```python
@@ -96,6 +96,31 @@ def beispiel():
 ```
 
 Umgesetzt in `gartenberg/jobs/`.
+
+### Tellidepot
+
+«Depots» > «Tellidepot» (`/manage/depot/telli`) gleicht den WhatsApp-Chat des Depots Aarau Telli mit dessen Mitgliedern ab.
+Gespeichert wird nur, was im Chat steht; der Status ergibt sich bei jedem Aufruf aus den aktuellen Betriebsdaten:
+
+* **Einzutragen:** gehört zum Depot, das Eintragen ist noch nicht bestätigt.
+* **Eingetragen:** im Chat mit der aktuellen Nummer. Es gilt die Mobilnummer, ohne brauchbare Mobilnummer die Telefonnummer.
+* **Nummer geändert:** im Chat steht noch die bisherige Nummer.
+* **Kein WhatsApp:** so markiert, wird nicht gemeldet.
+* **Auszutragen:** im Chat, gehört aber nicht mehr zum Depot. Wer nur pausiert (die nächste Abo-Mitgliedschaft im Depot hat
+  bereits ein Beitrittsdatum), behält den Status, mit dem Ende der Pause.
+
+Jede Änderung im Chat wird danach auf der Seite bestätigt. Hat sich Status oder Nummer inzwischen geändert, wird die
+Bestätigung mit einem Hinweis abgewiesen.
+
+* **Berechtigung:** «Tellidepot verwalten» (`gartenberg.manage_tellidepot`), zuweisbar in der Datenverwaltung am Benutzer oder
+  über eine Gruppe. Sie zeigt Name, E-Mail-Adresse und Telefonnummern der Mitglieder dieses Depots, auch ohne weitere Rechte.
+* **Tägliche Mail:** Offene Mutationen gehen ab 6 Uhr an alle aktiven Mitglieder, denen die Berechtigung zugewiesen ist.
+  Superuser sehen die Seite immer, erhalten die Mail aber nur mit Zuweisung. Ist nichts offen, gibt es keine Mail. Auslöser und
+  Protokoll siehe «Wiederkehrende Aufgaben» (`tellidepot-chat`).
+* **Umbenennung:** Das Depot wird am Namen erkannt (`TELLIDEPOT_NAME`, `settings.py`). Fehlt es, zeigt die Seite einen Hinweis,
+  und die tägliche Aufgabe schlägt mit einer Fehlermail fehl. Die Bestätigungen bleiben erhalten.
+
+Umgesetzt in `gartenberg/tellidepot.py`.
 
 ### Ausgeliehene Anteilscheine
 

@@ -5,12 +5,17 @@ Für die Koordination der Ernteverteilung (Abpacken, Leitung Abpacken, Verteilfa
 der Setzlingsfahrten braucht es den Überblick über mehrere Einsätze hinweg — ohne ihn
 werden diese Angaben parallel in Excel geführt.
 """
+from django import forms
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.db.models import OuterRef, Subquery
 from django.http import HttpResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
+from django.views.generic import TemplateView
 
 from import_export import resources
 from import_export.fields import Field
@@ -28,6 +33,7 @@ from juntagrico.views.email import count_recipients, email_view
 from juntagrico.views.manage import ShareCanceledView, ShareView, SubscriptionView
 from juntagrico_assignment_request.models import AssignmentRequest
 
+from gartenberg import tellidepot
 from gartenberg.email_forms import CategoryEmailForm, CategoryRecipientsForm
 
 # Präfixe der Filterwerte im Auswahlfeld. Tätigkeitsbereiche und Einsatzarten teilen sich
@@ -218,3 +224,43 @@ class ActiveSharesView(ShareLoanListMixin, ShareView):
 
 class CanceledSharesView(ShareLoanListMixin, ShareCanceledView):
     pass
+
+
+# --- Tellidepot ---------------------------------------------------------
+
+class TellidepotView(PermissionRequiredMixin, TemplateView):
+    """Mitglieder des Depots Aarau Telli mit ihrem Status im WhatsApp-Chat; ändert keine Daten."""
+    permission_required = 'gartenberg.manage_tellidepot'
+    template_name = 'gartenberg/tellidepot.html'
+
+    def get_context_data(self, **kwargs):
+        try:
+            kwargs['overview'] = tellidepot.chat_overview(timezone.localdate())
+        except tellidepot.TellidepotMissing as error:
+            kwargs['missing'] = error
+        return super().get_context_data(depot_name=settings.TELLIDEPOT_NAME, **kwargs)
+
+
+class TellidepotConfirmForm(forms.Form):
+    """Angaben eines Knopfs: Aktion, Person und die Nummer, die beim Klick angezeigt war."""
+    action = forms.ChoiceField(choices=tellidepot.Action.choices)
+    person = forms.CharField()
+    number = forms.CharField(required=False)
+
+
+class TellidepotConfirmView(PermissionRequiredMixin, View):
+    permission_required = 'gartenberg.manage_tellidepot'
+
+    def post(self, request):
+        form = TellidepotConfirmForm(request.POST)
+        try:
+            if not form.is_valid():
+                raise tellidepot.OutdatedConfirmation
+            person = tellidepot.confirm(today=timezone.localdate(), **form.cleaned_data)
+        except (tellidepot.OutdatedConfirmation, tellidepot.TellidepotMissing):
+            messages.warning(request, 'Nicht übernommen: Die Angaben haben sich inzwischen geändert. '
+                                      'Hier ist der aktuelle Stand.')
+        else:
+            label = tellidepot.Action(form.cleaned_data['action']).label
+            messages.success(request, f'{person.name}: «{label}» vermerkt.')
+        return redirect('manage-depot-telli')

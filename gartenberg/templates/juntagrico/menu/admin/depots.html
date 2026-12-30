@@ -1,0 +1,31 @@
+{# Kopie von juntagrico, ergänzt um «Tellidepot». Erweitern genügt nicht: juntagrico zeigt das Menü nur Koordinierenden. #}
+{% load juntagrico.common %}
+{% load juntagrico.config %}
+{% load i18n %}
+{% depot_admin request as qs_depot_admin %}
+{% if qs_depot_admin|length > 0 or perms.gartenberg.manage_tellidepot %}
+    <li class="nav-item">
+        <a class="nav-link{% if 'manage-depot' not in request.resolver_match.url_name %} collapsed{% endif %}" data-toggle="collapse" href="#depotman">
+            <i class="bi bi-caret-down turn"></i>
+            {% blocktrans %}{{ v_depot_pl }}{% endblocktrans %}
+        </a>
+        <div class="collapse{% if 'manage-depot' in request.resolver_match.url_name %} show{% endif %}" id="depotman">
+            <ul class="nav flex-column subadmin-menu">
+                {% block sub %}
+                    {% for depot in qs_depot_admin %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'manage-depot-subs' depot.id %}">
+                                {% blocktrans with dn=depot.name %}{{ v_subscription_pl }} im {{ v_depot }} {{ dn }}{% endblocktrans %}
+                            </a>
+                        </li>
+                    {% endfor %}
+                    {% if perms.gartenberg.manage_tellidepot %}
+                        <li class="nav-item">
+                            <a class="nav-link menu-tellidepot" href="{% url 'manage-depot-telli' %}">Tellidepot</a>
+                        </li>
+                    {% endif %}
+                {% endblock %}
+            </ul>
+        </div>
+    </li>
+{% endif %}

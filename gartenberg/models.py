@@ -213,6 +213,33 @@ class JobRun(models.Model):
         return f'{self.job} | {timezone.localtime(self.started_at):%Y-%m-%d %H:%M} | {self.get_status_display()}'
 
 
+class TellidepotChatEntry(models.Model):
+    """Was im WhatsApp-Chat des Tellidepots über eine Person bekannt ist, geschrieben von `gartenberg.tellidepot`.
+
+    Gespeichert wird nur, was nicht in den Betriebsdaten steht; der Status wird daraus und aus dem aktuellen Depot
+    abgeleitet. Ein gelöschtes Mitglied steht noch im Chat, deshalb `SET_NULL` und die Kopien von Name und E-Mail-Adresse.
+    """
+    member = models.OneToOneField(
+        'juntagrico.Member', on_delete=models.SET_NULL, null=True, related_name='+', verbose_name='Mitglied')
+    name = models.CharField('Name', max_length=100)
+    email = models.EmailField('E-Mail-Adresse')
+    chat_number = models.CharField('Nummer im Chat', max_length=50, blank=True)
+    no_whatsapp = models.BooleanField('Kein WhatsApp', default=False)
+    confirmed_at = models.DateTimeField('Bestätigt')
+
+    class Meta:
+        default_permissions = ()
+        permissions = [('manage_tellidepot', 'Tellidepot verwalten')]
+        constraints = [models.CheckConstraint(
+            condition=models.Q(no_whatsapp=True, chat_number='') | models.Q(no_whatsapp=False) & ~models.Q(chat_number=''),
+            name='tellidepot_number_or_no_whatsapp')]
+        verbose_name = 'Tellidepot-Chat-Eintrag'
+        verbose_name_plural = 'Tellidepot-Chat-Einträge'
+
+    def __str__(self):
+        return self.name
+
+
 class ApiToken(models.Model):
     """Festes Bearer-Token für die API (genau ein Datensatz, wird nach `migrate` automatisch angelegt)."""
     token = models.CharField(max_length=100, unique=True)

@@ -1,0 +1,11 @@
+{% if person.actions %}
+    <form method="post" action="{% url 'manage-depot-telli-confirm' %}">
+        {% csrf_token %}
+        <input type="hidden" name="person" value="{{ person.key }}">
+        <input type="hidden" name="number" value="{{ person.number }}">
+        {% for action in person.actions %}
+            <button type="submit" name="action" value="{{ action.value }}"
+                    class="btn btn-sm mb-1 {% if forloop.first %}btn-success{% else %}btn-outline-secondary{% endif %}">{{ action.label }}</button>
+        {% endfor %}
+    </form>
+{% endif %}

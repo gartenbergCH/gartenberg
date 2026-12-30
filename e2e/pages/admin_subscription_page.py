@@ -1,6 +1,6 @@
 import re
 
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 
 class AdminMemberPage:
@@ -67,6 +67,16 @@ class AdminSubscriptionChangePage:
         # Django hängt ?_changelist_filters=... an, deshalb Regex statt Glob
         self.page.wait_for_url(re.compile(r"/admin/juntagrico/subscription/\d+/change/"))
         self.page.wait_for_load_state("networkidle")
+
+    def set_depot(self, name: str):
+        # Autocomplete-Feld: enthält nur die gewählte Option, die übrigen lädt die Suche nach
+        self.page.locator(".field-depot .select2-selection--single").click()
+        self.page.locator(".select2-search__field").fill(name)
+        option = self.page.locator(".select2-results__option:not(.loading-results):not(.select2-results__message)")
+        expect(option).to_have_count(1, timeout=10000)
+        expect(option).to_contain_text(name)
+        option.click()
+        self.save_and_continue()
 
     def add_absence(self, start: str, end: str):
         """Absenz (Abo-Unterbruch) über das Inline "Absenzen" erfassen; Datum im Format TT.MM.JJJJ."""

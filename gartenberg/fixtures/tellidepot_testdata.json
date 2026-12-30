@@ -1,0 +1,22 @@
+[
+  {
+    "model": "juntagrico.location",
+    "pk": 1000,
+    "fields": {
+      "name": "Depot Aarau Telli",
+      "addr_street": "Tellistrasse 1",
+      "addr_zipcode": "5000",
+      "addr_location": "Aarau"
+    }
+  },
+  {
+    "model": "juntagrico.depot",
+    "pk": 1000,
+    "fields": {
+      "name": "Aarau Telli",
+      "weekday": 2,
+      "location": 1000,
+      "sort_order": 1000
+    }
+  }
+]

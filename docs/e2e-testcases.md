@@ -112,6 +112,10 @@ Assertions, sondern um einen schnellen Überblick, was grob getestet wird.
   öffnen, Schnellwahl und eigener Zeitraum. Die Tests lesen das gezeichnete Diagramm aus Chart.js aus (Werte wie in der
   Tabelle, Achse, Legende, Tooltip, gestrichelter Zwischenstand, keine Konsolenfehler) und schützen damit vor Breaking
   Changes bei Chart.js-Updates. Zählregeln und Rechte sind in `gartenberg/tests/test_key_figures.py` abgedeckt.
+- **Tellidepot** (`test_admin_tellidepot.py`): Ein Abo ins Depot «Aarau Telli» verschieben, die Seite über das Menü öffnen,
+  das Eintragen im Chat bestätigen, nach geänderter Mobilnummer die neue Nummer bestätigen und nach dem Zurückverschieben
+  das Austragen. Abgleichsregeln, Rechte, überholte Bestätigungen und tägliche Mail sind in
+  `gartenberg/tests/test_tellidepot.py` abgedeckt.
 - **Abo-Export** (`test_admin_subscription_export.py`): Export-Button auf der Abo-Übersicht
   (`/manage/subscription`); Download einer CSV-Datei `abos-YYYY-MM-DD.csv` mit UTF-8-BOM, der
   erwarteten Kopfzeile und je Zeile einer Abo-Id.

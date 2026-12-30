@@ -11,30 +11,30 @@
 
 ## 2. Abgleich Tellidepot
 
-- [ ] 2.1 Modell `TellidepotChatEntry` mit Berechtigung `manage_tellidepot` und `CheckConstraint`, Migration, `TELLIDEPOT_NAME` in `settings.py`. Prüfung: `makemigrations --check` ohne Änderung; Test, dass ein Eintrag ohne Nummer und ohne Markierung abgewiesen wird
-- [ ] 2.2 `gartenberg/tellidepot.py`: Zugehörige, Pausierende, Nummernvergleich und `chat_overview`. Prüfung: Tests in `gartenberg/tests/test_tellidepot.py` zu «Zugehörigkeit zum Depot», «Pausierende Mitglieder», «Chatstatus», «WhatsApp-Nummer», «Gelöschte Mitglieder» und «Fehlendes Depot», dazu eine Person mit beendeter und laufender Mitgliedschaft; gleiche Zahl Abfragen bei 2 und 10 Personen
-- [ ] 2.3 Bestätigungen mit Prüfung von Status und Nummer. Prüfung: Tests zu «Bestätigen» und «Überholte Bestätigung», jede nicht vorgesehene Kombination von Status und Aktion ändert nichts
+- [x] 2.1 Modell `TellidepotChatEntry` mit Berechtigung `manage_tellidepot` und `CheckConstraint`, Migration, `TELLIDEPOT_NAME` in `settings.py`. Prüfung: `makemigrations --check` ohne Änderung; Test, dass ein Eintrag ohne Nummer und ohne Markierung abgewiesen wird
+- [x] 2.2 `gartenberg/tellidepot.py`: Zugehörige, Pausierende, Nummernvergleich und `chat_overview`. Prüfung: Tests in `gartenberg/tests/test_tellidepot.py` zu «Zugehörigkeit zum Depot», «Pausierende Mitglieder», «Chatstatus», «WhatsApp-Nummer», «Gelöschte Mitglieder» und «Fehlendes Depot», dazu eine Person mit beendeter und laufender Mitgliedschaft; gleiche Zahl Abfragen bei 2 und 10 Personen
+- [x] 2.3 Bestätigungen mit Prüfung von Status und Nummer. Prüfung: Tests zu «Bestätigen» und «Überholte Bestätigung», jede nicht vorgesehene Kombination von Status und Aktion ändert nichts
 
 ## 3. Seite
 
-- [ ] 3.1 Views, Routen `manage/depot/telli` und `manage/depot/telli/confirm`, Template mit beiden Tabellen und Hinweisen. Prüfung: Tests zu «Übersicht», «Fehlendes Depot», Zugriff auf beide Routen mit und ohne Berechtigung; GET auf die Bestätigung wird abgewiesen
-- [ ] 3.2 Menü-Override `gartenberg/templates/juntagrico/menu/admin/depots.html`. Prüfung: Tests zu allen Szenarien von «Menüeintrag und Zugriff»
-- [ ] 3.3 README-Abschnitt «Tellidepot»: Seite, Status, Berechtigung und wer die Mail erhält, Verhalten bei Umbenennung des Depots; Eintrag in der Liste der angepassten Seiten. Prüfung: Angaben stimmen mit der Spezifikation überein
+- [x] 3.1 Views, Routen `manage/depot/telli` und `manage/depot/telli/confirm`, Template mit beiden Tabellen und Hinweisen. Prüfung: Tests zu «Übersicht», «Fehlendes Depot», Zugriff auf beide Routen mit und ohne Berechtigung; GET auf die Bestätigung wird abgewiesen
+- [x] 3.2 Menü-Override `gartenberg/templates/juntagrico/menu/admin/depots.html`. Prüfung: Tests zu allen Szenarien von «Menüeintrag und Zugriff»
+- [x] 3.3 README-Abschnitt «Tellidepot»: Seite, Status, Berechtigung und wer die Mail erhält, Verhalten bei Umbenennung des Depots; Eintrag in der Liste der angepassten Seiten. Prüfung: Angaben stimmen mit der Spezifikation überein
 
 ## 4. Tägliche Meldung
 
-- [ ] 4.1 Aufgabe `tellidepot-chat` in `gartenberg/scheduled.py` (Startstunde 6), Mail-Template, Empfänger, Löschen verwaister Markierungen. Prüfung: Tests zu «Tägliche Meldung», «Empfänger der Meldung» und «Gelöschte Mitglieder»; das Protokoll enthält keine Personendaten
-- [ ] 4.2 Mail in der Demo prüfen: `tooling/docker.sh demo`, Depot «Aarau Telli» und Mitglied mit Adresse aus der Whitelist anlegen, Berechtigung zuweisen, `docker compose exec juntagrico ./manage.py remind_members --skip-checks` nach 06:00 ausführen. Prüfung: genau eine Mail in MailHog, Link öffnet die Seite, zweiter Aufruf versendet nichts
+- [x] 4.1 Aufgabe `tellidepot-chat` in `gartenberg/scheduled.py` (Startstunde 6), Mail-Template, Empfänger, Löschen verwaister Markierungen. Prüfung: Tests zu «Tägliche Meldung», «Empfänger der Meldung» und «Gelöschte Mitglieder»; das Protokoll enthält keine Personendaten
+- [x] 4.2 Mail in der Demo prüfen: `tooling/docker.sh demo`, Depot «Aarau Telli» und Mitglied mit Adresse aus der Whitelist anlegen, Berechtigung zuweisen, `docker compose exec juntagrico ./manage.py remind_members --skip-checks` nach 06:00 ausführen. Prüfung: genau eine Mail in MailHog, Link öffnet die Seite, zweiter Aufruf versendet nichts
 
 ## 5. E2E
 
-- [ ] 5.1 Depot «Aarau Telli» als Fixture im `Dockerfile` nach `generate_testdata` laden. Prüfung: Seite in der Demo ohne Hinweis auf ein fehlendes Depot; bestehende E2E-Tests zu Depotwahl und Depotlisten bleiben grün
-- [ ] 5.2 `e2e/pages/admin_tellidepot_page.py` und `e2e/tests/test_admin_tellidepot.py` (vorher `docs/e2e-reference.md` lesen): ein Abo ins Tellidepot verschieben, über das Menü öffnen, Eintragen bestätigen, Mobilnummer ändern und bestätigen, Abo zurückverschieben und Austragen bestätigen; Screenshots an den Schlüsselmomenten. `docs/e2e-testcases.md` ergänzen. Prüfung: neuer Test grün, auch bei zweimaligem Lauf hintereinander
+- [x] 5.1 Depot «Aarau Telli» als Fixture im `Dockerfile` nach `generate_testdata` laden. Prüfung: Seite in der Demo ohne Hinweis auf ein fehlendes Depot; bestehende E2E-Tests zu Depotwahl und Depotlisten bleiben grün
+- [x] 5.2 `e2e/pages/admin_tellidepot_page.py` und `e2e/tests/test_admin_tellidepot.py` (vorher `docs/e2e-reference.md` lesen): ein Abo ins Tellidepot verschieben, über das Menü öffnen, Eintragen bestätigen, Mobilnummer ändern und bestätigen, Abo zurückverschieben und Austragen bestätigen; Screenshots an den Schlüsselmomenten. `docs/e2e-testcases.md` ergänzen. Prüfung: neuer Test grün, auch bei zweimaligem Lauf hintereinander
 
 ## 6. Gesamtprüfung
 
-- [ ] 6.1 `tooling/docker.sh test`, `tooling/docker.sh lint` und `tooling/docker.sh e2e` ausführen. Prüfung: alle grün, E2E-Laufzeit unter 4 Minuten
-- [ ] 6.2 Seite mit dem Produktionsstand (`tooling/docker.sh dump-up`, Postgres) öffnen und die Personen mit der Tellidepot-Seite des Dashboards vergleichen, bei gleichem Datenstand. Prüfung: gleiche Personen und Nummern, jede Abweichung ist begründet
+- [x] 6.1 `tooling/docker.sh test`, `tooling/docker.sh lint` und `tooling/docker.sh e2e` ausführen. Prüfung: alle grün, E2E-Laufzeit unter 4 Minuten
+- [x] 6.2 Seite mit dem Produktionsstand (`tooling/docker.sh dump-up`, Postgres) öffnen und die Personen mit der Tellidepot-Seite des Dashboards vergleichen, bei gleichem Datenstand. Prüfung: gleiche Personen und Nummern, jede Abweichung ist begründet
 
 ## Workflow follow-up
 

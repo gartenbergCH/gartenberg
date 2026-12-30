@@ -1,0 +1,11 @@
+{% extends "juntagrico/mails/admin/base.txt" %}
+
+{% block message %}
+Im WhatsApp-Chat des Tellidepots ist noch nachzuführen:
+{% for status, people in changes %}
+{{ status.label }}:
+{% for person in people %}- {{ person.name }}, {% if status == 'number-changed' %}bisher {{ person.chat_number }}, neu {% endif %}{{ person.number }}, {{ person.email }}
+{% endfor %}{% endfor %}
+Bitte nach dem Erledigen hier bestätigen:
+{{ server_url }}{% url 'manage-depot-telli' %}
+{% endblock %}

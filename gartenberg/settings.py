@@ -284,6 +284,9 @@ SUB_OVERVIEW_FORMAT = {
 # Name des Abo-Pakets, dessen Bestandteile je einen nachzuholenden Arbeitseinsatz bedeuten (siehe gartenberg/catch_up.py)
 CATCH_UP_BUNDLE_NAME = 'Einsatz nachholen'
 
+# Name des Depots, dessen WhatsApp-Chat abgeglichen wird (siehe gartenberg/tellidepot.py)
+TELLIDEPOT_NAME = 'Aarau Telli'
+
 # Kennzahlen (siehe gartenberg/key_figures): Namen der Abokategorien und der Korbgrössen in der Datenverwaltung, die
 # Korbgrössen mit ihrem Ernteanteil. Wird dort ein Name geändert, weist die Seite «Jahreskennzahlen» darauf hin.
 VEGETABLE_CATEGORY_NAME = 'Gemüse'

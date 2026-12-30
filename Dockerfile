@@ -30,6 +30,8 @@ RUN pip install --no-cache-dir -r requirements.txt \
 	&& ./manage.py loaddata billing_testdata \
 	# Paket «Einsatz nachholen» für die Seite «Nachholen» (gartenberg/catch_up.py)
 	&& ./manage.py loaddata catch_up_testdata \
+	# Depot «Aarau Telli» für die Seite «Tellidepot» (gartenberg/tellidepot.py)
+	&& ./manage.py loaddata tellidepot_testdata \
 	&& ./manage.py collectstatic
 ENV JUNTAGRICO_SECRET_KEY $juntagrico_secret_key
 EXPOSE 8000

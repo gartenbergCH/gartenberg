@@ -1,0 +1,91 @@
+{% extends "juntagrico/manage/base.html" %}
+
+{% block page_title %}
+    <h3>Tellidepot</h3>
+{% endblock %}
+
+{% block content %}
+    {% if missing %}
+        <div class="alert alert-warning" id="tellidepot-missing">
+            {{ missing }} Wurde es umbenannt, muss der Name in den Einstellungen (<code>TELLIDEPOT_NAME</code>) angepasst werden.
+        </div>
+    {% elif not overview.people and not overview.to_remove %}
+        <p id="tellidepot-empty">Das Depot {{ depot_name }} hat keine Mitglieder.</p>
+    {% else %}
+        <p id="tellidepot-count">
+            Zum Depot {{ depot_name }} {{ overview.member_count|pluralize:"gehört,gehören" }}
+            {{ overview.member_count }} Person{{ overview.member_count|pluralize:"en" }}.
+        </p>
+        {% if overview.to_remove %}
+            <h4>Offene Austritte</h4>
+            <p>Diese Personen gehören nicht mehr zum Depot und sind noch aus dem WhatsApp-Chat auszutragen.</p>
+            <table class="table" id="tellidepot-to-remove">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Nummer im Chat</th>
+                        <th>E-Mail</th>
+                        <th>Aktion</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for person in overview.to_remove %}
+                        <tr data-person="{{ person.key }}">
+                            <td>{{ person.name }}</td>
+                            <td>{{ person.chat_number }}</td>
+                            <td><a href="mailto:{{ person.email }}">{{ person.email }}</a></td>
+                            <td>{% include "gartenberg/snippets/tellidepot_actions.html" %}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+        {% if overview.people %}
+            {{ block.super }}
+        {% endif %}
+    {% endif %}
+{% endblock %}
+
+{% block list %}
+    <table id="filter-table" class="list table">
+        <thead>
+            <tr>
+                <th>Vorname</th>
+                <th>Nachname</th>
+                <th>E-Mail</th>
+                <th>Telefon</th>
+                <th>Mobiltelefon</th>
+                <th>Chatstatus</th>
+                <th data-orderable="false">Aktion</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for person in overview.people %}
+                <tr data-person="{{ person.key }}">
+                    <td>{{ person.member.first_name }}</td>
+                    <td>{{ person.member.last_name }}</td>
+                    <td><a class="email" href="mailto:{{ person.email }}">{{ person.email }}</a></td>
+                    <td>{{ person.member.phone }}</td>
+                    <td>{{ person.member.mobile_phone|default:"" }}</td>
+                    <td data-status="{{ person.status.value }}">
+                        <span class="badge {% if person.status == 'added' %}badge-success{% elif person.status == 'no-whatsapp' %}badge-secondary{% else %}badge-warning{% endif %}">{{ person.status.label }}</span>
+                        {% if person.status == 'number-changed' %}
+                            <div class="small">bisher {{ person.chat_number }}, neu {{ person.number }}</div>
+                        {% endif %}
+                        {% if person.paused_until %}
+                            <div class="small">Pause bis {{ person.paused_until|date:"d.m.Y" }}</div>
+                        {% endif %}
+                    </td>
+                    <td>{% include "gartenberg/snippets/tellidepot_actions.html" %}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}
+
+{% block datatable_constructor %}
+    {{ block.super }}
+    config.order = [[1, 'asc'], [0, 'asc']]
+    {# «E-Mail senden» braucht Rechte, die hier nicht vorausgesetzt sind #}
+    config.layout.topStart.features.buttons = [email_copy_button()]
+{% endblock %}
