@@ -33,7 +33,6 @@ services:
       JUNTAGRICO_SECRET_KEY: dummy
       JUNTAGRICO_DEBUG: "True"
       JUNTAGRICO_HTTPS_ONLY: "False"
-      JUNTAGRICO_DATABASE_ENGINE: django.db.backends.postgresql
       JUNTAGRICO_DATABASE_NAME: gartenberg
       JUNTAGRICO_DATABASE_USER: gartenberg
       JUNTAGRICO_DATABASE_PASSWORD: postgres

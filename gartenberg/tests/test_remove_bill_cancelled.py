@@ -37,6 +37,9 @@ class RemoveBillCancelledTest(TestCase):
 
     def add_fork_column(self, cancelled_ids):
         with connection.cursor() as cursor:
+            # Postgres verweigert ALTER TABLE, solange Fremdschlüssel-Prüfungen offen sind. Hier entstehen die Rechnungen
+            # in derselben Transaktion (anders als in der Produktion), deshalb sofort statt erst beim Commit prüfen.
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
             cursor.execute(f'ALTER TABLE {migration.BILL_TABLE} ADD COLUMN cancelled boolean NOT NULL DEFAULT FALSE')
             for bill_id in cancelled_ids:
                 cursor.execute(f'UPDATE {migration.BILL_TABLE} SET cancelled = TRUE WHERE id = %s', [bill_id])

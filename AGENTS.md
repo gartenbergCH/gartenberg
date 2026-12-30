@@ -26,12 +26,13 @@ All runtime commands must be run via `tooling/docker.sh` — never call `python`
 directly. This ensures a consistent environment without requiring a local Python installation.
 
 Available commands:
-- `tooling/docker.sh test`            — run the Django test suite
+- `tooling/docker.sh test`            — run the Django test suite (parallel, eigene Postgres-Instanz im RAM pro Lauf; seriell, z. B. für `--pdb`, mit `TEST_PROCESSES=1`)
 - `tooling/docker.sh lint [args]`     — Ruff-Prüfung (`ruff.toml`, Regeln E/F/B wie juntagrico); `--fix` für automatische Korrekturen; läuft auch in der GitHub-Pipeline
 - `tooling/docker.sh manage ...`      — arbitrary Django management command
 - `tooling/docker.sh python|pip|ruff|bash ...` — Befehl im venv des Projekts
 - `tooling/docker.sh assets [--check]` — Chart.js in der Version aus `package-lock.json` holen bzw. nur vergleichen; `--check` läuft auch in der GitHub-Pipeline
-- `tooling/docker.sh runserver [port]` — Entwicklungsserver (DEBUG) mit eigener SQLite-DB; vorher einmal `manage migrate`
+- `tooling/docker.sh runserver [port]` — Entwicklungsserver (DEBUG) mit der Entwicklungsdatenbank; vorher einmal `manage migrate`
+- `tooling/docker.sh db-stop`         — Entwicklungsdatenbank stoppen (Daten bleiben im Volume `gartenberg-dev-db`)
 - `tooling/docker.sh install`         — Abhängigkeiten im venv neu installieren
 - `tooling/docker.sh e2e`             — Playwright-E2E-Tests im eigenen Compose-Stack ausführen
 - `tooling/docker.sh ref-src`         — juntagrico-Quellcode von GitHub als Referenz laden/aktualisieren (nutzt `gh` auf dem Host)
@@ -41,7 +42,8 @@ Available commands:
 
 Python im Container als Host-Benutzer; die Version steht nur im `Dockerfile` (`FROM python:x.y`) und entspricht der Produktion; Dependabot hebt sie deshalb nicht an. Das venv und der pip-Cache liegen persistent unter
 `.docker-cache/` (gitignored); Abhängigkeiten werden nur bei geänderter `requirements.txt` neu installiert.
-Die Datenbank liegt standardmässig unter `/data/gartenberg.db` (= `.docker-cache/data/`), nicht im Repo;
+Datenbank ist überall Postgres. `manage`, `runserver`, `python` und `bash` starten bei Bedarf den Container
+`gartenberg-dev-db` (Daten im gleichnamigen Volume) und lassen ihn laufen, bis `db-stop` ihn beendet;
 `JUNTAGRICO_*` und `DJANGO_SUPERUSER_*` aus der Umgebung werden durchgereicht.
 
 For one-off scripts outside these commands (e.g. `docker run ... manage.py shell`), watch out for:
@@ -49,9 +51,7 @@ For one-off scripts outside these commands (e.g. `docker run ... manage.py shell
   `/opt`) makes Docker create an empty file at that path on the **host** as a mount-point side
   effect. Pipe the script via stdin instead (`cat script.py | docker run -i ...`).
 - Plain `docker run` (not through this wrapper) executes as root, so anything Django writes
-  (`gartenberg.db`, `gartenberg.log`) lands root-owned in the repo and can't be `rm`'d without
-  another container. Point `JUNTAGRICO_DATABASE_NAME` at a path outside `/opt` (e.g.
-  `/tmp/preview.db`) for throwaway runs.
+  (`gartenberg.log`) lands root-owned in the repo and can't be `rm`'d without another container.
 
 ## Zuständigkeit: GartenBerg vs. juntagrico-Pakete
 
@@ -80,9 +80,9 @@ Internet zu suchen, liegt deren Quellcode im Stand des Release-Tags der Version 
 ## Instanz mit Demodaten (manuelles Testen)
 
 `tooling/docker.sh demo` startet Anwendung und MailHog per Compose im Hintergrund, mit den Demodaten aus
-dem `Dockerfile` (`generate_testdata`, Benutzer `test`/`test`). Anwendung: http://localhost:8000,
-Mails: http://localhost:8025. `tooling/docker.sh demo-stop` räumt auf. Die Daten sind der Stand beim
-Bauen des Images; weitere Testdaten per `docker compose exec juntagrico ./manage.py shell`. Den
+`tooling/demo-start.sh` (`generate_testdata`, Benutzer `test`/`test`). Anwendung: http://localhost:8000,
+Mails: http://localhost:8025. `tooling/docker.sh demo-stop` räumt auf. Die Daten werden bei
+jedem Start neu angelegt; weitere Testdaten per `docker compose exec juntagrico ./manage.py shell`. Den
 Produktionsstand startet stattdessen `tooling/docker.sh dump-up`.
 
 Fallstricke:

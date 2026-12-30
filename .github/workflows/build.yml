@@ -11,6 +11,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:18-alpine  # gleiche Hauptversion wie die Produktion
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-retries 30
+
     steps:
     - uses: actions/checkout@v7
     # Gleiche Version wie das Dockerfile, damit Dependabot-PRs für Python auch hier geprüft werden
@@ -35,7 +47,10 @@ jobs:
     - name: Run tests
       env:
         JUNTAGRICO_SECRET_KEY: dummy
-      run: python manage.py test gartenberg
+        JUNTAGRICO_DATABASE_HOST: localhost
+        JUNTAGRICO_DATABASE_USER: postgres
+        JUNTAGRICO_DATABASE_PASSWORD: postgres
+      run: python manage.py test --parallel auto gartenberg
 
   e2e:
     runs-on: ubuntu-latest

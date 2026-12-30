@@ -67,11 +67,11 @@ parts = mime.get("Parts") or []
 
 ## Docker Container-Wiederverwendung / E-Mail-Kollision
 
-Docker Compose löscht Container bei `--abort-on-container-exit` nicht. Beim nächsten `up` läuft derselbe Container weiter — die SQLite-Datenbank enthält dann noch den Benutzer vom vorherigen Run.
+Docker Compose löscht Container bei `--abort-on-container-exit` nicht. Beim nächsten `up` läuft derselbe Container weiter — die Datenbank enthält dann noch den Benutzer vom vorherigen Run.
 
 **Fixes:**
 1. Pro Run eine eindeutige E-Mail generieren (`uuid.uuid4()`) — bereits in `conftest.py`.
-2. `--force-recreate` in `docker compose up` erzwingt neue Container aus dem Image — bereits in `build.yml`.
+2. `--force-recreate` in `docker compose up` erzwingt neue Container, die Datenbank liegt im RAM und ist damit leer — bereits in `tooling/docker.sh e2e`.
 
 ---
 

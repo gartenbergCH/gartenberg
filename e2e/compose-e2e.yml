@@ -4,26 +4,45 @@ services:
     build: &app
       context: ..
       dockerfile: Dockerfile
-      args:
-        juntagrico_username: test
-        juntagrico_email: test@test.ch
-        juntagrico_password: test
-        juntagrico_secret_key: e2e-secret-key
     environment:
+      - JUNTAGRICO_SECRET_KEY=e2e-secret-key
+      - JUNTAGRICO_DATABASE_HOST=db
+      - JUNTAGRICO_DATABASE_NAME=gartenberg
+      - JUNTAGRICO_DATABASE_USER=postgres
+      - JUNTAGRICO_DATABASE_PASSWORD=postgres
+      - DJANGO_SUPERUSER_USERNAME=test
+      - DJANGO_SUPERUSER_EMAIL=test@test.ch
+      - DJANGO_SUPERUSER_PASSWORD=test
       - JUNTAGRICO_EMAIL_HOST=mailhog
       - JUNTAGRICO_EMAIL_PORT=1025
       - JUNTAGRICO_HTTPS_ONLY=False  # läuft über HTTP
       - BREVO_API_URL=http://brevo:8080/v3
       - BREVO_API_KEY_GARTENBERG=e2e-brevo-key
     depends_on:
-      - mailhog
-      - brevo
+      db:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+      brevo:
+        condition: service_started
     healthcheck:
+      # Zuerst werden Schema und Demodaten angelegt (tooling/demo-start.sh).
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/accounts/login/')"]
-      interval: 5s
+      interval: 2s
       timeout: 10s
-      retries: 12
-      start_period: 30s
+      retries: 60
+
+  db:
+    image: postgres:18-alpine  # gleiche Hauptversion wie die Produktion
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: gartenberg
+    tmpfs: /var/lib/postgresql  # jeder Start ist frisch
+    healthcheck:
+      # -h erzwingt TCP; der temporäre Init-Server lauscht nur auf dem Unix-Socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 1s
+      retries: 60
 
   brevo:
     # Ersatz für die Brevo-API, im selben Image wie die Anwendung (braucht nur Python)

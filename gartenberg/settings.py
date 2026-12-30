@@ -65,17 +65,14 @@ INSTALLED_APPS = [
 
 ROOT_URLCONF = 'gartenberg.urls'
 
-SQLITE_ENGINE = 'django.db.backends.sqlite3'
-DATABASE_ENGINE = os.environ.get('JUNTAGRICO_DATABASE_ENGINE', SQLITE_ENGINE)
-
 DATABASES = {
     'default': {
-        'ENGINE': DATABASE_ENGINE,
-        'NAME': os.environ.get('JUNTAGRICO_DATABASE_NAME', 'gartenberg.db'),
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.environ.get('JUNTAGRICO_DATABASE_NAME', 'gartenberg'),
         'USER': os.environ.get('JUNTAGRICO_DATABASE_USER'),
         'PASSWORD': os.environ.get('JUNTAGRICO_DATABASE_PASSWORD'),
         'HOST': os.environ.get('JUNTAGRICO_DATABASE_HOST'),
-        'PORT': os.environ.get('JUNTAGRICO_DATABASE_PORT', False),
+        'PORT': os.environ.get('JUNTAGRICO_DATABASE_PORT'),
     }
 }
 
@@ -411,10 +408,6 @@ IMPORT_EXPORT_EXPORT_PERMISSION_CODE = 'view'
 DEPOT_LIST_GENERATION_DAYS = []
 
 # DEPOT_LISTS: siehe gartenberg/depot_lists.py (oben importiert)
-
-# Needed if you use sqlite to display certain sites
-if DATABASE_ENGINE == SQLITE_ENGINE:
-    USE_TZ = True
 
 # Avoid sending emails on the staging environment
 if STAGING:

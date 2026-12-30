@@ -329,12 +329,11 @@ The following environment variables can be defined:
 | JUNTAGRICO_SECRET_KEY | Used by Django for cryptographic signing | - |
 | JUNTAGRICO_DEBUG | Enables the debug mode of the instance (should not be used in production) | False |
 | JUNTAGRICO_HTTPS_ONLY | Sends session and CSRF cookies only via HTTPS (when not in debug mode). Set to False for test systems that run via plain HTTP | True |
-| JUNTAGRICO_DATABASE_ENGINE | The database engine to be used | django.db.backends.sqlite3 |
-| JUNTAGRICO_DATABASE_NAME | The name of the database | 'gartenberg.db' |
+| JUNTAGRICO_DATABASE_NAME | The name of the Postgres database | gartenberg |
 | JUNTAGRICO_DATABASE_USER | The user to connect to the database | - |
 | JUNTAGRICO_DATABASE_PASSWORD | The password for the database user | - |
 | JUNTAGRICO_DATABASE_HOST | The host where the database is running | - |
-| JUNTAGRICO_DATABASE_PORT | The port of the database | False |
+| JUNTAGRICO_DATABASE_PORT | The port of the database | 5432 |
 | JUNTAGRICO_EMAIL_HOST | The hostname of the mailserver | - |
 | JUNTAGRICO_EMAIL_USER | The user to connect to the mailserver | - |
 | JUNTAGRICO_EMAIL_PASSWORD | The password of the email user | - |
@@ -347,9 +346,9 @@ The following environment variables can be defined:
 
 Note: 
  * JUNTAGRICO_EMAIL_TLS and JUNTAGRICO_EMAIL_SSL are mutually exclusive, you can only set one of them to true at any given time.
- * To startup an environment, you only need to define JUNTAGRICO_SECRET_KEY. you can do this as follows under linux `export JUNTAGRICO_SECRET_KEY="password"`
+ * To startup an environment, you need to define JUNTAGRICO_SECRET_KEY and the JUNTAGRICO_DATABASE_* variables of a Postgres database (`tooling/docker.sh` does both). you can do this as follows under linux `export JUNTAGRICO_SECRET_KEY="password"`
 
-### Run Juntagrico locally - Sqlite
+### Run Juntagrico locally - demo data
 
 This requires a docker installation.
 

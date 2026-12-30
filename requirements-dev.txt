@@ -1,2 +1,3 @@
 # Entwicklungswerkzeuge (nicht im Produktions-Image). Exakt gepinnt wie requirements.txt.
 ruff==0.17.8
+tblib==3.2.2  # Tracebacks fehlgeschlagener Tests bei `manage.py test --parallel`

@@ -9,7 +9,11 @@ CURRENT_USER="$(id -u):$(id -g)"
 PYTHON_IMAGE="$(sed -n 's/^FROM \(python:[^ ]*\).*/\1/p' "${PROJECT_ROOT}/Dockerfile")"
 [ -n "${PYTHON_IMAGE}" ] || { echo "FROM python:x.y fehlt im Dockerfile" >&2; exit 1; }
 export PYTHON_IMAGE
+# Postgres-Version aus compose.yml, gleiche Hauptversion wie die Produktion
+POSTGRES_IMAGE="$(sed -n 's/^ *image: \(postgres:[^ ]*\).*/\1/p' "${PROJECT_ROOT}/compose.yml")"
+[ -n "${POSTGRES_IMAGE}" ] || { echo "image postgres:x fehlt in compose.yml" >&2; exit 1; }
 CACHE_DIR="${PROJECT_ROOT}/.docker-cache"
+DEV_DB="gartenberg-dev-db"  # Name von Container, Netzwerk und Volume der Entwicklungsdatenbank
 
 TTY_ARGS=(-i)
 [[ -t 0 && -t 1 ]] && TTY_ARGS=(-it)
@@ -26,12 +30,13 @@ py_run() {
     -e VIRTUAL_ENV=/venv \
     -e PATH=/venv/bin:/usr/local/bin:/usr/bin:/bin \
     -e JUNTAGRICO_SECRET_KEY=dummy \
-    -e JUNTAGRICO_DATABASE_NAME=/data/gartenberg.db \
+    -e JUNTAGRICO_DATABASE_NAME=gartenberg \
+    -e JUNTAGRICO_DATABASE_USER=postgres \
+    -e JUNTAGRICO_DATABASE_PASSWORD=postgres \
     $(compgen -e | grep -E '^(JUNTAGRICO_|DJANGO_SUPERUSER_)' | sed 's/^/-e /') \
     -v "${PROJECT_ROOT}:/opt" \
     -v "${CACHE_DIR}/venv:/venv" \
     -v "${CACHE_DIR}/pip:/pip-cache" \
-    -v "${CACHE_DIR}/data:/data" \
     -w /opt \
     "${PYTHON_IMAGE}" "$@"
 }
@@ -39,13 +44,48 @@ py_run() {
 # Abhängigkeiten (requirements.txt und requirements-dev.txt) nur installieren, wenn sich diese seit der letzten Installation geändert hat.
 ensure_deps() {
   local stamp="${CACHE_DIR}/venv/.requirements.sha256" hash
-  mkdir -p "${CACHE_DIR}/venv" "${CACHE_DIR}/pip" "${CACHE_DIR}/data"
+  mkdir -p "${CACHE_DIR}/venv" "${CACHE_DIR}/pip"
   hash="$(cat "${PROJECT_ROOT}/requirements.txt" "${PROJECT_ROOT}/requirements-dev.txt" | sha256sum | cut -d' ' -f1)-${PYTHON_IMAGE}"
   if [[ "${1:-}" == force || ! -f "${CACHE_DIR}/venv/pyvenv.cfg" || "$(cat "${stamp}" 2>/dev/null)" != "${hash}" ]]; then
     echo ">> Installiere Abhängigkeiten ..." >&2
     py_run sh -c 'rm -rf /venv/* /venv/.[!.]* 2>/dev/null; python -m venv /venv && pip install --quiet -r requirements.txt -r requirements-dev.txt' >&2
     echo "${hash}" > "${stamp}"
   fi
+}
+
+wait_for_db() {
+  local i
+  for i in $(seq 120); do
+    # -h erzwingt TCP; der temporäre Init-Server lauscht nur auf dem Unix-Socket.
+    docker exec "$1" pg_isready -q -h 127.0.0.1 -U postgres && return
+    sleep 0.25
+  done
+  echo "Postgres (Container $1) ist nicht bereit" >&2
+  exit 1
+}
+
+# Entwicklungsdatenbank für manage, runserver, python und bash. Läuft weiter bis `db-stop`, die Daten liegen im
+# Volume. Mit JUNTAGRICO_DATABASE_HOST in der Umgebung wird stattdessen jene Datenbank benutzt.
+use_dev_db() {
+  [ -z "${JUNTAGRICO_DATABASE_HOST:-}" ] || return 0
+  if [ -z "$(docker ps -q --filter "name=^${DEV_DB}$")" ]; then
+    docker network inspect "${DEV_DB}" >/dev/null 2>&1 || docker network create "${DEV_DB}" >/dev/null
+    docker run -d --rm --name "${DEV_DB}" --network "${DEV_DB}" -v "${DEV_DB}:/var/lib/postgresql" \
+      -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=gartenberg "${POSTGRES_IMAGE}" >/dev/null
+  fi
+  wait_for_db "${DEV_DB}"
+  EXTRA_ARGS+=(--network "${DEV_DB}" -e "JUNTAGRICO_DATABASE_HOST=${DEV_DB}")
+}
+
+# Eigene Wegwerf-Datenbank pro Testlauf, im RAM und ohne Absicherung gegen Abstürze (schneller).
+use_test_db() {
+  local id
+  id="$(docker run -d --rm --tmpfs /var/lib/postgresql -e POSTGRES_PASSWORD=postgres "${POSTGRES_IMAGE}" \
+    -c fsync=off -c synchronous_commit=off -c full_page_writes=off)"
+  trap "docker stop -t 1 ${id} >/dev/null" EXIT
+  wait_for_db "${id}"
+  EXTRA_ARGS+=(--network "container:${id}")
+  export JUNTAGRICO_DATABASE_HOST=127.0.0.1
 }
 
 EXTRA_ARGS=()
@@ -58,18 +98,21 @@ case "$CMD" in
     # Optional Testlabels, z. B.: tooling/docker.sh test gartenberg.tests.test_axes
     ensure_deps
     shift
-    py_run python manage.py test "${@:-gartenberg}"
+    use_test_db
+    py_run python manage.py test --parallel "${TEST_PROCESSES:-auto}" "${@:-gartenberg}"
     ;;
   manage)
     # Beliebiges Django-Kommando, z. B.: tooling/docker.sh manage makemigrations gartenberg
     ensure_deps
     shift
+    use_dev_db
     py_run python manage.py "$@"
     ;;
   python|pip|ruff|bash)
     # Im venv des Projekts, z. B.: tooling/docker.sh python -c "import juntagrico"
     ensure_deps
     shift
+    case "$CMD" in python|bash) use_dev_db ;; esac
     py_run "$CMD" "$@"
     ;;
   lint)
@@ -86,13 +129,18 @@ case "$CMD" in
     py_run python tooling/sync_assets.py "$@"
     ;;
   runserver)
-    # Entwicklungsserver mit DEBUG auf http://localhost:<port> (Standard 8000), eigene SQLite-DB
-    # (Standard für alle Kommandos: /data/gartenberg.db = .docker-cache/data, getrennt von `demo`).
+    # Entwicklungsserver mit DEBUG auf http://localhost:<port> (Standard 8000), mit der
+    # Entwicklungsdatenbank (siehe use_dev_db, getrennt von `demo`).
     # Einmalig vorher: tooling/docker.sh manage migrate (und createsuperuser).
     ensure_deps
     PORT="${2:-8000}"
-    EXTRA_ARGS=(-p "127.0.0.1:${PORT}:${PORT}" --name "gartenberg-runserver-${PORT}")
+    use_dev_db
+    EXTRA_ARGS+=(-p "127.0.0.1:${PORT}:${PORT}" --name "gartenberg-runserver-${PORT}")
     JUNTAGRICO_DEBUG="${JUNTAGRICO_DEBUG:-True}" py_run python manage.py runserver "0.0.0.0:${PORT}"
+    ;;
+  db-stop)
+    # Entwicklungsdatenbank stoppen; die Daten bleiben im Volume. Neu beginnen: docker volume rm gartenberg-dev-db
+    docker stop "${DEV_DB}"
     ;;
   e2e)
     # Playwright-E2E-Tests im eigenen Compose-Stack (e2e/compose-e2e.yml) samt MailHog.
@@ -143,10 +191,11 @@ case "$CMD" in
     done
     ;;
   demo)
-    # Instanz mit Demodaten (Dockerfile: Migration, generate_testdata, Benutzer test/test) samt
-    # MailHog im Hintergrund starten; Stand der Daten ist der des Image-Builds.
+    # Instanz mit Demodaten (tooling/demo-start.sh: Migration, generate_testdata, Benutzer test/test) samt
+    # Postgres und MailHog im Hintergrund starten. Die Datenbank liegt im RAM, jeder Start ist frisch.
     cd "${PROJECT_ROOT}"
-    docker compose up --build -d
+    docker compose down >/dev/null 2>&1 || true
+    docker compose up --build -d --wait
     echo ""
     echo "GartenBerg: http://localhost:8000 (Benutzer test / Passwort test)"
     echo "MailHog:    http://localhost:8025"
@@ -190,7 +239,7 @@ case "$CMD" in
     docker compose down
     ;;
   *)
-    echo "Usage: $0 {test|manage <django-command> [args...]|install|python|pip|ruff|bash|lint|assets [--check]|runserver [port]|e2e|ref-src|demo|demo-stop|dump-download|dump-up|dump-stop}"
+    echo "Usage: $0 {test|manage <django-command> [args...]|install|python|pip|ruff|bash|lint|assets [--check]|runserver [port]|db-stop|e2e|ref-src|demo|demo-stop|dump-download|dump-up|dump-stop}"
     echo ""
     echo "Examples:"
     echo "  $0 test"
