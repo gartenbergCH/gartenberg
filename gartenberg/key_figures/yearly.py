@@ -6,7 +6,7 @@ Regeln: openspec/specs/key-figures-yearly.
 import calendar
 import datetime
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 
@@ -188,8 +188,8 @@ def _basket_sizes(data, day):
 @dataclass
 class _Obligation:
     """Einsatzpflicht eines Abos im Zeitraum."""
-    required: Fraction = field(default_factory=Fraction)
-    done: Fraction = field(default_factory=Fraction)
+    required: Fraction
+    done: Fraction
 
     @property
     def rounded(self):
@@ -200,22 +200,38 @@ class _Obligation:
         return round_half_up(max(self.rounded - self.done, 0))
 
 
-def _obligations(data, period, assignments):
-    """Einsatzpflicht je Abo mit einem Gemüse-Bestandteil im Zeitraum, ohne Abos mit gerundetem Soll null."""
-    result = defaultdict(_Obligation)
+def _required(data, period):
+    """Soll je Abo mit einem Gemüse-Bestandteil im Zeitraum."""
+    result = defaultdict(Fraction)
     for subscription_id, parts in data.vegetable_parts.items():
         for part in parts:
             last = min(_effective_end(part, parts) or period.end, period.end)
             days = (last - max(part.span.start, period.start)).days + 1
             if days > 0:
-                result[subscription_id].required += Fraction(part.required_assignments) * days / period.days_in_year
+                result[subscription_id] += Fraction(part.required_assignments) * days / period.days_in_year
     for surcharge in data.surcharges:
         if surcharge.subscription_id in result and period.contains(surcharge.date):
-            result[surcharge.subscription_id].required += Fraction(surcharge.required_assignments)
+            result[surcharge.subscription_id] += Fraction(surcharge.required_assignments)
+    return result
+
+
+def _done(data, assignments):
+    """Geleistete Einsätze je Abo, dem die Person am Tag des Einsatzes angehörte."""
+    result = defaultdict(Fraction)
     for assignment in assignments:
         for membership in data.memberships_by_member[assignment.member_id]:
-            if membership.subscription_id in result and membership.span.includes(assignment.day):
-                result[membership.subscription_id].done += Fraction(assignment.amount)
+            if membership.span.includes(assignment.day):
+                result[membership.subscription_id] += Fraction(assignment.amount)
+    return result
+
+
+def _obligations(data, period, assignments):
+    """Einsatzpflicht je Abo mit einem Gemüse-Bestandteil im Zeitraum, ohne Abos mit gerundetem Soll null."""
+    done = _done(data, assignments)
+    result = {
+        subscription_id: _Obligation(required, done[subscription_id])
+        for subscription_id, required in _required(data, period).items()
+    }
     return {subscription_id: o for subscription_id, o in result.items() if o.rounded > 0}
 
 

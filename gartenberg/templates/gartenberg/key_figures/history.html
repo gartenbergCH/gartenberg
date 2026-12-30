@@ -27,7 +27,7 @@
             {{ resolution }}, {{ rows|length }} {{ rows|length|pluralize:"Wert,Werte" }}. Daten gibt es seit {{ since_text }} am {{ first_day|date:"d.m.Y" }}.
         </p>
         <div class="key-figure" data-chart="{{ chart.id }}">
-            <div class="key-figure-canvas key-figure-canvas-large mb-4"><canvas id="{{ chart.id }}" role="img" aria-label="Diagramm {{ chart.title }}, Werte in der Tabelle darunter"></canvas></div>
+            <div class="key-figure-canvas key-figure-canvas-large mb-4"><canvas id="{{ chart.id }}">Diagramm {{ chart.title }}, Werte in der Tabelle darunter</canvas></div>
             <table class="table table-sm key-figure-history">
                 <thead><tr><th>Datum</th><th class="text-right">{{ chart.title }}</th></tr></thead>
                 <tbody>

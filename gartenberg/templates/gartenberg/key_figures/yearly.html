@@ -36,7 +36,7 @@
                                     </dl>
                                 </details>
                             {% endif %}
-                            <div class="key-figure-canvas{% if chart.series|length > 4 %} key-figure-canvas-large{% endif %}"><canvas id="{{ chart.id }}" role="img" aria-label="Diagramm {{ chart.title }}, Werte in der Tabelle darunter"></canvas></div>
+                            <div class="key-figure-canvas{% if chart.series|length > 4 %} key-figure-canvas-large{% endif %}"><canvas id="{{ chart.id }}">Diagramm {{ chart.title }}, Werte in der Tabelle darunter</canvas></div>
                             <div class="table-responsive">
                                 <table class="table table-sm mb-0">
                                     <thead>
