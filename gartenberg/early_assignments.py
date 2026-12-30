@@ -5,8 +5,8 @@ bei jedem Aufruf aus den aktuellen Daten.
 """
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
-from django.db.models import Exists, F, OuterRef, Q, Subquery, Value
-from django.db.models.functions import Coalesce, NullIf, TruncDate
+from django.db.models import Exists, F, OuterRef, Q, Subquery
+from django.db.models.functions import TruncDate
 from django.shortcuts import redirect
 from django.utils import timezone
 from django.views import View
@@ -16,6 +16,7 @@ from juntagrico.entity.jobs import Assignment
 from juntagrico.entity.member import SubscriptionMembership
 from juntagrico.util.auth import MultiplePermissionsRequiredMixin
 
+from gartenberg.job_title import job_title
 from gartenberg.jobs.recipients import mail_to_permission
 from gartenberg.models import EarlyAssignmentEntry
 
@@ -39,10 +40,7 @@ def early_assignments():
             day=TruncDate('job__time'),
             subscription_start=Subquery(
                 memberships.filter(join_date__gt=OuterRef('day')).order_by('join_date').values('join_date')[:1]),
-            # wie `get_name`; über `job.type` bräuchte es je Einsatz eine Abfrage
-            title=Coalesce(
-                NullIf('job__recuringjob__type__displayed_name', Value('')), 'job__recuringjob__type__name',
-                NullIf('job__onetimejob__displayed_name', Value('')), 'job__onetimejob__name'),
+            title=job_title('job__'),
             is_open=Q(early_entry__isnull=True),
         )
         .filter(
@@ -83,7 +81,7 @@ def report_early_assignments(log):
     mailed = mail_to_permission(
         'receive_early_assignments', f'Verfrühte Arbeitseinsätze nachtragen ({len(assignments)})',
         'gartenberg/mails/early_assignments.txt', {'assignments': assignments}, log)
-    return f'Offene verfrühte Einsätze: {len(assignments)}. {mailed}'
+    return f'Offene verfrühte Einsätze: {len(assignments)}. {mailed.text}'
 
 
 # --- Seite -------------------------------------------------------------

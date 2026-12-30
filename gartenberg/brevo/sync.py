@@ -284,7 +284,7 @@ def sync_contacts(log):
         try:
             notes.append(mail_to_permission(
                 'view_contact_sync', 'Kontaktsync: Änderungen bei Brevo', 'gartenberg/mails/contact_sync_report.txt',
-                {'outcomes': [outcome for outcome in outcomes if outcome.done]}, log))
+                {'outcomes': [outcome for outcome in outcomes if outcome.done]}, log).text)
         except MailNotSent as error:
             logger.exception('Bericht des Kontaktsyncs konnte nicht versendet werden')
             notes.append(str(error))

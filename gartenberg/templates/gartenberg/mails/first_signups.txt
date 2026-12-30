@@ -1,0 +1,9 @@
+{% extends "juntagrico/mails/admin/base.txt" %}
+
+{% block message %}
+{% if members|length == 1 %}Dieses Mitglied hat{% else %}Diese {{ members|length }} Mitglieder haben{% endif %} sich zum ersten Mal für einen Arbeitseinsatz eingeschrieben:
+{% for member in members %}
+- {{ member.get_name }}, {{ member.email }}
+  {{ member.job_time|date:"d.m.Y H:i" }}, {{ member.job_title }}
+  {{ server_url }}{% url 'job' member.job_id %}
+{% endfor %}{% endblock %}

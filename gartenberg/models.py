@@ -190,9 +190,13 @@ class KeyFigures(models.Model):
 class JobRun(models.Model):
     """Lauf einer wiederkehrenden Aufgabe, geschrieben von `gartenberg.jobs.runner`.
 
-    Die Constraints sind zugleich die Sperre: höchstens ein automatischer Lauf je Aufgabe und Tag, und nie zwei Läufe
-    derselben Aufgabe gleichzeitig. Läufe von Hand und Vorschauen haben kein `due_date`. Was länger als `STALE_AFTER`
-    läuft, gilt beim nächsten Start als abgebrochen; Einträge älter als `RETENTION` löscht der Runner.
+    Die Constraints sind zugleich die Sperre: höchstens ein automatischer Lauf je Aufgabe und Fälligkeit, und nie zwei
+    Läufe derselben Aufgabe gleichzeitig. `due_date` ist der vorgesehene Tag, bei wöchentlichen Aufgaben der Montag, bei
+    monatlichen der Erste; Läufe von Hand und Vorschauen haben keines. Was länger als `STALE_AFTER` läuft, gilt beim
+    nächsten Start als abgebrochen; Einträge älter als `RETENTION` löscht der Runner. `RETENTION` muss länger sein als
+    die längste Periode, sonst ginge die Sperre verloren.
+
+    Trägt auch die Berechtigungen der Meldungen aus `gartenberg.reports`, die kein eigenes Modell haben.
     """
     RETENTION = datetime.timedelta(days=90)
     STALE_AFTER = datetime.timedelta(hours=1)
@@ -211,7 +215,16 @@ class JobRun(models.Model):
     class Meta:
         ordering = ['-started_at']
         default_permissions = ('view',)
-        permissions = [('run_jobs', 'Aufgaben starten'), ('receive_job_failures', 'Fehlermeldungen der Aufgaben erhalten')]
+        permissions = [
+            ('run_jobs', 'Aufgaben starten'),
+            ('receive_job_failures', 'Fehlermeldungen der Aufgaben erhalten'),
+            ('receive_first_signups', 'Meldung von Ersteinschreibungen erhalten'),
+            ('receive_unpinned_jobs', 'Meldung nicht gepinnter Einsätze erhalten'),
+            ('receive_inconsistent_subscriptions', 'Meldung inkonsistenter Abos erhalten'),
+            ('receive_unpaid_shares', 'Meldung unbezahlter Anteilscheine erhalten'),
+            ('receive_unpaid_bills', 'Meldung unbezahlter Rechnungen erhalten'),
+            ('receive_distribution_staffing', 'Meldung zur Besetzung der Ernteverteilung erhalten'),
+        ]
         constraints = [
             models.UniqueConstraint(fields=['job', 'due_date'], name='jobrun_once_per_day'),
             models.UniqueConstraint(fields=['job'], condition=models.Q(status='running'), name='jobrun_one_running'),
@@ -270,6 +283,24 @@ class EarlyAssignmentEntry(models.Model):
 
     def __str__(self):
         return f'Einsatz {self.assignment_id}'
+
+
+class FirstSignupNotice(models.Model):
+    """Vermerk, dass die Ersteinschreibung eines Mitglieds gemeldet ist, geschrieben von `gartenberg.reports.assignments`.
+
+    Bewusst nicht in der Datenverwaltung registriert: Sonst verlangte sie beim Löschen eines Mitglieds auch dafür ein Recht.
+    """
+    member = models.OneToOneField(
+        'juntagrico.Member', on_delete=models.CASCADE, related_name='first_signup_notice', verbose_name='Mitglied')
+    notified_at = models.DateTimeField('Gemeldet')
+
+    class Meta:
+        default_permissions = ()
+        verbose_name = 'Gemeldete Ersteinschreibung'
+        verbose_name_plural = 'Gemeldete Ersteinschreibungen'
+
+    def __str__(self):
+        return f'Mitglied {self.member_id}'
 
 
 class BrevoAccount(models.Model):

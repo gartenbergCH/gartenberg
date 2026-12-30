@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 def run_due_jobs():
-    """Führt alle fälligen Aufgaben aus, die heute noch nicht liefen, und gibt deren Läufe zurück."""
+    """Führt alle fälligen Aufgaben aus, die für ihre Fälligkeit noch nicht liefen, und gibt deren Läufe zurück."""
     now = timezone.now()
     due = [(job, job.due_date(now)) for job in jobs.values()]
     runs = [run_job(job, due_date) for job, due_date in due if due_date]
@@ -72,7 +72,7 @@ def _create_run(job, **fields):
     """Legt den Lauf an, der zugleich die Sperre ist; `None`, wenn eine Bedingung des Modells ihn verhindert.
 
     Er wird vor der Aufgabe festgeschrieben: Stirbt der Prozess unterwegs, bleibt er auf «läuft», und die Aufgabe startet
-    an diesem Tag nicht nochmals automatisch.
+    für diese Fälligkeit nicht nochmals automatisch.
     """
     now = timezone.now()
     JobRun.objects.filter(started_at__lt=now - JobRun.RETENTION).delete()

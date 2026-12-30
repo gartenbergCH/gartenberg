@@ -20,8 +20,8 @@ from django.utils import timezone
 from juntagrico.entity.jobs import AreaCoordinator, Assignment, RecuringJob
 
 from gartenberg.jobs import registry
-from gartenberg.jobs.recipients import MailNotSent, mail_to_permission
-from gartenberg.jobs.registry import daily_job
+from gartenberg.jobs.recipients import Mailing, MailNotSent, mail_to_permission
+from gartenberg.jobs.registry import daily_job, monthly_job, weekly_job
 from gartenberg.jobs.runner import run_due_jobs, run_job, start_in_background
 from gartenberg.models import JobRun
 from gartenberg.tests.test_assignment_amount import STORAGES, Fixtures, make_member
@@ -43,10 +43,10 @@ class JobTestBase(TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def add_job(self, name='test', hour=6, preview=None, **kwargs):
+    def add_job(self, name='test', hour=6, preview=None, register=daily_job, **kwargs):
         """Registriert eine Aufgabe; `kwargs` wie bei `Mock`, etwa `side_effect` für einen Fehler."""
         func = mock.Mock(**{'return_value': 'erledigt', **kwargs})
-        daily_job(name, f'Aufgabe {name}', hour, preview=preview)(func)
+        register(name, f'Aufgabe {name}', hour, preview=preview)(func)
         return func
 
     def add_failing_job(self, name='test', reason='Depot fehlt'):
@@ -105,6 +105,82 @@ class DailyTest(JobTestBase):
         self.add_job(hour=0)
         self.trigger(0)  # in UTC noch der Vortag
         self.assertEqual(JobRun.objects.get().due_date, DAY)
+
+
+class WeeklyTest(JobTestBase):
+    MONDAY = datetime.date(2026, 11, 16)
+    TUESDAY = MONDAY + datetime.timedelta(days=1)
+
+    def setUp(self):
+        super().setUp()
+        self.job = self.add_job(register=weekly_job)
+
+    def due_dates(self, *triggers):
+        return [[run.due_date for run in self.trigger(hour, day=day)] for hour, day in triggers]
+
+    def test_am_montag(self):
+        self.assertEqual(self.due_dates((5, self.MONDAY), (6, self.MONDAY), (6, self.TUESDAY)), [[], [self.MONDAY], []])
+
+    def test_montag_ausgefallen(self):
+        self.assertEqual(self.due_dates((0, self.TUESDAY), (6, self.TUESDAY)), [[self.MONDAY], []])
+
+    def test_sonntag_gehoert_zur_woche_davor(self):
+        sunday = self.MONDAY + datetime.timedelta(days=6)
+        self.assertEqual(self.due_dates((0, sunday), (6, sunday + datetime.timedelta(days=1))),
+                         [[self.MONDAY], [self.MONDAY + datetime.timedelta(days=7)]])
+
+    def test_ganze_woche_ausgefallen(self):
+        self.due_dates((6, self.MONDAY - datetime.timedelta(days=14)))
+        self.assertEqual(self.due_dates((5, self.MONDAY), (6, self.MONDAY), (7, self.MONDAY)), [[], [self.MONDAY], []])
+
+    def test_montag_im_vorjahr(self):
+        monday = datetime.date(2026, 12, 28)
+        self.assertEqual(self.due_dates((6, datetime.date(2027, 1, 1)), (6, datetime.date(2027, 1, 3))), [[monday], []])
+
+    def test_sommerzeit(self):
+        # Am Sonntag vor diesen Montagen wurde die Uhr umgestellt
+        for monday in (datetime.date(2026, 3, 30), datetime.date(2026, 10, 26)):
+            with self.subTest(monday=monday):
+                self.assertEqual(self.due_dates((5, monday), (6, monday)), [[], [monday]])
+
+    def test_nach_einem_fehler_erst_in_der_naechsten_woche_oder_von_hand(self):
+        self.job.side_effect = RuntimeError('Depot fehlt')
+        self.trigger_failing(6, day=self.MONDAY)
+        self.job.side_effect = None
+        self.assertEqual(self.due_dates((6, self.TUESDAY)), [[]])
+        with at(7, day=self.TUESDAY):
+            self.assertEqual(run_job(registry.jobs['test']).status, JobRun.SUCCEEDED)
+        following = self.MONDAY + datetime.timedelta(days=7)
+        self.assertEqual(self.due_dates((6, following)), [[following]])
+
+
+class MonthlyTest(JobTestBase):
+    FIRST = datetime.date(2026, 2, 1)
+
+    def setUp(self):
+        super().setUp()
+        self.add_job(register=monthly_job)
+
+    def due_dates(self, *triggers):
+        return [[run.due_date for run in self.trigger(hour, day=day)] for hour, day in triggers]
+
+    def test_am_ersten(self):
+        self.assertEqual(self.due_dates((5, self.FIRST), (6, self.FIRST), (6, self.FIRST.replace(day=2))),
+                         [[], [self.FIRST], []])
+
+    def test_erster_ausgefallen(self):
+        self.assertEqual(self.due_dates((0, self.FIRST.replace(day=2)), (6, self.FIRST.replace(day=28))),
+                         [[self.FIRST], []])
+
+    def test_ganzer_monat_ausgefallen(self):
+        self.due_dates((6, datetime.date(2025, 12, 1)))
+        self.assertEqual(self.due_dates((5, self.FIRST), (6, self.FIRST)), [[], [self.FIRST]])
+        self.assertFalse(JobRun.objects.filter(due_date=datetime.date(2026, 1, 1)).exists())
+
+    def test_jahreswechsel_und_sommerzeit(self):
+        for first in (datetime.date(2026, 7, 1), datetime.date(2027, 1, 1)):
+            with self.subTest(first=first):
+                self.assertEqual(self.due_dates((5, first), (6, first)), [[], [first]])
 
 
 class LockTest(JobTestBase):
@@ -363,7 +439,7 @@ class MailToPermissionTest(TestCase):
         self.member('Gina', is_active=False)
         fritz = self.member('Fritz')
         type(fritz).objects.filter(pk=fritz.pk).update(cancellation_date=DAY, deactivation_date=datetime.date(2020, 1, 1))
-        self.assertEqual(self.send(), 'Mail an 3 Empfänger.')
+        self.assertEqual(self.send(), Mailing(3, 'Mail an 3 Empfänger.'))
         self.assertEqual(sorted(message.to for message in mail.outbox),
                          [[f'{name}@e2e-test.local'] for name in ('anna', 'beat', 'emil')])
         line, = self.log
@@ -371,8 +447,8 @@ class MailToPermissionTest(TestCase):
 
     def test_niemand_zugewiesen(self):
         self.member('Doris', permission=False, is_superuser=True)
-        self.assertEqual(self.send(), 'Keine Mail versendet: Die Berechtigung «Fehlermeldungen der Aufgaben erhalten» ist '
-                                      'niemandem zugewiesen.')
+        self.assertEqual(self.send(), Mailing(0, 'Keine Mail versendet: Die Berechtigung «Fehlermeldungen der Aufgaben '
+                                                 'erhalten» ist niemandem zugewiesen.'))
         self.assertEqual(self.log, ['Keine Mail versendet: Empfänger fehlen.'])
         self.assertEqual(mail.outbox, [])
 

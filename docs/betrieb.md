@@ -2,11 +2,15 @@
 
 Was sich weder aus der Oberfläche noch aus den Spezifikationen unter `openspec/specs/` ergibt.
 
-## Tägliche Aufgaben
+## Wiederkehrende Aufgaben
 
 Ausgelöst werden sie vom stündlichen Cronjob «Mitglieder an Einsätze erinnern» des Hostings (`remind_members`), den GartenBerg
 erweitert. **Wird dieser Cronjob ausgeschaltet, steht alles still, ohne Fehlermail.** Ob die Aufgaben laufen, zeigen die
 «Aufgabenläufe» in der Datenverwaltung.
+
+Wöchentliche Aufgaben laufen montags, monatliche am Ersten. Fällt der Cronjob dann aus, holt das nächste Auslösen derselben
+Woche bzw. desselben Monats sie nach. **Nach einem Fehler laufen sie erst in der nächsten Woche bzw. im nächsten Monat wieder
+von selbst**, deshalb nach dem Beheben unter «Aufgabenläufe» mit «Jetzt ausführen» starten.
 
 Von Hand: `./manage.py run_jobs <name>`, mit `--preview` nur als Vorschau. Neue Aufgaben werden in `gartenberg/scheduled.py`
 registriert.
@@ -29,7 +33,8 @@ Werte in `gartenberg/settings.py`:
 * **Preis eines Abo-Typs:** den bisherigen Preis in `FORMER_SUBSCRIPTION_PRICES` ergänzen, sonst ändert sich der Aboumsatz
   vergangener Jahre.
 * **Umbenennungen:** Korbgrössen und Abokategorien (`BASKET_SIZES`, `VEGETABLE_CATEGORY_NAME`, `FARM_PRODUCT_CATEGORY_NAME`),
-  das Depot Telli (`TELLIDEPOT_NAME`) und das Paket «Einsatz nachholen» (`CATCH_UP_BUNDLE_NAME`) werden am Namen erkannt.
+  das Depot Telli (`TELLIDEPOT_NAME`), das Paket «Einsatz nachholen» (`CATCH_UP_BUNDLE_NAME`) und die Jobarten der
+  Ernteverteilung (`DISTRIBUTION_JOB_TYPES`, angezeigter Name) werden am Namen erkannt.
 
 ## Verfrühte Arbeitseinsätze nachtragen
 

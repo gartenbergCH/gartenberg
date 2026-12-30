@@ -230,4 +230,4 @@ def report_open_changes(log):
     mailed = mail_to_permission(
         'manage_tellidepot', 'Tellidepot-Chat: offene Mutationen', 'gartenberg/mails/tellidepot_changes.txt',
         {'changes': changes}, log)
-    return f'{counts}. {mailed}'
+    return f'{counts}. {mailed.text}'

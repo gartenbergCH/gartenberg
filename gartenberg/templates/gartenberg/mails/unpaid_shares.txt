@@ -1,0 +1,8 @@
+{% extends "juntagrico/mails/admin/base.txt" %}
+
+{% block message %}
+{% if shares|length == 1 %}Dieser Anteilschein ist{% else %}Diese {{ shares|length }} Anteilscheine sind{% endif %} seit mindestens {{ days }} Tagen unbezahlt:
+{% for share in shares %}
+- Nr. {{ share.identifier }}, {{ share.member.get_name }}, erzeugt {% if share.creation_date %}am {{ share.creation_date|date:"d.m.Y" }}{% else %}unbekannt{% endif %}
+  {{ server_url }}{% url 'admin:juntagrico_share_change' share.pk %}
+{% endfor %}{% endblock %}

@@ -45,7 +45,9 @@ Alles in `gartenberg/settings.py`:
 * **Kennzahlen:** Jahreskennzahlen sowie Verlauf von Abos und Anteilscheinen.
 * **Tellidepot:** Abgleich des WhatsApp-Chats mit den Mitgliedern des Depots; tägliche Mail bei offenen Mutationen.
 * **Kontaktsync:** täglicher Abgleich der Brevo-Verteilerlisten, Anzeige und Meldung blockierter Kontakte.
-* **Aufgabenläufe:** tägliche Aufgaben mit Protokoll, Fehlermail, Start von Hand und Vorschau.
+* **Meldungen:** tägliche Mails zu Ersteinschreibungen, nicht gepinnten Einsätzen und inkonsistenten Abos, wöchentliche zu
+  unbezahlten Anteilscheinen und Rechnungen, monatliche zur Besetzung der Ernteverteilung. Ohne Anlass keine Mail.
+* **Aufgabenläufe:** tägliche, wöchentliche und monatliche Aufgaben mit Protokoll, Fehlermail, Start von Hand und Vorschau.
 * **Mail-Protokolle:** versendete Rundmails sowie alle Mails an «Beobachtete E-Mail-Adressen».
 * **API:** nur lesend, mit festem Token, für Abos, Anteilscheine, Rechnungen, Mitglieder und Depotänderungen.
   Beschreibung unter `/api/openapi.json`.
@@ -61,9 +63,18 @@ auch bei Superusern.
 | Tellidepot verwalten (`manage_tellidepot`) | Seite «Tellidepot» und tägliche Mail |
 | Kontaktsync ansehen und Meldungen erhalten (`view_contact_sync`) | Seite «Kontaktsync» und Mails dazu |
 | Meldung verfrühter Arbeitseinsätze erhalten (`receive_early_assignments`) | nur die Mail; die Seite braucht das Recht, Arbeitseinsätze anzusehen |
-| Aufgabenläufe ansehen (`view_jobrun`) | Protokoll der täglichen Aufgaben |
+| Meldung von Ersteinschreibungen erhalten (`receive_first_signups`) | tägliche Mail |
+| Meldung nicht gepinnter Einsätze erhalten (`receive_unpinned_jobs`) | tägliche Mail |
+| Meldung inkonsistenter Abos erhalten (`receive_inconsistent_subscriptions`) | tägliche Mail |
+| Meldung unbezahlter Anteilscheine erhalten (`receive_unpaid_shares`) | wöchentliche Mail |
+| Meldung unbezahlter Rechnungen erhalten (`receive_unpaid_bills`) | wöchentliche Mail |
+| Meldung zur Besetzung der Ernteverteilung erhalten (`receive_distribution_staffing`) | monatliche Mail |
+| Aufgabenläufe ansehen (`view_jobrun`) | Protokoll der wiederkehrenden Aufgaben |
 | Aufgaben starten (`run_jobs`) | «Jetzt ausführen» und «Vorschau», zusätzlich zu `view_jobrun` |
 | Fehlermeldungen der Aufgaben erhalten (`receive_job_failures`) | Mail bei fehlgeschlagener Aufgabe |
+
+Die Links in den Mails zu nicht gepinnten Einsätzen, Abos, Anteilscheinen und Rechnungen führen in die Datenverwaltung und
+brauchen das Recht, den jeweiligen Eintrag anzusehen.
 
 Die übrigen Seiten verwenden die bestehenden Rechte von juntagrico.
 

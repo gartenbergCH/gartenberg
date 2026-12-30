@@ -1,0 +1,11 @@
+{% extends "juntagrico/mails/admin/base.txt" %}
+
+{% block message %}
+{% if rows|length == 1 %}Dieser künftige Einsatz hat freie Plätze, ist aber nicht gepinnt:{% else %}Diese {{ rows|length }} künftigen Einsätze haben freie Plätze, sind aber nicht gepinnt:{% endif %}
+{% for row in rows %}
+- {{ row.job.time|date:"d.m.Y H:i" }}, {{ row.job.title }}: {% if row.free is None %}unbegrenzt freie Plätze{% else %}{{ row.free }} {{ row.free|pluralize:"freier Platz,freie Plätze" }}{% endif %}
+  Erfasst {% if row.created_at %}am {{ row.created_at|date:"d.m.Y H:i" }} von {{ row.created_by }}{% else %}unbekannt{% endif %}
+  {{ server_url }}{% url row.url_name row.job.pk %}
+{% endfor %}
+Bitte {{ rows|pluralize:"beim Einsatz,bei den Einsätzen" }} «Pinned» einschalten.
+{% endblock %}

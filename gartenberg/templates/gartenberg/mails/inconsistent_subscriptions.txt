@@ -1,0 +1,11 @@
+{% extends "juntagrico/mails/admin/base.txt" %}
+
+{% block message %}
+Bei {% if rows|length == 1 %}diesem Abo{% else %}diesen {{ rows|length }} Abos{% endif %} ist ein Bestandteil aktiv, bevor jemand dem Abo beigetreten ist:
+{% for row in rows %}
+- {% if row.subscription.primary_member %}{{ row.subscription.primary_member.get_name }}{% else %}Ohne Hauptbezüger:in{% endif %}, {% with first_join=row.parts.0.first_join %}{% if first_join %}frühester Beitritt {{ first_join|date:"d.m.Y" }}{% else %}kein Beitritt{% endif %}{% endwith %}
+{% for part in row.parts %}  {{ part }}, aktiv ab {{ part.activation_date|date:"d.m.Y" }}
+{% endfor %}  {{ server_url }}{% url 'admin:juntagrico_subscription_change' row.subscription.pk %}
+{% endfor %}
+Bitte das Beitrittsdatum oder das Aktivierungsdatum korrigieren.
+{% endblock %}

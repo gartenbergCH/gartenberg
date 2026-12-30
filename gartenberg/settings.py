@@ -284,6 +284,10 @@ CATCH_UP_BUNDLE_NAME = 'Einsatz nachholen'
 # Name des Depots, dessen WhatsApp-Chat abgeglichen wird (siehe gartenberg/tellidepot.py)
 TELLIDEPOT_NAME = 'Aarau Telli'
 
+# Jobarten der Ernteverteilung, deren Besetzung monatlich gemeldet wird (siehe gartenberg/reports/assignments.py), mit ihrem
+# angezeigten Namen in der Datenverwaltung, ohne einen solchen mit ihrem Namen
+DISTRIBUTION_JOB_TYPES = ('Abpacken', 'Leitung Abpacken', 'Verteilfahrt')
+
 # Kontaktsync mit Brevo (siehe gartenberg/brevo). Auf Staging und im Debug-Modus bleibt die Adresse leer und Brevo damit
 # abgeschaltet: Eine kopierte Datenbank samt Schlüssel darf keine echten Kontakte ändern oder löschen.
 STAGING = os.environ.get('JUNTAGRICO_STAGING') == '1'

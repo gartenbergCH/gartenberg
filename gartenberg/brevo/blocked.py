@@ -70,7 +70,7 @@ def report_blocked_contacts(log):
     mailed = mail_to_permission(
         'view_contact_sync', 'Kontaktsync: blockierte Kontakte bei Brevo', 'gartenberg/mails/blocked_contacts.txt',
         {'entries': entries}, log)
-    return f'{len(entries)} blockierte Kontakte. {mailed}'
+    return f'{len(entries)} blockierte Kontakte. {mailed.text}'
 
 
 def _reportable(account):
