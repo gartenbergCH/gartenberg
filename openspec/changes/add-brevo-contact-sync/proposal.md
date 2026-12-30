@@ -13,6 +13,7 @@ Die Verteilerlisten bei Brevo gleicht heute das separate gartenberg-dashboard ab
 - Listennummern und geschützte Adressen werden in der Datenverwaltung gepflegt, die API-Schlüssel kommen aus Umgebungsvariablen.
 - Das Protokoll «Aufgabenläufe» in der Datenverwaltung zeigt neu zu jedem Lauf den Ablauf, wie die Logs der Batchjobs im Dashboard: welche Kontakte aufgenommen, geändert oder gelöscht und welche Personen gemeldet wurden. Statt Name und E-Mail-Adresse steht dort die Id des Mitglieds. Das gilt auch für die Tellidepot-Meldung.
 - Jede Aufgabe lässt sich bei den «Aufgabenläufen» sofort starten, auch die Tellidepot-Meldung. Dafür gibt es die Berechtigung «Aufgaben starten».
+- Die Fehlermail einer Aufgabe geht neu an Personen mit der Berechtigung «Fehlermeldungen der Aufgaben erhalten» statt an die allgemeine Kontaktadresse. Diese erhält sie nur noch, wenn niemand zugewiesen ist.
 - Für den Abgleich gibt es dort zusätzlich eine Vorschau: Sie zeigt im Ablauf, was ein Lauf ändern würde, ohne etwas zu ändern.
 - Ein neu erfasstes Brevo-Konto ist inaktiv. So lässt sich vor der Umstellung mit der Vorschau belegen, dass der neue Abgleich nach einem Lauf des Dashboards nichts mehr ändern würde.
 
@@ -39,13 +40,13 @@ Nicht enthalten: einstellbarer Zeitpunkt, Aufheben von Blockierungen, Entfernen 
 
 ### Modified Capabilities
 
-- `scheduled-jobs`: Das Protokoll hält zusätzlich den Ablauf jedes Laufs fest, mit Ids statt Namen und E-Mail-Adressen. Aufgaben lassen sich in der Datenverwaltung starten und, wo angeboten, als Vorschau ausführen; dieselbe Aufgabe läuft nie zweimal gleichzeitig.
+- `scheduled-jobs`: Das Protokoll hält zusätzlich den Ablauf jedes Laufs fest, mit Ids statt Namen und E-Mail-Adressen. Aufgaben lassen sich in der Datenverwaltung starten und, wo angeboten, als Vorschau ausführen; dieselbe Aufgabe läuft nie zweimal gleichzeitig. Wer die Fehlermeldungen erhält, regelt eine Berechtigung.
 - `tellidepot-chat`: Die tägliche Meldung hält im Ablauf fest, welche Mutationen sie wem gemeldet hat.
 
 ## Impact
 
 - Code: `gartenberg/jobs/` (Ablauf), neues Paket `gartenberg/brevo/`, zwei Registrierungen in `gartenberg/scheduled.py`, Erweiterung von `run_jobs`, Seite mit Route, Menü- und Mail-Templates, Admin, Einstellungen. Die Empfängerauswahl des Tellidepots wird gemeinsam genutzt.
-- Datenbank: zwei Migrationen, eine für das Protokoll (Ablauf, Vorschau, Sperre, Berechtigung), eine mit zwei Tabellen (Brevo-Konten, geschützte Adressen) und der Berechtigung.
+- Datenbank: drei Migrationen: das Protokoll (Ablauf, Vorschau, Sperre, Berechtigung), zwei Tabellen (Brevo-Konten, geschützte Adressen) mit Berechtigung und die Berechtigung für die Fehlermeldungen.
 - Abhängigkeiten: keine neue, `requests` ist bereits gepinnt.
 - Betrieb: zwei Umgebungsvariablen im Hosting. Keine Änderung an den Cronjobs. Nach der Einführung die beiden Aufgaben im Dashboard abschalten.
 - Personendaten: Name und E-Mail-Adresse gehen wie bisher an Brevo, neu direkt vom Hosting aus. Wer die Berechtigung hat, sieht diese Angaben auf der Seite und in den Mails. Das Protokoll nennt nur Ids.

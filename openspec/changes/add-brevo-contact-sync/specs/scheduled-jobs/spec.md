@@ -14,7 +14,32 @@ Eine einzelne Aufgabe SHALL sich über die Kommandozeile und in der Datenverwalt
 - **WHEN** ein unbekannter Name angegeben wird
 - **THEN** bricht das Kommando mit einem Fehler ab, der die vorhandenen Aufgaben nennt
 
+### Requirement: Fehlermeldung
+Schlägt eine Aufgabe fehl, SHALL das System eine Mail mit Aufgabe, Zeitpunkt, Fehlergrund und Link auf den Protokolleintrag an die dafür zuständigen Personen senden. Lässt sich die Mail nicht versenden, MUST der Lauf im Protokoll trotzdem als fehlgeschlagen stehen.
+
+#### Scenario: Depot fehlt
+- **GIVEN** das Depot Aarau Telli wurde umbenannt, und niemand hat die Berechtigung
+- **WHEN** die Tellidepot-Meldung läuft
+- **THEN** geht genau eine Mail mit diesem Grund an die allgemeine Kontaktadresse
+
+#### Scenario: Mailserver nicht erreichbar
+- **WHEN** eine Aufgabe fehlschlägt und auch die Fehlermeldung nicht versendet werden kann
+- **THEN** steht der Lauf mit seinem ursprünglichen Fehlergrund als fehlgeschlagen im Protokoll
+
 ## ADDED Requirements
+
+### Requirement: Empfänger der Fehlermeldung
+Die Fehlermeldung SHALL an jedes aktive Mitglied gehen, dem «Fehlermeldungen der Aufgaben erhalten» am Benutzer oder über eine Gruppe zugewiesen ist, je Person eine eigene Mail. Superuser ohne Zuweisung sowie deaktivierte Mitglieder und Benutzerkonten MUST NOT eine Mail erhalten. Gibt es keine solche Person, MUST die Meldung an die allgemeine Kontaktadresse gehen.
+
+#### Scenario: Zuständige zugewiesen
+- **GIVEN** Anna hat die Berechtigung am Benutzer, Beat über eine Gruppe, ein Superuser hat keine Zuweisung
+- **WHEN** eine Aufgabe fehlschlägt
+- **THEN** erhalten Anna und Beat je eine Mail, der Superuser und die allgemeine Kontaktadresse keine
+
+#### Scenario: Niemand mehr zuständig
+- **GIVEN** das Benutzerkonto der einzigen zugewiesenen Person ist deaktiviert
+- **WHEN** eine Aufgabe fehlschlägt
+- **THEN** geht die Mail an die allgemeine Kontaktadresse
 
 ### Requirement: Start in der Datenverwaltung
 Die Übersicht der Aufgabenläufe SHALL jede Aufgabe mit einem Knopf zum sofortigen Start anbieten, genau dann, wenn die Person die Berechtigung «Aufgaben starten» hat. Der Start MUST dieselbe Berechtigung verlangen und sofort zum neuen Lauf führen, ohne auf dessen Ende zu warten. Der Ablauf MUST die Id des Mitglieds nennen, das gestartet hat, ohne Mitglied die Id des Benutzerkontos.

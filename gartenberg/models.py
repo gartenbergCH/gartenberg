@@ -211,7 +211,7 @@ class JobRun(models.Model):
     class Meta:
         ordering = ['-started_at']
         default_permissions = ('view',)
-        permissions = [('run_jobs', 'Aufgaben starten')]
+        permissions = [('run_jobs', 'Aufgaben starten'), ('receive_job_failures', 'Fehlermeldungen der Aufgaben erhalten')]
         constraints = [
             models.UniqueConstraint(fields=['job', 'due_date'], name='jobrun_once_per_day'),
             models.UniqueConstraint(fields=['job'], condition=models.Q(status='running'), name='jobrun_one_running'),

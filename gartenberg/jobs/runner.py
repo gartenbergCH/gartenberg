@@ -10,6 +10,7 @@ from django.utils import timezone
 from juntagrico.config import Config
 from juntagrico.mailer import EmailBuilder
 
+from gartenberg.jobs.recipients import members_with_permission
 from gartenberg.jobs.registry import jobs
 from gartenberg.models import JobRun
 
@@ -97,9 +98,10 @@ def _finish(job, run, status, result):
 
 
 def _send_failure_mail(job, run):
+    """An die Mitglieder mit der Berechtigung, sonst an die Kontaktadresse: Ein Fehler soll nie unbemerkt bleiben."""
     try:
         EmailBuilder(
-            [(Config.contacts('general'), None)],
+            members_with_permission('receive_job_failures') or [(Config.contacts('general'), None)],
             f'{"Vorschau der " if run.preview else ""}Aufgabe «{job.label}» fehlgeschlagen',
             'gartenberg/mails/job_failed.txt',
             {'job': job, 'run': run},

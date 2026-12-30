@@ -83,7 +83,9 @@ ohne Fehlermail.** Ob die Aufgaben laufen, zeigt das Protokoll.
   nie mit Name, E-Mail-Adresse oder Telefonnummer.
 * **Nie gleichzeitig:** Dieselbe Aufgabe läuft nie zweimal zugleich. Bleibt ein Lauf auf «läuft» stehen, wurde er
   abgebrochen, etwa durch ein Deployment. Nach einer Stunde gilt er beim nächsten Start als fehlgeschlagen.
-* **Fehler:** Mail mit Grund und Link auf den Protokolleintrag an `CONTACTS['general']`, der Stacktrace steht im Log.
+* **Fehler:** Mail mit Grund und Link auf den Protokolleintrag an alle Mitglieder mit der Berechtigung «Fehlermeldungen der
+  Aufgaben erhalten» (`gartenberg.receive_job_failures`), am Benutzer oder über eine Gruppe. Ist sie niemandem zugewiesen,
+  geht die Mail an `CONTACTS['general']`. Der Link braucht `gartenberg.view_jobrun`. Der Stacktrace steht im Log.
 * **Von Hand:** «Jetzt ausführen» über der Liste der Aufgabenläufe (zusätzlich nötig: Berechtigung «Aufgaben starten»,
   `gartenberg.run_jobs`) oder `./manage.py run_jobs <name>` startet eine Aufgabe sofort, zusätzlich zum automatischen Lauf.
   Der Knopf startet einen eigenen Prozess und führt gleich zum neuen Lauf; Ergebnis und Ablauf erscheinen beim Neuladen.

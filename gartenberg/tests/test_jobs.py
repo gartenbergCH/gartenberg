@@ -9,7 +9,7 @@ from unittest import mock
 from zoneinfo import ZoneInfo
 
 from django.apps import apps
-from django.contrib.auth.models import Permission, User
+from django.contrib.auth.models import Group, Permission, User
 from django.core import mail
 from django.core.management import call_command, get_commands
 from django.core.management.base import CommandError
@@ -298,6 +298,24 @@ class FailureTest(JobTestBase):
         self.assertIn('Depot «Aarau Telli» fehlt & <mehr>', message.body)
         self.assertIn(reverse('admin:gartenberg_jobrun_change', args=[run.pk]), message.body)
         self.assertNotIn('Traceback', message.body)
+
+    def test_empfaenger_der_fehlermail(self):
+        """Mitglieder mit der Berechtigung statt der Kontaktadresse; ohne aktives Mitglied wieder diese."""
+        permission = Permission.objects.get(codename='receive_job_failures')
+        group = Group.objects.create(name='Technik')
+        group.permissions.add(permission)
+        anna, beat, doris = (make_member(name, f'{name.lower()}@e2e-test.local') for name in ('Anna', 'Beat', 'Doris'))
+        anna.user.user_permissions.add(permission)
+        beat.user.groups.add(group)
+        User.objects.filter(pk=doris.user.pk).update(is_superuser=True)
+        self.add_failing_job()
+        self.trigger_failing(6)
+        self.assertEqual(sorted(message.to for message in mail.outbox), [['anna@e2e-test.local'], ['beat@e2e-test.local']])
+
+        mail.outbox.clear()
+        User.objects.filter(pk__in=[anna.user.pk, beat.user.pk]).update(is_active=False)
+        self.trigger_failing(6, day=DAY + datetime.timedelta(days=1))
+        self.assertEqual([message.to for message in mail.outbox], [['info@e2e-test.local']])
 
     def test_ausnahme_ohne_meldung(self):
         self.add_job(side_effect=RuntimeError)

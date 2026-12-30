@@ -9,6 +9,7 @@
 - [x] 1.5 Knöpfe «Jetzt ausführen» und «Vorschau» bei den Aufgabenläufen, Berechtigung `run_jobs`, Start als eigener Prozess über `run_jobs --run <id>`. Prüfung: Tests zu «Start in der Datenverwaltung», GET wird abgewiesen, scheiternder Prozessstart ergibt einen fehlgeschlagenen Lauf; in `tooling/docker.sh demo` startet der Knopf die Tellidepot-Meldung und kehrt sofort zurück
 - [x] 1.6 Tellidepot-Meldung hält Mutationen und Empfänger fest; Empfängerauswahl nach `gartenberg/jobs/recipients.py` verschieben. Prüfung: Tests zu «Ablauf der Meldung», ohne Namen, E-Mail-Adressen und Telefonnummern; bestehende Tests zu «Empfänger der Meldung» bleiben grün
 - [x] 1.7 README «Wiederkehrende Aufgaben»: Ablauf mit Ids statt Personendaten, Start in der Datenverwaltung, Vorschau, Beispiel mit `log`. Prüfung: Die Beispielaufgabe läuft mit `tooling/docker.sh manage run_jobs beispiel` und zeigt ihren Ablauf; danach wieder entfernen
+- [x] 1.8 Fehlermails an Mitglieder mit der Berechtigung `receive_job_failures`, ohne Zugewiesene an die allgemeine Kontaktadresse; Migration und README. Prüfung: Tests zu «Fehlermeldung» und «Empfänger der Fehlermeldung»; `makemigrations --check` ohne Änderung
 
 ## 2. Einstellungen
 

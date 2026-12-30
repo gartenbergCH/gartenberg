@@ -45,6 +45,10 @@ Motivation siehe proposal.md. Befunde aus gartenberg-dashboard, dem Code des Hos
 
 **Vorschau:** `daily_job` nimmt freiwillig eine zweite Funktion `preview` entgegen; `JobRun.preview` kennzeichnet den Lauf. Auf der Kommandozeile `run_jobs brevo-sync --preview`. In der Datenverwaltung ist die Vorschau am nützlichsten, weil sie dort mit den aktuellen Produktionsdaten rechnet statt mit einem Dump. `plan()` ändert nichts, darum braucht die Ausführung dafür keinen Schalter.
 
+### Empfänger der Fehlermails
+
+**Berechtigung `gartenberg.receive_job_failures`** am Modell `JobRun`, für alle Aufgaben gemeinsam und mit derselben Empfängerauswahl wie die fachlichen Mails. Fehlermails sind technisch und helfen hinter der allgemeinen Kontaktadresse kaum jemandem. Ohne Zugewiesene gehen sie weiterhin dorthin, damit kein Fehler unbemerkt bleibt. Verworfen: `CONTACTS['technical']` von juntagrico, denn diese Adresse erscheint auch auf der Login-Seite und ist Absender der Mails zum Zurücksetzen des Passworts.
+
 ### Einstellungen
 
 | Modell | Felder |
@@ -132,7 +136,7 @@ Zuerst wird nur das Konto GartenBerg umgestellt. Irene folgt, sobald die IP-Frei
 
 1. Bei Brevo im Konto GartenBerg prüfen, dass unbekannte IP-Adressen nicht blockiert werden.
 2. Deployment mit Migrationen. Ohne Schlüssel und Einstellungen geschieht nichts.
-3. Konto GartenBerg (inaktiv, mit `delete_unlisted`) und geschützte Adressen aus dem Dashboard übernehmen, danach `BREVO_API_KEY_GARTENBERG` setzen und die App neu starten. Für Irene weder Konto noch Schlüssel erfassen: Ein Schlüssel ohne Konto lässt jeden Lauf fehlschlagen, ein Konto ohne Freigabe jede Vorschau. Patrick «Aufgabenläufe ansehen», «Aufgaben starten» und «Kontaktsync ansehen und Meldungen erhalten» zuweisen, die letzte auch weiteren zuständigen Personen.
+3. Konto GartenBerg (inaktiv, mit `delete_unlisted`) und geschützte Adressen aus dem Dashboard übernehmen, danach `BREVO_API_KEY_GARTENBERG` setzen und die App neu starten. Für Irene weder Konto noch Schlüssel erfassen: Ein Schlüssel ohne Konto lässt jeden Lauf fehlschlagen, ein Konto ohne Freigabe jede Vorschau. Patrick «Aufgabenläufe ansehen», «Aufgaben starten», «Fehlermeldungen der Aufgaben erhalten» und «Kontaktsync ansehen und Meldungen erhalten» zuweisen, die letzte auch weiteren zuständigen Personen.
 4. Im Dashboard «Brevo: Synchronisation» von Hand starten, gleich danach hier die Vorschau. Jede Änderung klären und wiederholen, bis nur noch begründete bleiben.
 5. Im Dashboard den Teilschritt «Brevo: Blockierte Kontakte melden» und aus «Brevo: Synchronisation» alle Teilschritte ausser «Verteilerlisten aktualisieren (Irene)» entfernen. Einzeln abschalten lassen sie sich dort nicht, es braucht eine Codeänderung; den ganzen Job abzuschalten hielte auch Irene an. Danach hier das Konto GartenBerg aktivieren und den Abgleich einmal von Hand starten. Erwartet ist ein Lauf ohne Änderungen.
 6. Am nächsten Morgen Protokoll, Ablauf und Mails prüfen.
