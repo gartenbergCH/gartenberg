@@ -250,6 +250,28 @@ class TellidepotChatEntry(models.Model):
         return self.name
 
 
+class EarlyAssignmentEntry(models.Model):
+    """Bestätigung, dass ein verfrühter Arbeitseinsatz nachgetragen ist, geschrieben von `gartenberg.early_assignments`.
+
+    Bewusst nicht in der Datenverwaltung registriert: Sonst verlangte sie beim Löschen eines Einsatzes auch dafür ein Recht.
+    """
+    assignment = models.OneToOneField(
+        'juntagrico.Assignment', on_delete=models.CASCADE, related_name='early_entry', verbose_name='Arbeitseinsatz')
+    confirmed_at = models.DateTimeField('Bestätigt')
+    confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+', verbose_name='Bestätigt durch')
+    confirmed_by_name = models.CharField('Name', max_length=150)  # bleibt, wenn das Konto gelöscht wird
+
+    class Meta:
+        default_permissions = ()
+        permissions = [('receive_early_assignments', 'Meldung verfrühter Arbeitseinsätze erhalten')]
+        verbose_name = 'Nachtrag eines verfrühten Arbeitseinsatzes'
+        verbose_name_plural = 'Nachträge verfrühter Arbeitseinsätze'
+
+    def __str__(self):
+        return f'Einsatz {self.assignment_id}'
+
+
 class BrevoAccount(models.Model):
     """Einstellungen eines Brevo-Kontos für den Kontaktsync (`gartenberg.brevo`); der Schlüssel kommt aus der Umgebung.
 

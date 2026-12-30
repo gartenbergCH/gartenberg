@@ -1,0 +1,77 @@
+{% extends "juntagrico/manage/base.html" %}
+
+{% block page_title %}
+    <h3>Verfrühte Arbeitseinsätze</h3>
+{% endblock %}
+
+{% block content %}
+    {% if object_list %}
+        <p>
+            Diese Einsätze wurden vor Beginn eines Abos geleistet und zählen deshalb bei keinem Abo. Offene Einsätze bitte in
+            der Datenverwaltung innerhalb der Laufzeit des Abos nachtragen und danach hier bestätigen. Wird stattdessen der
+            Einsatz selbst verschoben, verschwindet er von allein aus der Liste.
+        </p>
+        {{ block.super }}
+    {% else %}
+        <p id="early-assignments-empty">Es gibt keine verfrühten Arbeitseinsätze.</p>
+    {% endif %}
+{% endblock %}
+
+{% block list %}
+    <table id="filter-table" class="list table">
+        <thead>
+            <tr>
+                <th>Vorname</th>
+                <th>Nachname</th>
+                <th>E-Mail</th>
+                <th>Datum</th>
+                <th>Einsatz</th>
+                <th>Wert</th>
+                <th>Abobeginn</th>
+                <th>Status</th>
+                <th data-orderable="false">Datenverwaltung</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for assignment in object_list %}
+                <tr data-assignment-id="{{ assignment.pk }}">
+                    <td>{{ assignment.member.first_name }}</td>
+                    <td>{{ assignment.member.last_name }}</td>
+                    <td><a class="email" href="mailto:{{ assignment.member.email }}">{{ assignment.member.email }}</a></td>
+                    <td data-order="{{ assignment.job.time|date:'c' }}">{{ assignment.job.time|date:"d.m.Y" }}</td>
+                    <td>{{ assignment.title }}</td>
+                    <td data-order="{{ assignment.amount|floatformat:'2u' }}">{{ assignment.amount|floatformat:-2 }}</td>
+                    <td data-order="{{ assignment.subscription_start|date:'c' }}">{{ assignment.subscription_start|date:"d.m.Y" }}</td>
+                    {% if assignment.is_open %}
+                        <td data-order="1-open" data-status="open">
+                            <span class="badge badge-warning">Offen</span>
+                            {% if perms.juntagrico.change_assignment %}
+                                <form method="post" action="{% url 'manage-assignments-early-confirm' assignment.pk %}" class="mt-1">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-success">Nachtrag bestätigen</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    {% else %}
+                        <td data-order="2-entered" data-status="entered">
+                            <span class="badge badge-success">Nachgetragen</span>
+                            <div class="small">
+                                {{ assignment.early_entry.confirmed_at|date:"d.m.Y H:i" }} durch {{ assignment.early_entry.confirmed_by_name }}
+                            </div>
+                        </td>
+                    {% endif %}
+                    <td>
+                        <a href="{% url 'admin:juntagrico_assignment_change' assignment.pk %}{% querystring next=request.path %}">Einsatz öffnen</a>
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}
+
+{% block datatable_constructor %}
+    {{ block.super }}
+    config.order = []  // Reihenfolge des Servers: offene zuerst, dann die jüngsten
+    {# «E-Mail senden» braucht Rechte, die hier nicht vorausgesetzt sind #}
+    config.layout.topStart.features.buttons = [email_copy_button()]
+{% endblock %}

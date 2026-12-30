@@ -108,6 +108,10 @@ Assertions, sondern um einen schnellen Überblick, was grob getestet wird.
   Vorjahr und das laufende Jahr, die Tabelle zeigt zwölf Monate. Ein neu erfasster Einsatz erhöht Plätze, laufendes Total
   und Gesamttotal; danach andere Jahre vergleichen. Zählregeln, Rechte und ungültige Jahre sind in
   `gartenberg/tests/test_year_comparison.py` abgedeckt.
+- **Verfrühte Arbeitseinsätze** (`test_admin_early_assignments.py`): Einen Einsatz vor Abobeginn erfassen, die Seite über das
+  Menü öffnen, den offenen Einsatz mit Link auf die Datenverwaltung wiederfinden und den Nachtrag bestätigen; danach stehen
+  Status, Zeitpunkt und Name. Regeln an den Randtagen, Rechte, überholte Bestätigungen und tägliche Mail sind in
+  `gartenberg/tests/test_early_assignments.py` abgedeckt.
 - **Kennzahlen** (`test_admin_key_figures.py`): «Jahreskennzahlen», «Aboverlauf» und «Anteilscheinverlauf» über das Menü
   öffnen, Schnellwahl und eigener Zeitraum. Die Tests lesen das gezeichnete Diagramm aus Chart.js aus (Werte wie in der
   Tabelle, Achse, Legende, Tooltip, gestrichelter Zwischenstand, keine Konsolenfehler) und schützen damit vor Breaking

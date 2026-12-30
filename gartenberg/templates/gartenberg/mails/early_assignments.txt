@@ -1,0 +1,12 @@
+{% extends "juntagrico/mails/admin/base.txt" %}
+
+{% block message %}
+{% if assignments|length == 1 %}Dieser Arbeitseinsatz wurde{% else %}Diese {{ assignments|length }} Arbeitseinsätze wurden{% endif %} vor Beginn eines Abos geleistet und {{ assignments|pluralize:"zählt,zählen" }} deshalb bei keinem Abo:
+{% for assignment in assignments %}
+- {{ assignment.member.get_name }}, {{ assignment.job.time|date:"d.m.Y" }}: {{ assignment.title }}
+  Wert {{ assignment.amount|floatformat:-2 }}, Abobeginn {{ assignment.subscription_start|date:"d.m.Y" }}
+  {{ server_url }}{% url 'admin:juntagrico_assignment_change' assignment.pk %}
+{% endfor %}
+Bitte innerhalb der Laufzeit des Abos nachtragen und danach hier bestätigen:
+{{ server_url }}{% url 'manage-assignments-early' %}
+{% endblock %}

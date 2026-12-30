@@ -17,6 +17,7 @@ from django.contrib import admin
 
 from gartenberg.api import api
 from gartenberg.catch_up import CatchUpView
+from gartenberg.early_assignments import ConfirmEarlyAssignmentView, EarlyAssignmentsView
 from gartenberg.key_figures.views import ShareHistoryView, SubscriptionHistoryView, YearlyKeyFiguresView
 from gartenberg.views import (
     ActiveSharesView, CanceledSharesView, ContactSyncView, SubscriptionExportView, TellidepotConfirmView,
@@ -33,6 +34,9 @@ urlpatterns = [
     # «manage-assignments» im Namen klappt in juntagrico das Untermenü «Arbeitseinsätze» auf
     path('manage/assignments/catch-up', CatchUpView.as_view(), name='manage-assignments-catch-up'),
     path('manage/assignments/year-comparison', YearComparisonView.as_view(), name='manage-assignments-year-comparison'),
+    path('manage/assignments/early', EarlyAssignmentsView.as_view(), name='manage-assignments-early'),
+    path('manage/assignments/early/<int:pk>/confirm', ConfirmEarlyAssignmentView.as_view(),
+         name='manage-assignments-early-confirm'),
     # «manage-depot» im Namen klappt in juntagrico das Untermenü «Depots» auf
     path('manage/depot/telli', TellidepotView.as_view(), name='manage-depot-telli'),
     path('manage/depot/telli/confirm', TellidepotConfirmView.as_view(), name='manage-depot-telli-confirm'),

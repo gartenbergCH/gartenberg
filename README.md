@@ -14,7 +14,7 @@ This repository sets up a project to be used with juntagrico.science as hosting.
 Angepasste Seiten
 * signup.html -> Hinweis auf Probekorb
 * createsubscription -> select_start_date.html -> Hinweis auf sofort möglichen Start
-* menu/admin/assignments.html -> Menüpunkte «Nachholen» und «Jahresvergleich» (siehe unten)
+* menu/admin/assignments.html -> Menüpunkte «Nachholen», «Jahresvergleich» und «Verfrüht» (siehe unten)
 * menu/admin/key_figures.html -> Menüpunkt «Kennzahlen» (siehe unten)
 * menu/admin/depots.html -> Menüpunkt «Tellidepot» (siehe unten)
 * menu/admin/contact_sync.html -> Menüpunkt «Kontaktsync» (siehe unten)
@@ -52,6 +52,26 @@ gegenüber, ohne Auswahl das Vorjahr und das laufende Jahr. Sichtbar für alle, 
 
 Abgesagte Einsätze zählen nicht, bevorstehende zählen mit. In Klammern steht das laufende Total seit Jahresbeginn. Umgesetzt
 in `gartenberg/year_comparison.py`.
+
+### Verfrühte Arbeitseinsätze
+
+Leistet ein Mitglied einen Einsatz, bevor es einem Abo beitritt, rechnet juntagrico ihn keinem Abo an. Das gilt auch in einer
+Lücke zwischen zwei Abos. «Arbeitseinsätze» > «Verfrüht» (`/manage/assignments/early`) zeigt alle solchen Einsätze, ohne
+künftige und abgesagte und ohne jene von Personen, die danach keinem Abo beigetreten sind.
+
+* **Nachtragen:** den Einsatz in der Datenverwaltung innerhalb der Laufzeit des Abos nachtragen und danach auf der Seite mit
+  «Nachtrag bestätigen» vermerken. Der Vermerk lässt sich nicht zurücknehmen. Wird stattdessen der Einsatz selbst verschoben
+  oder das Beitrittsdatum korrigiert, verschwindet er von allein aus der Liste.
+* **Tägliche Mail:** Offene Einsätze gehen ab 6 Uhr an alle aktiven Mitglieder, denen «Meldung verfrühter Arbeitseinsätze
+  erhalten» (`gartenberg.receive_early_assignments`) am Benutzer oder über eine Gruppe zugewiesen ist. Superuser erhalten sie
+  nur mit Zuweisung. Ist nichts offen, gibt es keine Mail. Auslöser und Protokoll siehe «Wiederkehrende Aufgaben»
+  (`early-assignments`).
+* **Rechte für die Seite:** Sie öffnet, wer Arbeitseinsätze ansehen oder ändern darf; bestätigen kann, wer sie ändern darf. Die
+  Berechtigung für die Mail allein genügt nicht, um deren Links zu öffnen.
+* **Rechte zum Nachtragen:** Vergangene Einsätze lassen sich in der Datenverwaltung nur mit der juntagrico-Berechtigung «kann
+  vergangene Jobs editieren» (`juntagrico.can_edit_past_jobs`) erfassen oder verschieben.
+
+Umgesetzt in `gartenberg/early_assignments.py`.
 
 ### Kennzahlen
 
