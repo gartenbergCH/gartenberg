@@ -91,3 +91,15 @@ Dieselbe Aufgabe MUST NOT zweimal gleichzeitig laufen, auch nicht als Vorschau. 
 - **GIVEN** ein Lauf steht seit gestern auf «läuft», weil ein Deployment ihn beendet hat
 - **WHEN** die Aufgabe wieder startet
 - **THEN** läuft sie, und der frühere Lauf steht als fehlgeschlagen im Protokoll
+
+### Requirement: Auslösen von Hand
+Eine einzelne Aufgabe SHALL sich über die Kommandozeile und in der Datenverwaltung sofort starten lassen, unabhängig von Startstunde und früheren Läufen. Ein solcher Lauf MUST im Protokoll als von Hand ausgelöst erkennbar sein und MUST NOT den automatischen Lauf ersetzen.
+
+#### Scenario: Vor dem automatischen Lauf
+- **GIVEN** die Aufgabe wurde um 05:00 von Hand gestartet
+- **WHEN** um 06:17 ausgelöst wird
+- **THEN** läuft sie auch automatisch, und das Protokoll zeigt beide Läufe
+
+#### Scenario: Unbekannte Aufgabe
+- **WHEN** ein unbekannter Name angegeben wird
+- **THEN** bricht das Kommando mit einem Fehler ab, der die vorhandenen Aufgaben nennt
