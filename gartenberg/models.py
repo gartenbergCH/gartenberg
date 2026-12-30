@@ -226,7 +226,7 @@ class JobRun(models.Model):
             ('receive_distribution_staffing', 'Meldung zur Besetzung der Ernteverteilung erhalten'),
         ]
         constraints = [
-            models.UniqueConstraint(fields=['job', 'due_date'], name='jobrun_once_per_day'),
+            models.UniqueConstraint(fields=['job', 'due_date'], name='jobrun_once_per_due_date'),
             models.UniqueConstraint(fields=['job'], condition=models.Q(status='running'), name='jobrun_one_running'),
         ]
         verbose_name = 'Aufgabenlauf'
