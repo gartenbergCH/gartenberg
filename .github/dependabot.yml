@@ -10,8 +10,7 @@ updates:
       interval: weekly
     open-pull-requests-limit: 10
 
-  # Base image of the app's Dockerfiles. Dependabot matches any filename containing
-  # "dockerfile" (case-insensitive), so this also covers DockerfileTestsystem.
+  # Base image of the app's Dockerfile.
   - package-ecosystem: "docker"
     directory: "/"
     schedule:

@@ -360,24 +360,15 @@ tooling/docker.sh demo
 
 It is started on port 8000. A mailtrap is started on port 8025 (stop with `tooling/docker.sh demo-stop`). Login with user "test", password "test".
 
-### Run Juntagrico locally - Postgres
+### Run Juntagrico locally - production dump
 
-* add a backup file as dump.sql to the folder data
-* insert the following two lines at the top of data/dump.sql
 ```
-CREATE ROLE gartenberg superuser;
-ALTER ROLE gartenberg WITH LOGIN;
+tooling/docker.sh dump-up
 ```
-* run ```docker run -v ./data:/docker-entrypoint-initdb.d -p 5432:5432 -e POSTGRES_PASSWORD='postgres' postgres:18-alpine``` to start the database and wait until it is started. 
-* run ```BUILDKIT_PROGRESS=plain docker compose -f compose-testsystem.yml up --build```
 
-It is started on port 8000. A mailtrap is started on port 8025. Login with your user.
-
-Develop in the container
-* ```docker ps``` -> check the container id
-* ```docker exec -i -t containerid /bin/bash```
-* ```apt-get update```
-* ```apt-get install nano```
+This starts Postgres with the content of `dump/dump.sql`, the application on port 8000 and a mailtrap on port 8025 (stop with
+`tooling/docker.sh dump-stop`). Login with your production user. If there is no dump yet, the latest one is downloaded
+first, which requires SSH access to the server; `tooling/docker.sh dump-download` refreshes it.
 
 ### Test Cases
 

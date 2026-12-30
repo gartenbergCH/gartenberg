@@ -82,8 +82,8 @@ Internet zu suchen, liegt deren Quellcode im Stand des Release-Tags der Version 
 `tooling/docker.sh demo` startet Anwendung und MailHog per Compose im Hintergrund, mit den Demodaten aus
 dem `Dockerfile` (`generate_testdata`, Benutzer `test`/`test`). Anwendung: http://localhost:8000,
 Mails: http://localhost:8025. `tooling/docker.sh demo-stop` räumt auf. Die Daten sind der Stand beim
-Bauen des Images; weitere Testdaten per `docker compose exec juntagrico ./manage.py shell`. Die Variante
-mit Postgres-Dump steht im README.
+Bauen des Images; weitere Testdaten per `docker compose exec juntagrico ./manage.py shell`. Den
+Produktionsstand startet stattdessen `tooling/docker.sh dump-up`.
 
 Fallstricke:
 - **Whitelist:** Der Server läuft mit DEBUG, dann versendet das Mail-Backend nur an `WHITELIST_EMAILS`
