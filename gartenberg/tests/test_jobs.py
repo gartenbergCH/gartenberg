@@ -20,6 +20,7 @@ from django.utils import timezone
 from juntagrico.entity.jobs import AreaCoordinator, Assignment, RecuringJob
 
 from gartenberg.jobs import registry
+from gartenberg.jobs.recipients import MailNotSent, mail_to_permission
 from gartenberg.jobs.registry import daily_job
 from gartenberg.jobs.runner import run_due_jobs, run_job, start_in_background
 from gartenberg.models import JobRun
@@ -331,6 +332,59 @@ class FailureTest(JobTestBase):
         run = JobRun.objects.get(job='test')
         self.assertEqual((run.status, run.result), (JobRun.FAILED, 'Depot fehlt'))
         second.assert_called_once()
+
+
+class MailToPermissionTest(TestCase):
+    """Versand an Personen, denen eine Berechtigung zugewiesen ist"""
+    CODENAME = 'receive_job_failures'
+
+    def setUp(self):
+        self.log = []
+        self.permission = Permission.objects.get(codename=self.CODENAME)
+
+    def member(self, name, permission=True, **user_fields):
+        member = make_member(name, f'{name.lower()}@e2e-test.local')
+        User.objects.filter(pk=member.user.pk).update(**{'is_active': True, **user_fields})
+        if permission:
+            member.user.user_permissions.add(self.permission)
+        return member
+
+    def send(self):
+        return mail_to_permission(self.CODENAME, 'Test', 'juntagrico/mails/admin/base.txt', {'message': 'Hallo'},
+                                  self.log.append)
+
+    def test_empfaenger(self):
+        group = Group.objects.create(name='Zuständige')
+        group.permissions.add(self.permission)
+        anna, beat, emil = self.member('Anna'), self.member('Beat', permission=False), self.member('Emil', is_superuser=True)
+        for member in (anna, beat):
+            member.user.groups.add(group)
+        self.member('Doris', permission=False, is_superuser=True)
+        self.member('Gina', is_active=False)
+        fritz = self.member('Fritz')
+        type(fritz).objects.filter(pk=fritz.pk).update(cancellation_date=DAY, deactivation_date=datetime.date(2020, 1, 1))
+        self.assertEqual(self.send(), 'Mail an 3 Empfänger.')
+        self.assertEqual(sorted(message.to for message in mail.outbox),
+                         [[f'{name}@e2e-test.local'] for name in ('anna', 'beat', 'emil')])
+        line, = self.log
+        self.assertEqual(sorted(map(int, re.findall(r'\d+', line))), sorted([anna.pk, beat.pk, emil.pk]))
+
+    def test_niemand_zugewiesen(self):
+        self.member('Doris', permission=False, is_superuser=True)
+        self.assertEqual(self.send(), 'Keine Mail versendet: Die Berechtigung «Fehlermeldungen der Aufgaben erhalten» ist '
+                                      'niemandem zugewiesen.')
+        self.assertEqual(self.log, ['Keine Mail versendet: Empfänger fehlen.'])
+        self.assertEqual(mail.outbox, [])
+
+    def test_versandfehler_ohne_adresse(self):
+        self.member('Anna')
+        error = OSError('anna@e2e-test.local abgelehnt')
+        with mock.patch('gartenberg.jobs.recipients.EmailBuilder.send', side_effect=error):
+            with self.assertRaises(MailNotSent) as raised:
+                self.send()
+        self.assertEqual(str(raised.exception), 'Mail nicht versendet (OSError).')
+        self.assertIs(raised.exception.__cause__, error)
+        self.assertEqual(self.log, [])
 
 
 class RunJobsCommandTest(JobTestBase):

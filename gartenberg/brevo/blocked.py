@@ -3,11 +3,10 @@ import logging
 from dataclasses import dataclass
 
 from juntagrico.entity.member import Member
-from juntagrico.mailer import EmailBuilder
 
 from gartenberg.brevo.accounts import DISABLED, SetupError, check_lists, find_account, is_enabled, require_key
 from gartenberg.brevo.client import BrevoClient, BrevoError, Contact
-from gartenberg.jobs.recipients import members_with_permission
+from gartenberg.jobs.recipients import mail_to_permission
 from gartenberg.models import BrevoAccount
 
 logger = logging.getLogger(__name__)
@@ -68,7 +67,10 @@ def report_blocked_contacts(log):
     for entry in entries:
         member_id = member_ids.get(entry.contact.email)
         log((f'Mitglied {member_id}, ' if member_id else '') + f'Brevo {entry.contact.id}: blockiert')
-    return f'{len(entries)} blockierte Kontakte. {_send(entries, log)}'
+    mailed = mail_to_permission(
+        'view_contact_sync', 'Kontaktsync: blockierte Kontakte bei Brevo', 'gartenberg/mails/blocked_contacts.txt',
+        {'entries': entries}, log)
+    return f'{len(entries)} blockierte Kontakte. {mailed}'
 
 
 def _reportable(account):
@@ -81,22 +83,3 @@ def _reportable(account):
     numbers = set(exempt.values())
     return [entry for entry in _blocked_contacts(client, lists)
             if not entry.contact.list_ids or not entry.contact.list_ids <= numbers]
-
-
-def _send(entries, log):
-    recipients = members_with_permission('view_contact_sync')
-    if not recipients:
-        log('Keine Mail versendet: Empfänger fehlen.')
-        return ('Keine Mail versendet: Die Berechtigung «Kontaktsync ansehen und Meldungen erhalten» ist niemandem '
-                'zugewiesen.')
-    try:
-        EmailBuilder(
-            recipients, 'Kontaktsync: blockierte Kontakte bei Brevo', 'gartenberg/mails/blocked_contacts.txt',
-            {'entries': entries},
-        ).send()
-    except Exception as error:
-        # Der Text eines Mailfehlers nennt vereinzelt die Adressen der Empfänger
-        raise ReportFailed(
-            f'{len(entries)} blockierte Kontakte. Meldung nicht versendet ({type(error).__name__}).') from error
-    log(f'Mail an {len(recipients)} Empfänger')
-    return f'Mail an {len(recipients)} Empfänger.'

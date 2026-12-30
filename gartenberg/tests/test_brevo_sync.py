@@ -342,7 +342,7 @@ class FailureTest(SyncTestBase):
             run = self.run_sync(fails=True)
         self.assertEqual(len(self.gb.on_list(MAIN)), 3)
         self.assertIn('3 neu', run.result)
-        self.assertIn('Bericht nicht versendet (OSError)', run.result)
+        self.assertIn('Mail nicht versendet (OSError)', run.result)
 
 
 class ReportTest(SyncTestBase):
@@ -370,7 +370,7 @@ class ReportTest(SyncTestBase):
         self.assertIn(anna.email, irene)
         self.assertNotIn(beat.email, irene)
         self.assertIn(f'GartenBerg: Brevo {deleted}: gelöscht, bisher in Nebenbezüger', self.lines(run))
-        self.assertEqual(self.lines(run)[-1], 'Bericht an 1 Empfänger')
+        self.assertRegex(self.lines(run)[-1], r'^Mail an Mitglied \d+$')
 
     def test_empfaenger(self):
         self.set_up_account()
@@ -386,7 +386,7 @@ class ReportTest(SyncTestBase):
         run = self.run_sync()
         self.assertEqual(sorted(message.to[0] for message in self.reports()), ['beat@e2e-test.local', 'rita@e2e-test.local'])
         self.assertTrue(all(len(message.to) == 1 for message in self.reports()))
-        self.assertIn('Bericht an 2 Empfänger', run.result)
+        self.assertIn('Mail an 2 Empfänger', run.result)
 
     def test_niemand_zugewiesen(self):
         self.set_up_account()
@@ -412,7 +412,7 @@ class PreviewTest(SyncTestBase):
 
     def test_nennt_genau_was_der_abgleich_tut(self):
         account = self.set_up_account(active=False)
-        self.recipient()
+        rita = self.recipient()
         anna, beat = self.member('Anna'), self.member('Beat')
         for member in (anna, beat):
             self.subscribe(member)
@@ -432,7 +432,7 @@ class PreviewTest(SyncTestBase):
         run = self.run_sync()
         # Die Id bei Brevo entsteht erst beim Anlegen
         executed = [re.sub(r' \(Brevo \d+\)$', '', line) for line in self.lines(run)]
-        self.assertEqual(executed, [*self.lines(preview), 'Bericht an 1 Empfänger'])
+        self.assertEqual(executed, [*self.lines(preview), f'Mail an Mitglied {rita.pk}'])
         self.assertIn('1 neu, 1 geändert, 1 entfernt, 1 gelöscht, 1 geschützt', run.result)
 
     def test_fehler(self):

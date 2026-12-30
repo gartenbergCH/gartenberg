@@ -1,5 +1,11 @@
-"""Empfänger der Mails, die eine Aufgabe an zuständige Personen versendet."""
+"""Mails, die eine Aufgabe an zuständige Personen versendet."""
+from django.contrib.auth.models import Permission
 from juntagrico.entity.member import Member
+from juntagrico.mailer import EmailBuilder
+
+
+class MailNotSent(Exception):
+    """Der Versand ist gescheitert; der Text nennt nur die Art des Fehlers, `__cause__` den Fehler selbst."""
 
 
 def members_with_permission(codename):
@@ -8,3 +14,22 @@ def members_with_permission(codename):
     Superuser ohne Zuweisung sind bewusst nicht dabei: Sie dürfen alles, wollen aber nicht jede Meldung.
     """
     return Member.objects.by_permission(codename).active().filter(user__is_active=True)
+
+
+def mail_to_permission(codename, subject, template, context, log):
+    """Mailt allen, denen die Berechtigung zugewiesen ist, und gibt einen Satz fürs Ergebnis der Aufgabe zurück.
+
+    Ist sie niemandem zugewiesen, ist das kein Fehler: So ist es vor der Einführung einer Meldung.
+    """
+    try:
+        recipients = list(members_with_permission(codename))
+        if not recipients:
+            log('Keine Mail versendet: Empfänger fehlen.')
+            label = Permission.objects.get(codename=codename).name
+            return f'Keine Mail versendet: Die Berechtigung «{label}» ist niemandem zugewiesen.'
+        EmailBuilder(recipients, subject, template, context).send()
+    except Exception as error:
+        # Der Text eines Mailfehlers nennt vereinzelt die Adressen der Empfänger
+        raise MailNotSent(f'Mail nicht versendet ({type(error).__name__}).') from error
+    log(f'Mail an Mitglied {", ".join(str(member.pk) for member in recipients)}')
+    return f'Mail an {len(recipients)} Empfänger.'

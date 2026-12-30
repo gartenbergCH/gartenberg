@@ -9,12 +9,11 @@ from dataclasses import dataclass, replace
 
 from django.db.models import TextChoices
 from django.utils import timezone
-from juntagrico.mailer import EmailBuilder
 
 from gartenberg.brevo.accounts import DISABLED, SetupError, check_lists, find_account, is_enabled, require_key
 from gartenberg.brevo.client import FIRST_NAME, LAST_NAME, BrevoClient, BrevoError
 from gartenberg.brevo.targets import Role, load_people
-from gartenberg.jobs.recipients import members_with_permission
+from gartenberg.jobs.recipients import MailNotSent, mail_to_permission
 from gartenberg.models import BrevoAccount, BrevoProtectedAddress
 
 logger = logging.getLogger(__name__)
@@ -283,10 +282,12 @@ def sync_contacts(log):
     notes, failed = [], False
     if any(outcome.done for outcome in outcomes):
         try:
-            notes.append(_send_report(outcomes, log))
-        except Exception as error:
+            notes.append(mail_to_permission(
+                'view_contact_sync', 'Kontaktsync: Änderungen bei Brevo', 'gartenberg/mails/contact_sync_report.txt',
+                {'outcomes': [outcome for outcome in outcomes if outcome.done]}, log))
+        except MailNotSent as error:
             logger.exception('Bericht des Kontaktsyncs konnte nicht versendet werden')
-            notes.append(f'Bericht nicht versendet ({type(error).__name__}).')
+            notes.append(str(error))
             failed = True
     return _finish(outcomes, lambda outcome: outcome.counts, notes, failed)
 
@@ -297,17 +298,3 @@ def preview_contacts(log):
         return DISABLED
     outcomes = _process_accounts(_preview_account, log, include_inactive=True)
     return _finish(outcomes, lambda outcome: f'{len(outcome.done)} Änderungen ({outcome.counts})')
-
-
-def _send_report(outcomes, log):
-    recipients = members_with_permission('view_contact_sync')
-    if not recipients:
-        log('Kein Bericht versendet: Empfänger fehlen.')
-        return ('Kein Bericht versendet: Die Berechtigung «Kontaktsync ansehen und Meldungen erhalten» ist niemandem '
-                'zugewiesen.')
-    EmailBuilder(
-        recipients, 'Kontaktsync: Änderungen bei Brevo', 'gartenberg/mails/contact_sync_report.txt',
-        {'outcomes': [outcome for outcome in outcomes if outcome.done]},
-    ).send()
-    log(f'Bericht an {len(recipients)} Empfänger')
-    return f'Bericht an {len(recipients)} Empfänger.'

@@ -13,9 +13,8 @@ from django.db.models import F, Q, TextChoices
 from django.utils import timezone
 from juntagrico.entity.depot import Depot
 from juntagrico.entity.member import Member, SubscriptionMembership
-from juntagrico.mailer import EmailBuilder
 
-from gartenberg.jobs.recipients import members_with_permission
+from gartenberg.jobs.recipients import mail_to_permission
 from gartenberg.models import TellidepotChatEntry
 
 
@@ -228,12 +227,7 @@ def report_open_changes(log):
             log(f'{status.label}: ' + (
                 f'Mitglied {person.member.pk}' if person.member else f'Chat-Eintrag {person.entry.pk} (Mitglied gelöscht)'))
 
-    recipients = members_with_permission('manage_tellidepot')
-    if not recipients:
-        log('Keine Mail versendet: Empfänger fehlen.')
-        return f'{counts}. Keine Mail versendet: Die Berechtigung «Tellidepot verwalten» ist niemandem zugewiesen.'
-    EmailBuilder(
-        recipients, 'Tellidepot-Chat: offene Mutationen', 'gartenberg/mails/tellidepot_changes.txt', {'changes': changes},
-    ).send()
-    log(f'Mail an Mitglied {", ".join(str(member.pk) for member in recipients)}')
-    return f'{counts}. Mail an {len(recipients)} Empfänger.'
+    mailed = mail_to_permission(
+        'manage_tellidepot', 'Tellidepot-Chat: offene Mutationen', 'gartenberg/mails/tellidepot_changes.txt',
+        {'changes': changes}, log)
+    return f'{counts}. {mailed}'
