@@ -1,21 +1,27 @@
 """Wiederkehrende Aufgaben (openspec: scheduled-jobs)."""
 import datetime
+import re
+import subprocess
+import sys
+from importlib import import_module
 from io import StringIO
 from unittest import mock
 from zoneinfo import ZoneInfo
 
-from django.contrib.auth.models import Permission
+from django.apps import apps
+from django.contrib.auth.models import Permission, User
 from django.core import mail
 from django.core.management import call_command, get_commands
 from django.core.management.base import CommandError
 from django.db import transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from juntagrico.entity.jobs import AreaCoordinator, Assignment, RecuringJob
 
 from gartenberg.jobs import registry
 from gartenberg.jobs.registry import daily_job
-from gartenberg.jobs.runner import run_due_jobs
+from gartenberg.jobs.runner import run_due_jobs, run_job, start_in_background
 from gartenberg.models import JobRun
 from gartenberg.tests.test_assignment_amount import STORAGES, Fixtures, make_member
 
@@ -36,10 +42,10 @@ class JobTestBase(TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def add_job(self, name='test', hour=6, **kwargs):
+    def add_job(self, name='test', hour=6, preview=None, **kwargs):
         """Registriert eine Aufgabe; `kwargs` wie bei `Mock`, etwa `side_effect` für einen Fehler."""
         func = mock.Mock(**{'return_value': 'erledigt', **kwargs})
-        daily_job(name, f'Aufgabe {name}', hour)(func)
+        daily_job(name, f'Aufgabe {name}', hour, preview=preview)(func)
         return func
 
     def add_failing_job(self, name='test', reason='Depot fehlt'):
@@ -104,7 +110,7 @@ class LockTest(JobTestBase):
     def test_ausloesen_waehrend_die_aufgabe_laeuft(self):
         job = self.add_job()
         inner = []
-        job.side_effect = lambda: inner.append(run_due_jobs()) or 'erledigt'
+        job.side_effect = lambda log: inner.append(run_due_jobs()) or 'erledigt'
         self.trigger(6)
         job.assert_called_once()
         self.assertEqual(inner, [[]])
@@ -113,7 +119,7 @@ class LockTest(JobTestBase):
     def test_abgebrochener_lauf(self):
         job = self.add_job()
         with at(6):
-            JobRun.objects.create(job='test', due_date=DAY, started_at=datetime.datetime.now(datetime.UTC))
+            JobRun.objects.create(job='test', due_date=DAY, started_at=timezone.now())
         self.trigger(7)
         job.assert_not_called()
         self.assertEqual(JobRun.objects.get().status, JobRun.RUNNING)
@@ -125,6 +131,111 @@ class LockTest(JobTestBase):
         job.assert_called_once()
         self.trigger_failing(6, day=DAY + datetime.timedelta(days=1))
         self.assertEqual(job.call_count, 2)
+
+
+class NeverConcurrentTest(JobTestBase):
+    """Nie gleichzeitig"""
+    def start(self, *args, preview=False, **kwargs):
+        with at(*args, **kwargs):
+            return run_job(registry.jobs['test'], preview=preview)
+
+    def hang(self, *args, **fields):
+        with at(*args):
+            return JobRun.objects.create(**{'job': 'test', 'started_at': timezone.now(), **fields})
+
+    def test_von_hand_waehrend_eines_laufs(self):
+        job = self.add_job(preview=mock.Mock())
+        self.hang(6, 0)
+        self.assertIsNone(self.start(6, 30))
+        self.assertIsNone(self.start(6, 30, preview=True))
+        job.assert_not_called()
+        self.assertEqual(JobRun.objects.count(), 1)
+
+    def test_waehrend_einer_vorschau(self):
+        job = self.add_job()
+        self.hang(6, 0, preview=True)
+        self.assertIsNone(self.start(6, 30))
+        job.assert_not_called()
+
+    def test_andere_aufgabe_laeuft_trotzdem(self):
+        self.add_job()
+        self.hang(6, 0, job='andere')
+        self.assertEqual(self.start(6, 30).status, JobRun.SUCCEEDED)
+
+    def test_automatischer_lauf_wird_nachgeholt(self):
+        job = self.add_job()
+        manual = self.hang(6, 16)
+        self.assertEqual(self.trigger(6, 17), [])
+        JobRun.objects.filter(pk=manual.pk).update(status=JobRun.SUCCEEDED)
+        run, = self.trigger(7, 17)
+        self.assertEqual(run.due_date, DAY)
+        job.assert_called_once()
+
+    def test_haengender_lauf_verhindert_den_naechsten_nicht(self):
+        self.add_job()
+        yesterday = DAY - datetime.timedelta(days=1)
+        with at(6, day=yesterday):
+            stale = JobRun.objects.create(job='test', due_date=yesterday, started_at=timezone.now(), log='06:17:01 A\n')
+        run, = self.trigger(6)
+        self.assertEqual(run.status, JobRun.SUCCEEDED)
+        stale.refresh_from_db()
+        self.assertEqual((stale.status, stale.log), (JobRun.FAILED, '06:17:01 A\n'))
+        self.assertIn('Abgebrochen', stale.result)
+
+    def test_erst_nach_einer_stunde_abgebrochen(self):
+        self.add_job()
+        self.hang(6, 0)
+        self.assertIsNone(self.start(7, 0))
+        self.assertIsNotNone(self.start(7, 1))
+
+    def test_migration_schliesst_haengende_laeufe_ab(self):
+        running, done = self.hang(6), self.hang(6, status=JobRun.SUCCEEDED, result='erledigt')
+        import_module('gartenberg.migrations.0018_jobrun_log_preview_lock').close_running(apps, None)
+        for run in (running, done):
+            run.refresh_from_db()
+        self.assertEqual((running.status, done.status, done.result), (JobRun.FAILED, JobRun.SUCCEEDED, 'erledigt'))
+
+
+class RunLogTest(JobTestBase):
+    """Ablauf im Protokoll"""
+    def test_zeilen_mit_uhrzeit_in_reihenfolge(self):
+        def job(log):
+            for line in ('eins', 'zwei', 'drei'):
+                log(line)
+        self.add_job(side_effect=job)
+        self.trigger(6)
+        self.assertEqual(JobRun.objects.get().log, '06:17:00 eins\n06:17:00 zwei\n06:17:00 drei\n')
+
+    def test_sofort_gespeichert(self):
+        seen = []
+
+        def job(log):
+            log('eins')
+            log('zwei')
+            seen.append(JobRun.objects.values_list('status', 'log').get())
+        self.add_job(side_effect=job)
+        self.trigger(6)
+        self.assertEqual(seen, [(JobRun.RUNNING, '06:17:00 eins\n06:17:00 zwei\n')])
+
+    def test_fehler_unterwegs(self):
+        def job(log):
+            log('eins')
+            log('zwei')
+            raise RuntimeError('Abbruch')
+        self.add_job(side_effect=job)
+        self.trigger_failing(6)
+        run = JobRun.objects.get()
+        self.assertEqual((run.status, run.result, run.log.count('\n')), (JobRun.FAILED, 'Abbruch', 2))
+        self.assertIn(reverse('admin:gartenberg_jobrun_change', args=[run.pk]), mail.outbox[0].body)
+
+    def test_zeilen_ueberstehen_ein_rollback(self):
+        def job(log):
+            with transaction.atomic():
+                log('eins')
+                raise RuntimeError('Abbruch')
+        self.add_job(side_effect=job)
+        self.trigger_failing(6)
+        self.assertEqual(JobRun.objects.get().log, '06:17:00 eins\n')
 
 
 class LogTest(JobTestBase):
@@ -144,7 +255,7 @@ class LogTest(JobTestBase):
         self.assertEqual(JobRun.objects.values_list('status', 'result').get(), (JobRun.SUCCEEDED, ''))
 
     def test_rollback_der_aufgabe_laesst_das_protokoll_stehen(self):
-        def job():
+        def job(log):
             with transaction.atomic():
                 make_member('Franz', 'franz@e2e-test.local')
                 raise RuntimeError('Abbruch')
@@ -240,6 +351,55 @@ class RunJobsCommandTest(JobTestBase):
             self.run_jobs('drei')
         self.assertFalse(JobRun.objects.exists())
 
+    def test_aufgabe_laeuft_bereits(self):
+        job = self.add_job()
+        with at(5):
+            JobRun.objects.create(job='test', started_at=timezone.now())
+        with self.assertRaisesMessage(CommandError, 'läuft bereits'):
+            self.run_jobs('test')
+        job.assert_not_called()
+
+    def test_zeigt_den_ablauf(self):
+        self.add_job(side_effect=lambda log: log('eine Zeile'))
+        self.assertIn('05:17:00 eine Zeile\n', self.run_jobs('test'))
+
+    def test_vorschau_ersetzt_den_automatischen_lauf_nicht(self):
+        preview = mock.Mock(return_value='0 Änderungen')
+        job = self.add_job(preview=preview)
+        self.assertIn('0 Änderungen', self.run_jobs('test', '--preview'))
+        job.assert_not_called()
+        self.trigger(6)
+        job.assert_called_once()
+        preview.assert_called_once()
+        self.assertEqual(list(JobRun.objects.values_list('preview', 'due_date')), [(False, DAY), (True, None)])
+
+    def test_ohne_angebotene_vorschau(self):
+        self.add_job()
+        for args, message in ((['test', '--preview'], 'keine Vorschau'), (['--preview'], 'Namen einer Aufgabe')):
+            with self.subTest(args=args), self.assertRaisesMessage(CommandError, message):
+                self.run_jobs(*args)
+        self.assertFalse(JobRun.objects.exists())
+
+    def test_fehlermail_der_vorschau(self):
+        self.add_job(preview=mock.Mock(side_effect=RuntimeError('Abbruch')))
+        with self.assertLogs('gartenberg.jobs.runner', 'ERROR'), self.assertRaises(CommandError):
+            self.run_jobs('test', '--preview')
+        self.assertIn('Vorschau der Aufgabe «Aufgabe test»', mail.outbox[0].subject)
+
+    def test_angelegten_lauf_ausfuehren(self):
+        preview = mock.Mock(return_value='nichts')
+        job = self.add_job(preview=preview)
+        with at(5):
+            run = JobRun.objects.create(job='test', started_at=timezone.now(), preview=True, log='05:17:00 Gestartet\n')
+        self.run_jobs('--run', str(run.pk))
+        run.refresh_from_db()
+        self.assertEqual((run.status, run.result, run.log), (JobRun.SUCCEEDED, 'nichts', '05:17:00 Gestartet\n'))
+        job.assert_not_called()
+        for args in (['--run', str(run.pk)], ['--run', '0'], ['test', '--run', str(run.pk)]):
+            with self.subTest(args=args), self.assertRaises(CommandError):
+                self.run_jobs(*args)
+        preview.assert_called_once()
+
     def test_fehler_ergibt_fehlercode(self):
         self.add_failing_job()
         with self.assertLogs('gartenberg.jobs.runner', 'ERROR'), self.assertRaises(CommandError):
@@ -332,3 +492,123 @@ class AdminTest(JobTestBase):
             self.assertEqual(self.client.post(url, {'result': 'anders', 'post': 'yes'}).status_code, 403)
         self.automatic.refresh_from_db()
         self.assertEqual(self.automatic.result, 'erledigt')
+
+    def test_ablauf_nur_beim_einzelnen_lauf(self):
+        self.login(permission=True)
+        JobRun.objects.filter(pk=self.automatic.pk).update(log='06:17:01 Zeile A\n06:17:02 Zeile B\n')
+        self.assertContains(self.client.get(self.detail_url), '06:17:01 Zeile A<br>06:17:02 Zeile B')
+        self.assertNotContains(self.client.get(self.list_url), 'Zeile A')
+        self.assertEqual(self.client.post(self.detail_url, {'log': 'anders'}).status_code, 403)
+
+    def test_vorschau_ist_erkennbar(self):
+        self.login(permission=True)
+        JobRun.objects.filter(pk=self.manual.pk).update(preview=True)
+        self.assertContains(self.client.get(self.list_url), 'Vorschau')
+
+    def test_frueherer_lauf_ohne_ablauf(self):
+        self.login(permission=True)
+        self.assertEqual(self.automatic.log, '')
+        self.assertContains(self.client.get(self.detail_url), 'Ablauf')
+
+
+@override_settings(STORAGES=STORAGES)
+class StartTest(JobTestBase):
+    """Start in der Datenverwaltung"""
+    def setUp(self):
+        super().setUp()
+        self.job = self.add_job()
+        # Mit Signatur wie echte Aufgaben: Ein Template, das sie aufruft statt nachzusehen, fiele sonst nicht auf
+        self.preview = mock.create_autospec(lambda log: None)
+        self.add_job('mit-vorschau', preview=self.preview)
+        self.real_popen = subprocess.Popen
+        patcher = mock.patch('gartenberg.jobs.runner.subprocess.Popen')
+        self.popen = patcher.start()
+        self.addCleanup(patcher.stop)
+        self.list_url = reverse('admin:gartenberg_jobrun_changelist')
+        self.start_url = reverse('admin:gartenberg_jobrun_start')
+
+    def login(self, *permissions):
+        self.member = make_member('Karin', 'karin@e2e-test.local')
+        user = self.member.user
+        user.is_staff = True
+        user.save()
+        user.user_permissions.set(Permission.objects.filter(codename__in=permissions))
+        self.client.force_login(user)
+
+    def start(self, job='test', **data):
+        return self.client.post(self.start_url, {'job': job, **data})
+
+    def test_start_kehrt_sofort_zurueck(self):
+        self.login('view_jobrun', 'run_jobs')
+        response = self.start()
+        run = JobRun.objects.get()
+        detail_url = reverse('admin:gartenberg_jobrun_change', args=[run.pk])
+        self.assertRedirects(response, detail_url)
+        self.assertEqual((run.status, run.due_date, run.preview), (JobRun.RUNNING, None, False))
+        self.assertRegex(run.log, rf'^\d\d:\d\d:\d\d Gestartet von Mitglied {self.member.pk}\n$')
+        self.job.assert_not_called()
+        (command,), options = self.popen.call_args
+        self.assertEqual(command[0], sys.executable)
+        self.assertEqual(command[2:], ['run_jobs', '--run', str(run.pk)])
+        self.assertTrue(options['start_new_session'])
+
+        call_command(*command[2:], stdout=StringIO())
+        self.assertContains(self.client.get(detail_url), 'erledigt')
+
+    def test_benutzerkonto_ohne_mitglied(self):
+        # Direkt statt über die Seite: juntagrico lässt solche Konten sich nicht anmelden
+        user = User.objects.create_superuser('root', 'root@e2e-test.local', 'x')
+        run = start_in_background(registry.jobs['test'], user)
+        self.assertIn(f'Gestartet von Benutzerkonto {user.pk}', run.log)
+
+    def test_vorschau(self):
+        self.login('view_jobrun', 'run_jobs')
+        self.start('mit-vorschau', preview='1')
+        self.assertTrue(JobRun.objects.get().preview)
+
+    def test_knoepfe(self):
+        self.login('view_jobrun', 'run_jobs')
+        rows = re.findall(r'<tr data-job="(.*?)">(.*?)</tr>', self.client.get(self.list_url).content.decode(), re.S)
+        self.assertEqual([(name, html.count('Jetzt ausführen'), html.count('Vorschau')) for name, html in rows],
+                         [('test', 1, 0), ('mit-vorschau', 1, 1)])
+        self.preview.assert_not_called()
+
+    def test_nur_ansehen(self):
+        self.login('view_jobrun')
+        self.assertNotContains(self.client.get(self.list_url), 'Jetzt ausführen')
+        self.assertEqual(self.start().status_code, 403)
+        self.popen.assert_not_called()
+        self.assertFalse(JobRun.objects.exists())
+
+    def test_nur_per_post_und_nur_vorhandenes(self):
+        self.login('view_jobrun', 'run_jobs')
+        self.assertEqual(self.client.get(self.start_url).status_code, 405)
+        self.assertEqual(self.start('fehlt').status_code, 404)
+        self.assertEqual(self.start(preview='1').status_code, 404)
+        self.assertFalse(JobRun.objects.exists())
+
+    def test_doppelt_geklickt(self):
+        self.login('view_jobrun', 'run_jobs')
+        self.start()
+        response = self.client.post(self.start_url, {'job': 'test'}, follow=True)
+        self.assertContains(response, 'läuft bereits')
+        self.assertEqual(JobRun.objects.count(), 1)
+        self.popen.assert_called_once()
+
+    def test_prozessstart_scheitert(self):
+        self.login('view_jobrun', 'run_jobs')
+        self.popen.side_effect = OSError(12, 'Cannot allocate memory')
+        with self.assertLogs('gartenberg.jobs.runner', 'ERROR'):
+            self.start()
+        run = JobRun.objects.get()
+        self.assertEqual(run.status, JobRun.FAILED)
+        self.assertIn('Cannot allocate memory', run.result)
+
+    def test_kommando_laesst_sich_ausfuehren(self):
+        """Der Aufruf selbst, ohne Datenbank: Pfad und Argumente stimmen."""
+        self.login('view_jobrun', 'run_jobs')
+        self.start()
+        (command,), _ = self.popen.call_args
+        with mock.patch('gartenberg.jobs.runner.subprocess.Popen', self.real_popen):
+            result = subprocess.run([*command[:3], '--help'], capture_output=True, text=True)
+        self.assertIn('--run', result.stdout)

@@ -17,6 +17,7 @@ Angepasste Seiten
 * menu/admin/assignments.html -> Menüpunkte «Nachholen» und «Jahresvergleich» (siehe unten)
 * menu/admin/key_figures.html -> Menüpunkt «Kennzahlen» (siehe unten)
 * menu/admin/depots.html -> Menüpunkt «Tellidepot» (siehe unten)
+* menu/admin/contact_sync.html -> Menüpunkt «Kontaktsync» (siehe unten)
 * manage/subscription/show.html -> Button «Export als CSV» (siehe unten)
 * manage/share/show.html, manage/share/canceled.html -> Spalte «Ausgeliehen» (siehe unten)
 * manage/share/show.html -> Spalte «Mitgliedschaftsjahre» (siehe unten)
@@ -78,21 +79,31 @@ ohne Fehlermail.** Ob die Aufgaben laufen, zeigt das Protokoll.
 * **Fälligkeit:** beim ersten Auslösen ab der Startstunde (Schweizer Zeit), höchstens einmal pro Tag, auch nach einem Fehler
   oder Abbruch. Verpasste Vortage werden nicht nachgeholt.
 * **Protokoll:** «Aufgabenläufe» in der Datenverwaltung (Berechtigung `gartenberg.view_jobrun`), nur lesbar, 90 Tage lang.
-  Bleibt ein Lauf auf «läuft» stehen, wurde er abgebrochen, etwa durch ein Deployment.
+  Der einzelne Lauf zeigt zusätzlich den Ablauf, Zeile um Zeile mit Uhrzeit. Personen stehen dort mit der Id des Mitglieds,
+  nie mit Name, E-Mail-Adresse oder Telefonnummer.
+* **Nie gleichzeitig:** Dieselbe Aufgabe läuft nie zweimal zugleich. Bleibt ein Lauf auf «läuft» stehen, wurde er
+  abgebrochen, etwa durch ein Deployment. Nach einer Stunde gilt er beim nächsten Start als fehlgeschlagen.
 * **Fehler:** Mail mit Grund und Link auf den Protokolleintrag an `CONTACTS['general']`, der Stacktrace steht im Log.
-* **Von Hand:** `./manage.py run_jobs <name>` startet eine Aufgabe sofort, zusätzlich zum automatischen Lauf. Ohne Name
-  laufen die fälligen Aufgaben.
+* **Von Hand:** «Jetzt ausführen» über der Liste der Aufgabenläufe (zusätzlich nötig: Berechtigung «Aufgaben starten»,
+  `gartenberg.run_jobs`) oder `./manage.py run_jobs <name>` startet eine Aufgabe sofort, zusätzlich zum automatischen Lauf.
+  Der Knopf startet einen eigenen Prozess und führt gleich zum neuen Lauf; Ergebnis und Ablauf erscheinen beim Neuladen.
+  Ohne Name führt das Kommando die fälligen Aufgaben aus.
+* **Vorschau:** Bietet eine Aufgabe sie an, zeigt der Knopf «Vorschau» oder `./manage.py run_jobs <name> --preview` im
+  Ablauf, was ein Lauf ändern würde, ohne etwas zu ändern.
 
 Neue Aufgabe: eine Funktion in `gartenberg/scheduled.py` registrieren (wird beim Start geladen). Die Fachlogik gehört ins
-Modul ihres Themas. Der Rückgabewert steht im Protokoll und darf keine Namen, E-Mail-Adressen oder Telefonnummern enthalten.
-Fehler sind Ausnahmen; ihre Meldung steht in Protokoll und Mail.
+Modul ihres Themas. Mit `log` hält sie Zeilen im Ablauf fest, jede wird sofort gespeichert. Der Rückgabewert ist das Ergebnis.
+Fehler sind Ausnahmen; ihre Meldung steht in Protokoll und Mail. Keiner dieser Texte darf Namen, E-Mail-Adressen oder
+Telefonnummern enthalten, Personen werden mit einer Id genannt. Eine Vorschau ist eine zweite Funktion mit derselben
+Signatur: `daily_job(…, preview=funktion)`.
 
 ```python
 from gartenberg.jobs.registry import daily_job
 
 
 @daily_job('beispiel', 'Beispielaufgabe', hour=6)
-def beispiel():
+def beispiel(log):
+    log('Mail an Mitglied 12, 34, 56')
     return '3 Mails versendet'
 ```
 
@@ -122,6 +133,44 @@ Bestätigung mit einem Hinweis abgewiesen.
   und die tägliche Aufgabe schlägt mit einer Fehlermail fehl. Die Bestätigungen bleiben erhalten.
 
 Umgesetzt in `gartenberg/tellidepot.py`.
+
+### Kontaktsync
+
+Die Verteilerlisten der Brevo-Konten GartenBerg und Irene werden täglich ab 6 Uhr mit den Betriebsdaten abgeglichen (Aufgabe
+`brevo-sync`, siehe «Wiederkehrende Aufgaben»). Jede Person gehört je Konto auf höchstens eine Liste, es gilt die erste
+zutreffende. Erster und letzter Tag zählen dazu:
+
+* **Hauptbezüger:** Hauptbezüger eines nicht deaktivierten Abos, auch eines bestellten, noch nicht aktivierten.
+* **Nebenbezüger:** laufende Mitgliedschaft in einem laufenden Abo.
+* **Genossenschafter ohne Abo:** mindestens ein bezahlter, nicht zurückbezahlter Anteilschein.
+* **Interessierte:** war Mitglied eines inzwischen deaktivierten Abos. Nur, wenn für das Konto eine solche Liste hinterlegt ist.
+
+Zugeordnet wird über die E-Mail-Adresse. Fehlende Kontakte werden angelegt, Namen nachgeführt. Wer die Liste wechselt, behält
+seinen Kontakt samt Blockierung. «Interessierte (manuell)» und nicht hinterlegte Listen bleiben unverändert, ebenso Kontakte
+ohne E-Mail-Adresse. Geändert wird erst, wenn alle Listen und Kontakte gelesen sind; fehlt eine Liste oder gibt es keinen
+einzigen Hauptbezüger, bleibt das Konto unverändert, und die Aufgabe schlägt fehl.
+
+* **Löschen:** Wer durch den Abgleich seine letzte Liste verliert, wird bei Brevo gelöscht. Mit «Alle Kontakte ohne Liste
+  löschen» (am Konto) gilt das auch für Kontakte, die schon vorher auf keiner Liste standen. Ausgenommen sind die «Geschützten
+  Adressen (Brevo)» in der Datenverwaltung, etwa Testempfänger einer Kampagne. Sie gelten für beide Konten.
+* **Einstellungen:** «Brevo-Konten» in der Datenverwaltung enthält je Konto die Nummern der Listen. Ein neues Konto ist inaktiv und
+  wird erst nach dem Aktivieren abgeglichen. Die API-Schlüssel stehen in den Umgebungsvariablen `BREVO_API_KEY_GARTENBERG` und
+  `BREVO_API_KEY_IRENE`; die Datenverwaltung zeigt nur, ob sie gesetzt sind. Fehlt zu einem aktiven Konto der Schlüssel oder
+  zu einem Schlüssel das Konto, schlägt die Aufgabe fehl.
+* **Vorschau:** Sie zeigt bei den Aufgabenläufen für alle erfassten Konten, auch inaktive, was ein Lauf ändern würde. Vor dem
+  Aktivieren und nach jeder Änderung der Einstellungen ausführen.
+* **Seite «Kontaktsync»** im Adminmenü (`/manage/contact-sync`): blockierte Kontakte des Kontos GartenBerg, die auf mindestens
+  einer Liste stehen, bei jedem Aufruf frisch von Brevo gelesen. Blockierte Kontakte erhalten keine Rundmails mehr.
+* **Meldung blockierter Kontakte:** täglich nach dem Abgleich (Aufgabe `brevo-blocked`), solange die Blockierung besteht und das
+  Konto GartenBerg aktiv ist. Nicht gemeldet wird, wer nur auf den Listen Nebenbezüger, Interessierte und «Interessierte (manuell)»
+  steht.
+* **Berechtigung:** «Kontaktsync ansehen und Meldungen erhalten» (`gartenberg.view_contact_sync`) öffnet die Seite und bestimmt,
+  wer die Meldung und den Bericht über ausgeführte Änderungen per Mail erhält. Beide enthalten Namen und E-Mail-Adressen, das
+  Protokoll nur Ids. Superuser sehen die Seite immer, erhalten die Mails aber nur mit Zuweisung.
+* **Staging und Debug-Modus:** Brevo ist abgeschaltet, auch wenn Schlüssel und Konten vorhanden sind. Nur eine ausdrücklich
+  gesetzte `BREVO_API_URL` schaltet es ein.
+
+Umgesetzt in `gartenberg/brevo/`.
 
 ### Ausgeliehene Anteilscheine
 
@@ -286,6 +335,9 @@ The following environment variables can be defined:
 | JUNTAGRICO_EMAIL_PORT | The port of the mailserver | 25 |
 | JUNTAGRICO_EMAIL_TLS | Use a TLS connection to the mailserver | False |
 | JUNTAGRICO_EMAIL_SSL | Use a SSL connection to the mailserver | False |
+| BREVO_API_KEY_GARTENBERG | API key of the Brevo account GartenBerg (secret) | - |
+| BREVO_API_KEY_IRENE | API key of the Brevo account Irene (secret) | - |
+| BREVO_API_URL | Address of the Brevo API. Setting it enables Brevo in debug mode and on staging | https://api.brevo.com/v3, empty (Brevo disabled) in debug mode and on staging |
 
 Note: 
  * JUNTAGRICO_EMAIL_TLS and JUNTAGRICO_EMAIL_SSL are mutually exclusive, you can only set one of them to true at any given time.

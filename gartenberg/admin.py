@@ -1,13 +1,21 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
+from django.http import Http404
+from django.shortcuts import redirect
+from django.urls import path
+from django.utils.decorators import method_decorator
 from django.utils.formats import date_format
+from django.views.decorators.http import require_POST
 
 from juntagrico.entity.share import Share
 from juntagrico.entity.subtypes import SubscriptionType
 from juntagrico.util import addons
 
+from .jobs.registry import jobs
+from .jobs.runner import start_in_background
 from .models import (
-    ApiAccessLog, ApiToken, EmailAuditLog, JobRun, ShareLoan, SubscriptionTypeProductSize, WatchedEmailAddress,
-    WatchedEmailLog,
+    ApiAccessLog, ApiToken, BrevoAccount, BrevoProtectedAddress, EmailAuditLog, JobRun, ShareLoan,
+    SubscriptionTypeProductSize, WatchedEmailAddress, WatchedEmailLog,
 )
 
 
@@ -136,14 +144,42 @@ class WatchedEmailLogAdmin(admin.ModelAdmin):
 
 @admin.register(JobRun)
 class JobRunAdmin(admin.ModelAdmin):
-    """Protokoll der wiederkehrenden Aufgaben, nur lesen; Einträge verfallen nach 90 Tagen von selbst."""
+    """Protokoll der wiederkehrenden Aufgaben mit Start von Hand; nur lesen, Einträge verfallen nach 90 Tagen."""
+    change_list_template = 'gartenberg/admin/job_runs.html'
     list_display = ('started_at', 'job', 'day', 'finished_at', 'status', 'result')
     list_filter = ('job', 'status')
-    fields = readonly_fields = ('job', 'day', 'started_at', 'finished_at', 'status', 'result')
+    fields = readonly_fields = ('job', 'day', 'started_at', 'finished_at', 'status', 'result', 'log')
 
     @admin.display(description='Tag', ordering='due_date')
     def day(self, run):
+        if run.preview:
+            return 'Vorschau'
         return date_format(run.due_date) if run.due_date else 'von Hand'
+
+    def get_urls(self):
+        return [
+            path('start', self.admin_site.admin_view(self.start_view), name='gartenberg_jobrun_start'), *super().get_urls()]
+
+    def has_start_permission(self, request):
+        return self.has_view_permission(request) and request.user.has_perm('gartenberg.run_jobs')
+
+    def changelist_view(self, request, extra_context=None):
+        startable = jobs.values() if self.has_start_permission(request) else []
+        return super().changelist_view(request, {**(extra_context or {}), 'startable_jobs': startable})
+
+    @method_decorator(require_POST)
+    def start_view(self, request):
+        """Startet eine Aufgabe oder ihre Vorschau im Hintergrund und führt zum neuen Lauf."""
+        if not self.has_start_permission(request):
+            raise PermissionDenied
+        job, preview = jobs.get(request.POST.get('job')), 'preview' in request.POST
+        if job is None or (preview and not job.has_preview):
+            raise Http404
+        run = start_in_background(job, request.user, preview=preview)
+        if run is None:
+            messages.warning(request, f'Nicht gestartet: Die Aufgabe «{job.label}» läuft bereits.')
+            return redirect('admin:gartenberg_jobrun_changelist')
+        return redirect('admin:gartenberg_jobrun_change', run.pk)
 
     def has_add_permission(self, request):
         return False
@@ -153,3 +189,24 @@ class JobRunAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(BrevoAccount)
+class BrevoAccountAdmin(admin.ModelAdmin):
+    """Einstellungen des Kontaktsyncs; vom Schlüssel ist nur zu sehen, ob er gesetzt ist."""
+    list_display = ('account', 'active', 'delete_unlisted', 'key_status')
+    fields = ('account', *BrevoAccount.LIST_FIELDS, 'delete_unlisted', 'active', 'key_status')
+    readonly_fields = ('key_status',)
+
+    @admin.display(description='API-Schlüssel')
+    def key_status(self, account):
+        if not account.account:
+            return 'aus der Umgebungsvariable ' + ' bzw. '.join(
+                BrevoAccount.key_name(name) for name, _ in BrevoAccount.ACCOUNT_CHOICES)
+        return f'{BrevoAccount.key_name(account.account)} ist {"gesetzt" if account.api_key else "nicht gesetzt"}'
+
+
+@admin.register(BrevoProtectedAddress)
+class BrevoProtectedAddressAdmin(admin.ModelAdmin):
+    list_display = ('address', 'note')
+    search_fields = ('address', 'note')

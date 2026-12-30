@@ -1,0 +1,57 @@
+{% extends "juntagrico/manage/base.html" %}
+
+{% block page_title %}
+    <h3>Kontaktsync</h3>
+{% endblock %}
+
+{% block content %}
+    {% if disabled %}
+        <div class="alert alert-info" id="contact-sync-disabled">Brevo ist in dieser Umgebung abgeschaltet.</div>
+    {% elif not_set_up %}
+        <div class="alert alert-warning" id="contact-sync-not-set-up">Das Brevo-Konto GartenBerg ist nicht eingerichtet.</div>
+    {% elif failed %}
+        <div class="alert alert-danger" id="contact-sync-failed">
+            Die blockierten Kontakte konnten nicht von Brevo geladen werden. Bitte später nochmals versuchen.
+        </div>
+    {% elif not entries %}
+        <p id="contact-sync-empty">Es gibt keine blockierten Kontakte.</p>
+    {% else %}
+        <p id="contact-sync-count">
+            {{ entries|length }} {{ entries|length|pluralize:"Kontakt ist,Kontakte sind" }} bei Brevo blockiert und
+            {{ entries|length|pluralize:"erhält,erhalten" }} keine Rundmails.
+        </p>
+        {{ block.super }}
+    {% endif %}
+{% endblock %}
+
+{% block list %}
+    <table id="filter-table" class="list table">
+        <thead>
+            <tr>
+                <th>Vorname</th>
+                <th>Nachname</th>
+                <th>E-Mail</th>
+                <th>Listen</th>
+                <th data-orderable="false">Brevo</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in entries %}
+                <tr data-contact="{{ entry.contact.id }}">
+                    <td>{{ entry.contact.first_name }}</td>
+                    <td>{{ entry.contact.last_name }}</td>
+                    <td>{% if entry.contact.email %}<a class="email" href="mailto:{{ entry.contact.email }}">{{ entry.contact.email }}</a>{% endif %}</td>
+                    <td>{{ entry.list_names|join:", " }}</td>
+                    <td><a href="{{ entry.contact.url }}" target="_blank" rel="noopener">Kontakt bei Brevo</a></td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}
+
+{% block datatable_constructor %}
+    {{ block.super }}
+    config.order = [[1, 'asc'], [0, 'asc']]
+    {# «E-Mail senden» braucht Rechte, die hier nicht vorausgesetzt sind #}
+    config.layout.topStart.features.buttons = [email_copy_button()]
+{% endblock %}

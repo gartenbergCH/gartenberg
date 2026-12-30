@@ -1,7 +1,9 @@
 import datetime
 import secrets
 
+from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
 from django.db.models.signals import post_migrate
@@ -188,10 +190,12 @@ class KeyFigures(models.Model):
 class JobRun(models.Model):
     """Lauf einer wiederkehrenden Aufgabe, geschrieben von `gartenberg.jobs.runner`.
 
-    Der Constraint ist zugleich die Sperre: höchstens ein automatischer Lauf je Aufgabe und Tag. Läufe von Hand haben
-    kein `due_date` und sind davon nicht betroffen. Einträge älter als `RETENTION` löscht der Runner.
+    Die Constraints sind zugleich die Sperre: höchstens ein automatischer Lauf je Aufgabe und Tag, und nie zwei Läufe
+    derselben Aufgabe gleichzeitig. Läufe von Hand und Vorschauen haben kein `due_date`. Was länger als `STALE_AFTER`
+    läuft, gilt beim nächsten Start als abgebrochen; Einträge älter als `RETENTION` löscht der Runner.
     """
     RETENTION = datetime.timedelta(days=90)
+    STALE_AFTER = datetime.timedelta(hours=1)
     RUNNING, SUCCEEDED, FAILED = 'running', 'succeeded', 'failed'
     STATUS_CHOICES = [(RUNNING, 'läuft'), (SUCCEEDED, 'erfolgreich'), (FAILED, 'fehlgeschlagen')]
 
@@ -201,11 +205,17 @@ class JobRun(models.Model):
     finished_at = models.DateTimeField('Ende', null=True)
     status = models.CharField('Status', max_length=10, choices=STATUS_CHOICES, default=RUNNING)
     result = models.TextField('Ergebnis', blank=True)
+    preview = models.BooleanField('Vorschau', default=False)
+    log = models.TextField('Ablauf', blank=True)  # ohne Namen, E-Mail-Adressen und Telefonnummern
 
     class Meta:
         ordering = ['-started_at']
         default_permissions = ('view',)
-        constraints = [models.UniqueConstraint(fields=['job', 'due_date'], name='jobrun_once_per_day')]
+        permissions = [('run_jobs', 'Aufgaben starten')]
+        constraints = [
+            models.UniqueConstraint(fields=['job', 'due_date'], name='jobrun_once_per_day'),
+            models.UniqueConstraint(fields=['job'], condition=models.Q(status='running'), name='jobrun_one_running'),
+        ]
         verbose_name = 'Aufgabenlauf'
         verbose_name_plural = 'Aufgabenläufe'
 
@@ -238,6 +248,84 @@ class TellidepotChatEntry(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class BrevoAccount(models.Model):
+    """Einstellungen eines Brevo-Kontos für den Kontaktsync (`gartenberg.brevo`); der Schlüssel kommt aus der Umgebung.
+
+    Trägt auch die Berechtigung für die Seite «Kontaktsync» und die Mails.
+    """
+    GARTENBERG, IRENE = 'gartenberg', 'irene'
+    ACCOUNT_CHOICES = [(GARTENBERG, 'GartenBerg'), (IRENE, 'Irene')]
+    LIST_FIELDS = ('main_list', 'co_list', 'no_subscription_list', 'interested_list', 'interested_manual_list')
+
+    account = models.CharField('Konto', max_length=20, choices=ACCOUNT_CHOICES, unique=True)
+    main_list = models.PositiveIntegerField(
+        'Liste Hauptbezüger', validators=[MinValueValidator(1)], help_text='Nummer der Liste bei Brevo.')
+    co_list = models.PositiveIntegerField('Liste Nebenbezüger', validators=[MinValueValidator(1)])
+    no_subscription_list = models.PositiveIntegerField('Liste Genossenschafter ohne Abo', validators=[MinValueValidator(1)])
+    interested_list = models.PositiveIntegerField(
+        'Liste Interessierte', null=True, blank=True, validators=[MinValueValidator(1)],
+        help_text='Für Personen mit ausgelaufenem Abo. Leer: Sie kommen in diesem Konto auf keine Liste.')
+    interested_manual_list = models.PositiveIntegerField(
+        'Liste Interessierte (manuell)', null=True, blank=True, validators=[MinValueValidator(1)],
+        help_text='Wird nie verändert. Wer nur dort steht, wird bei einer Blockierung nicht gemeldet.')
+    delete_unlisted = models.BooleanField(
+        'Alle Kontakte ohne Liste löschen', default=False,
+        help_text='Löscht auch Kontakte, die schon vorher auf keiner Liste standen, ausser geschützte Adressen.')
+    active = models.BooleanField(
+        'Aktiv', default=False,
+        help_text='Erst einschalten, wenn die Vorschau bei den Aufgabenläufen keine unerwartete Änderung zeigt.')
+
+    class Meta:
+        ordering = ['account']
+        permissions = [('view_contact_sync', 'Kontaktsync ansehen und Meldungen erhalten')]
+        verbose_name = 'Brevo-Konto'
+        verbose_name_plural = 'Brevo-Konten'
+
+    def __str__(self):
+        return self.get_account_display()
+
+    def clean(self):
+        seen, errors = set(), {}
+        for field in self.LIST_FIELDS:
+            number = getattr(self, field)
+            if number is not None and number in seen:
+                errors[field] = 'Diese Nummer ist in diesem Konto bereits für eine andere Liste hinterlegt.'
+            seen.add(number)
+        if errors:
+            raise ValidationError(errors)
+
+    @staticmethod
+    def key_name(account):
+        return f'BREVO_API_KEY_{account.upper()}'
+
+    @property
+    def api_key(self):
+        return settings.BREVO_API_KEYS[self.account]
+
+
+class BrevoProtectedAddress(models.Model):
+    """E-Mail-Adresse, deren Kontakt der Kontaktsync in keinem Konto löscht, etwa Testempfänger einer Kampagne."""
+    address = models.EmailField('E-Mail-Adresse', unique=True)
+    note = models.CharField('Notiz', max_length=500, blank=True)
+
+    class Meta:
+        ordering = ['address']
+        verbose_name = 'Geschützte Adresse (Brevo)'
+        verbose_name_plural = 'Geschützte Adressen (Brevo)'
+
+    def __str__(self):
+        return self.address
+
+    def clean(self):
+        self.address = (self.address or '').strip().lower()
+        if self.address and BrevoProtectedAddress.objects.filter(address=self.address).exclude(pk=self.pk).exists():
+            raise ValidationError({'address': 'Diese Adresse ist bereits geschützt.'})
+
+    def save(self, *args, **kwargs):
+        self.address = (self.address or '').strip().lower()
+        super().save(*args, **kwargs)
 
 
 class ApiToken(models.Model):

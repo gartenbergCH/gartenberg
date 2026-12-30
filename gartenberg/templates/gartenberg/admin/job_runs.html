@@ -1,0 +1,22 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools %}
+    {{ block.super }}
+    {% if startable_jobs %}
+        <table id="start-jobs">
+            {% for job in startable_jobs %}
+                <tr data-job="{{ job.name }}">
+                    <td>{{ job.label }}</td>
+                    <td>
+                        <form method="post" action="{% url 'admin:gartenberg_jobrun_start' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="job" value="{{ job.name }}">
+                            <button type="submit" class="button">Jetzt ausführen</button>
+                            {% if job.has_preview %}<button type="submit" class="button" name="preview" value="1">Vorschau</button>{% endif %}
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% endif %}
+{% endblock %}

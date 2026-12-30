@@ -15,6 +15,7 @@ from juntagrico.entity.depot import Depot
 from juntagrico.entity.member import Member, SubscriptionMembership
 from juntagrico.mailer import EmailBuilder
 
+from gartenberg.jobs.recipients import members_with_permission
 from gartenberg.models import TellidepotChatEntry
 
 
@@ -212,7 +213,7 @@ def _apply(action, row):
 
 # --- Tägliche Meldung --------------------------------------------------
 
-def report_open_changes():
+def report_open_changes(log):
     """Mailt die offenen Mutationen allen, denen «Tellidepot verwalten» zugewiesen ist."""
     # Vor der Prüfung des Depots, damit die Angaben auch verschwinden, wenn es fehlt
     TellidepotChatEntry.objects.filter(member__isnull=True, no_whatsapp=True).delete()
@@ -222,12 +223,17 @@ def report_open_changes():
     if not changes:
         return 'Keine offenen Mutationen.'
     counts = ', '.join(f'{len(people)} {status.label}' for status, people in changes)
+    for status, people in changes:
+        for person in people:
+            log(f'{status.label}: ' + (
+                f'Mitglied {person.member.pk}' if person.member else f'Chat-Eintrag {person.entry.pk} (Mitglied gelöscht)'))
 
-    # Superuser ohne Zuweisung sind bewusst nicht dabei
-    recipients = Member.objects.by_permission('manage_tellidepot').active().filter(user__is_active=True)
+    recipients = members_with_permission('manage_tellidepot')
     if not recipients:
+        log('Keine Mail versendet: Empfänger fehlen.')
         return f'{counts}. Keine Mail versendet: Die Berechtigung «Tellidepot verwalten» ist niemandem zugewiesen.'
     EmailBuilder(
         recipients, 'Tellidepot-Chat: offene Mutationen', 'gartenberg/mails/tellidepot_changes.txt', {'changes': changes},
     ).send()
+    log(f'Mail an Mitglied {", ".join(str(member.pk) for member in recipients)}')
     return f'{counts}. Mail an {len(recipients)} Empfänger.'

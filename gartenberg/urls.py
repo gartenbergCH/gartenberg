@@ -19,8 +19,8 @@ from gartenberg.api import api
 from gartenberg.catch_up import CatchUpView
 from gartenberg.key_figures.views import ShareHistoryView, SubscriptionHistoryView, YearlyKeyFiguresView
 from gartenberg.views import (
-    ActiveSharesView, CanceledSharesView, SubscriptionExportView, TellidepotConfirmView, TellidepotView,
-    email_count_recipients, email_write, job_participants,
+    ActiveSharesView, CanceledSharesView, ContactSyncView, SubscriptionExportView, TellidepotConfirmView,
+    TellidepotView, email_count_recipients, email_write, job_participants,
 )
 from gartenberg.year_comparison import YearComparisonView
 
@@ -36,6 +36,8 @@ urlpatterns = [
     # «manage-depot» im Namen klappt in juntagrico das Untermenü «Depots» auf
     path('manage/depot/telli', TellidepotView.as_view(), name='manage-depot-telli'),
     path('manage/depot/telli/confirm', TellidepotConfirmView.as_view(), name='manage-depot-telli-confirm'),
+    # Blockierte Kontakte bei Brevo
+    path('manage/contact-sync', ContactSyncView.as_view(), name='contact-sync'),
     # CSV-Export der Abo-Übersicht
     path('manage/subscription/export', SubscriptionExportView.as_view(), name='gartenberg-subscription-export'),
     # Anteilschein-Listen mit Spalte «Ausgeliehen»; überschreiben juntagrico

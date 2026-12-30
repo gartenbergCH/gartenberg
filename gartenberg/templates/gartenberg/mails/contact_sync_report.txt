@@ -1,0 +1,10 @@
+{% extends "juntagrico/mails/admin/base.txt" %}
+
+{% block message %}
+Der Kontaktsync hat bei Brevo folgendes geändert:
+{% for outcome in outcomes %}
+Konto {{ outcome.name }}
+{% for label, changes in outcome.groups %}
+{{ label }}:
+{% for change in changes %}- {{ change.first_name }} {{ change.last_name }}, {{ change.email }}: {{ change.description }}{% if change.former_name %} (bisher {{ change.former_name }}){% endif %}
+{% endfor %}{% endfor %}{% endfor %}{% endblock %}

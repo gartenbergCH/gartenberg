@@ -11,3 +11,4 @@ from juntagrico.util import addons
 # INSTALLED_APPS abhängig.
 addons.config.register_admin_menu('gartenberg/menu/admin/job_participants.html')
 addons.config.register_admin_menu('gartenberg/menu/admin/key_figures.html')
+addons.config.register_admin_menu('gartenberg/menu/admin/contact_sync.html')

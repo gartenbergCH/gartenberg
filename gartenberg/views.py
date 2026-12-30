@@ -5,6 +5,8 @@ Für die Koordination der Ernteverteilung (Abpacken, Leitung Abpacken, Verteilfa
 der Setzlingsfahrten braucht es den Überblick über mehrere Einsätze hinweg — ohne ihn
 werden diese Angaben parallel in Excel geführt.
 """
+import logging
+
 from django import forms
 from django.conf import settings
 from django.contrib import messages
@@ -34,7 +36,12 @@ from juntagrico.views.manage import ShareCanceledView, ShareView, SubscriptionVi
 from juntagrico_assignment_request.models import AssignmentRequest
 
 from gartenberg import tellidepot
+from gartenberg.brevo import blocked
+from gartenberg.brevo.accounts import SetupError, is_enabled
+from gartenberg.brevo.client import BrevoError
 from gartenberg.email_forms import CategoryEmailForm, CategoryRecipientsForm
+
+logger = logging.getLogger(__name__)
 
 # Präfixe der Filterwerte im Auswahlfeld. Tätigkeitsbereiche und Einsatzarten teilen sich
 # ein einziges Feld, deshalb muss der Wert seine Art mittragen.
@@ -264,3 +271,21 @@ class TellidepotConfirmView(PermissionRequiredMixin, View):
             label = tellidepot.Action(form.cleaned_data['action']).label
             messages.success(request, f'{person.name}: «{label}» vermerkt.')
         return redirect('manage-depot-telli')
+
+
+class ContactSyncView(PermissionRequiredMixin, TemplateView):
+    """Blockierte Kontakte bei Brevo, bei jedem Aufruf frisch gelesen; ändert nichts."""
+    permission_required = 'gartenberg.view_contact_sync'
+    template_name = 'gartenberg/contact_sync.html'
+
+    def get_context_data(self, **kwargs):
+        if not is_enabled():
+            return super().get_context_data(disabled=True, **kwargs)
+        try:
+            kwargs['entries'] = blocked.load_overview()
+        except SetupError:
+            kwargs['not_set_up'] = True
+        except BrevoError as error:
+            logger.warning('Blockierte Kontakte nicht geladen: %s', error)
+            kwargs['failed'] = True
+        return super().get_context_data(**kwargs)

@@ -1,7 +1,7 @@
 services:
 
   juntagrico:
-    build:
+    build: &app
       context: ..
       dockerfile: Dockerfile
       args:
@@ -13,14 +13,24 @@ services:
       - JUNTAGRICO_EMAIL_HOST=mailhog
       - JUNTAGRICO_EMAIL_PORT=1025
       - JUNTAGRICO_HTTPS_ONLY=False  # läuft über HTTP
+      - BREVO_API_URL=http://brevo:8080/v3
+      - BREVO_API_KEY_GARTENBERG=e2e-brevo-key
     depends_on:
       - mailhog
+      - brevo
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/accounts/login/')"]
       interval: 5s
       timeout: 10s
       retries: 12
       start_period: 30s
+
+  brevo:
+    # Ersatz für die Brevo-API, im selben Image wie die Anwendung (braucht nur Python)
+    build: *app
+    command: python /brevo_stub.py
+    volumes:
+      - ./brevo_stub.py:/brevo_stub.py:ro
 
   mailhog:
     image: mailhog/mailhog

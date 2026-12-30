@@ -116,6 +116,10 @@ Assertions, sondern um einen schnellen Überblick, was grob getestet wird.
   das Eintragen im Chat bestätigen, nach geänderter Mobilnummer die neue Nummer bestätigen und nach dem Zurückverschieben
   das Austragen. Abgleichsregeln, Rechte, überholte Bestätigungen und tägliche Mail sind in
   `gartenberg/tests/test_tellidepot.py` abgedeckt.
+- **Kontaktsync** (`test_admin_contact_sync.py`): Gegen einen Brevo-Stub (`e2e/brevo_stub.py`): Hinweis ohne Einrichtung,
+  Brevo-Konto in der Datenverwaltung erfassen, die Seite über das Menü öffnen, blockierter Kontakt mit Listennamen und Link,
+  Vorschau des Abgleichs über den Knopf bei den Aufgabenläufen starten und ihren Ablauf prüfen. Abgleichsregeln, Fehlerfälle,
+  Rechte und Mails sind in `gartenberg/tests/test_brevo_*.py` abgedeckt, das Starten von Aufgaben in `test_jobs.py`.
 - **Abo-Export** (`test_admin_subscription_export.py`): Export-Button auf der Abo-Übersicht
   (`/manage/subscription`); Download einer CSV-Datei `abos-YYYY-MM-DD.csv` mit UTF-8-BOM, der
   erwarteten Kopfzeile und je Zeile einer Abo-Id.

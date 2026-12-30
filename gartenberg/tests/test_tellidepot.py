@@ -367,7 +367,7 @@ class DeletedMemberTest(TellidepotTestBase):
         self.entry(member, no_whatsapp=True)
         member.delete()
         self.assertEqual(chat_overview(TODAY).to_remove, [])
-        report_open_changes()
+        report_open_changes(mock.Mock())
         self.assertEqual(TellidepotChatEntry.objects.get().member, kept)
 
     def test_markierung_verschwindet_auch_ohne_depot(self):
@@ -376,7 +376,7 @@ class DeletedMemberTest(TellidepotTestBase):
         member.delete()
         Depot.objects.filter(pk=self.telli.pk).update(name='Telli')
         with self.assertRaises(TellidepotMissing):
-            report_open_changes()
+            report_open_changes(mock.Mock())
         self.assertFalse(TellidepotChatEntry.objects.exists())
 
 
@@ -582,11 +582,11 @@ class ReportTest(PageTestBase):
     def test_taeglich_bis_bestaetigt(self):
         self.user()
         member = self.telli_member()
-        report_open_changes()
-        report_open_changes()
+        report_open_changes(mock.Mock())
+        report_open_changes(mock.Mock())
         self.assertEqual(len(mail.outbox), 2)
         self.confirm(member, Action.ADD)
-        report_open_changes()
+        report_open_changes(mock.Mock())
         self.assertEqual(len(mail.outbox), 2)
 
     def test_nichts_offen(self):
@@ -631,3 +631,31 @@ class ReportTest(PageTestBase):
         self.assertEqual(run.status, JobRun.FAILED)
         self.assertEqual(self.recipients(), ['info@e2e-test.local'])
         self.assertIn('«Aarau Telli»', mail.outbox[0].body)
+
+    def test_ablauf(self):
+        anna = self.user().member
+        new, changed, gone = self.telli_member('Neu'), self.telli_member('Beat', mobile=NEW_MOBILE), self.telli_member('Gerd')
+        for member in (changed, gone):
+            self.entry(member)
+        self.leave(gone)
+        log = self.run_report().log
+        self.assertEqual([line[9:] for line in log.splitlines()], [
+            f'Einzutragen: Mitglied {new.pk}', f'Nummer geändert: Mitglied {changed.pk}',
+            f'Auszutragen: Mitglied {gone.pk}', f'Mail an Mitglied {anna.pk}'])
+
+    def test_ablauf_ohne_personendaten_bei_geloeschtem_mitglied(self):
+        self.user()
+        gone = self.telli_member('Gerd')
+        entry = self.entry(gone)
+        SubscriptionMembership.objects.filter(member=gone).delete()
+        gone.delete()
+        run = self.run_report()
+        self.assertIn(f'Auszutragen: Chat-Eintrag {entry.pk}', run.log)
+        for text in ('Gerd', 'Muster', '@', MOBILE):
+            self.assertNotIn(text, run.log + run.result)
+
+    def test_ablauf_ohne_empfaenger(self):
+        member = self.telli_member()
+        log = self.run_report().log
+        self.assertIn(f'Einzutragen: Mitglied {member.pk}', log)
+        self.assertIn('Empfänger fehlen', log)

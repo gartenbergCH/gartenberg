@@ -1,0 +1,12 @@
+{% extends "juntagrico/mails/admin/base.txt" %}
+
+{% block message %}
+Diese Kontakte sind bei Brevo blockiert und erhalten keine Rundmails mehr:
+{% for entry in entries %}
+- {{ entry.contact.first_name }} {{ entry.contact.last_name }}, {{ entry.contact.email|default:"ohne E-Mail-Adresse" }}
+  Listen: {{ entry.list_names|join:", "|default:"keine" }}
+  {{ entry.contact.url }}
+{% endfor %}
+Alle blockierten Kontakte:
+{{ server_url }}{% url 'contact-sync' %}
+{% endblock %}

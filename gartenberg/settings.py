@@ -287,6 +287,15 @@ CATCH_UP_BUNDLE_NAME = 'Einsatz nachholen'
 # Name des Depots, dessen WhatsApp-Chat abgeglichen wird (siehe gartenberg/tellidepot.py)
 TELLIDEPOT_NAME = 'Aarau Telli'
 
+# Kontaktsync mit Brevo (siehe gartenberg/brevo). Auf Staging und im Debug-Modus bleibt die Adresse leer und Brevo damit
+# abgeschaltet: Eine kopierte Datenbank samt Schlüssel darf keine echten Kontakte ändern oder löschen.
+STAGING = os.environ.get('JUNTAGRICO_STAGING') == '1'
+BREVO_API_KEYS = {
+    'gartenberg': os.environ.get('BREVO_API_KEY_GARTENBERG', '').strip(),
+    'irene': os.environ.get('BREVO_API_KEY_IRENE', '').strip(),
+}
+BREVO_API_URL = os.environ.get('BREVO_API_URL') or ('' if DEBUG or STAGING else 'https://api.brevo.com/v3')
+
 # Kennzahlen (siehe gartenberg/key_figures): Namen der Abokategorien und der Korbgrössen in der Datenverwaltung, die
 # Korbgrössen mit ihrem Ernteanteil. Wird dort ein Name geändert, weist die Seite «Jahreskennzahlen» darauf hin.
 VEGETABLE_CATEGORY_NAME = 'Gemüse'
@@ -408,5 +417,5 @@ if DATABASE_ENGINE == SQLITE_ENGINE:
     USE_TZ = True
 
 # Avoid sending emails on the staging environment
-if os.environ.get('JUNTAGRICO_STAGING') == '1':
+if STAGING:
     EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"

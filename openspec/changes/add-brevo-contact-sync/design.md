@@ -69,6 +69,7 @@ Paket `gartenberg/brevo/`:
 | Modul | Inhalt |
 |---|---|
 | `client.py` | HTTP mit `requests`: Listen und Kontakte lesen, Kontakt anlegen, ändern, löschen; Wiederholungen, `BrevoError` |
+| `accounts.py` | Einrichtung je Konto prüfen: Schlüssel, Einstellungen, hinterlegte Listen; gemeinsam für Abgleich, Meldung und Seite |
 | `targets.py` | Sollbestand aus den Betriebsdaten: je Mitglied Id, Name, Adresse und Rolle |
 | `sync.py` | `plan()` ohne Seiteneffekte, Ausführung, Aufgabe |
 | `blocked.py` | blockierte Kontakte für Seite und Meldung, Aufgabe |

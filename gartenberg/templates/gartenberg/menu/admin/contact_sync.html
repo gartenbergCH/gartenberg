@@ -1,0 +1,5 @@
+{% if perms.gartenberg.view_contact_sync %}
+    <li class="nav-item">
+        <a class="nav-link menu-contact-sync" href="{% url 'contact-sync' %}">Kontaktsync</a>
+    </li>
+{% endif %}

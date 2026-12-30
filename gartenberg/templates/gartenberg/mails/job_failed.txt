@@ -3,7 +3,7 @@
 {% block content %}
 Hallo
 
-Die Aufgabe «{{ job.label }}» ({{ job.name }}) ist fehlgeschlagen.
+Die {% if run.preview %}Vorschau der {% endif %}Aufgabe «{{ job.label }}» ({{ job.name }}) ist fehlgeschlagen.
 
 Zeitpunkt: {{ run.started_at|date:"d.m.Y H:i" }}
 Grund: {{ run.result }}
