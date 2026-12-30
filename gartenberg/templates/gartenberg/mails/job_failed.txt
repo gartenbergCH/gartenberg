@@ -1,0 +1,13 @@
+{% extends "mails/email.txt" %}
+
+{% block content %}
+Hallo
+
+Die Aufgabe «{{ job.label }}» ({{ job.name }}) ist fehlgeschlagen.
+
+Zeitpunkt: {{ run.started_at|date:"d.m.Y H:i" }}
+Grund: {{ run.result }}
+
+Protokoll: {{ server_url }}{% url 'admin:gartenberg_jobrun_change' run.pk %}
+{% include "juntagrico/mails/admin/goodbye.txt" %}
+{% endblock %}

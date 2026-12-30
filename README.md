@@ -68,6 +68,35 @@ Spezifikationen `key-figures-yearly` und `key-figures-history` unter `openspec/`
 * **Chart.js:** Die Datei liegt im Repo, die Version steht in `package.json` und wird von Dependabot gepflegt.
   `.github/workflows/dependabot-assets.yml` zieht die Datei im selben PR nach. Von Hand: `tooling/docker.sh assets`.
 
+### Wiederkehrende Aufgaben
+
+Tägliche Aufgaben laufen von selbst. Ausgelöst werden sie vom stündlichen Cronjob «Mitglieder an Einsätze erinnern» des
+Hostings (`remind_members`, Minute 17), den GartenBerg erweitert. **Wird dieser Cronjob ausgeschaltet, steht alles still,
+ohne Fehlermail.** Ob die Aufgaben laufen, zeigt das Protokoll.
+
+* **Fälligkeit:** beim ersten Auslösen ab der Startstunde (Schweizer Zeit), höchstens einmal pro Tag, auch nach einem Fehler
+  oder Abbruch. Verpasste Vortage werden nicht nachgeholt.
+* **Protokoll:** «Aufgabenläufe» in der Datenverwaltung (Berechtigung `gartenberg.view_jobrun`), nur lesbar, 90 Tage lang.
+  Bleibt ein Lauf auf «läuft» stehen, wurde er abgebrochen, etwa durch ein Deployment.
+* **Fehler:** Mail mit Grund und Link auf den Protokolleintrag an `CONTACTS['general']`, der Stacktrace steht im Log.
+* **Von Hand:** `./manage.py run_jobs <name>` startet eine Aufgabe sofort, zusätzlich zum automatischen Lauf. Ohne Name
+  laufen die fälligen Aufgaben.
+
+Neue Aufgabe: eine Funktion in `gartenberg/scheduled.py` registrieren (Datei anlegen, falls es sie noch nicht gibt; sie wird
+beim Start geladen). Die Fachlogik gehört ins Modul ihres Themas. Der Rückgabewert steht im Protokoll und darf keine Namen,
+E-Mail-Adressen oder Telefonnummern enthalten. Fehler sind Ausnahmen; ihre Meldung steht in Protokoll und Mail.
+
+```python
+from gartenberg.jobs.registry import daily_job
+
+
+@daily_job('beispiel', 'Beispielaufgabe', hour=6)
+def beispiel():
+    return '3 Mails versendet'
+```
+
+Umgesetzt in `gartenberg/jobs/`.
+
 ### Ausgeliehene Anteilscheine
 
 Hält ein Mitglied einen Anteilschein nur leihweise, wird das im Admin am Anteilschein mit der Checkbox «Ausgeliehen»

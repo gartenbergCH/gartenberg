@@ -1,11 +1,13 @@
 from django.contrib import admin
+from django.utils.formats import date_format
 
 from juntagrico.entity.share import Share
 from juntagrico.entity.subtypes import SubscriptionType
 from juntagrico.util import addons
 
 from .models import (
-    ApiAccessLog, ApiToken, EmailAuditLog, ShareLoan, SubscriptionTypeProductSize, WatchedEmailAddress, WatchedEmailLog,
+    ApiAccessLog, ApiToken, EmailAuditLog, JobRun, ShareLoan, SubscriptionTypeProductSize, WatchedEmailAddress,
+    WatchedEmailLog,
 )
 
 
@@ -129,4 +131,25 @@ class WatchedEmailLogAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(JobRun)
+class JobRunAdmin(admin.ModelAdmin):
+    """Protokoll der wiederkehrenden Aufgaben, nur lesen; Einträge verfallen nach 90 Tagen von selbst."""
+    list_display = ('started_at', 'job', 'day', 'finished_at', 'status', 'result')
+    list_filter = ('job', 'status')
+    fields = readonly_fields = ('job', 'day', 'started_at', 'finished_at', 'status', 'result')
+
+    @admin.display(description='Tag', ordering='due_date')
+    def day(self, run):
+        return date_format(run.due_date) if run.due_date else 'von Hand'
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False

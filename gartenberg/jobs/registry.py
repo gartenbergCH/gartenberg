@@ -1,0 +1,40 @@
+"""Verzeichnis der wiederkehrenden Aufgaben.
+
+Registriert wird in `gartenberg/scheduled.py`, das `GartenbergConfig.ready()` lädt.
+"""
+import datetime
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from django.utils import timezone
+
+
+@dataclass(frozen=True)
+class Job:
+    name: str
+    label: str
+    hour: int
+    run: Callable[[], str]
+
+    def due_date(self, now):
+        """Tag, für den die Aufgabe zum Zeitpunkt `now` fällig ist, vor der Startstunde `None`."""
+        local = timezone.localtime(now)
+        return local.date() if local.hour >= self.hour else None
+
+
+jobs: dict[str, Job] = {}
+
+
+def daily_job(name, label, hour):
+    """Registriert eine Funktion als tägliche Aufgabe, fällig ab der Stunde `hour` in Schweizer Zeit.
+
+    Die Funktion gibt das Ergebnis fürs Protokoll zurück (ohne Personendaten) und meldet Fehler als Ausnahme.
+    """
+    datetime.time(hour)  # weist eine Stunde ab, die es nicht gibt; die Aufgabe liefe sonst still nie
+
+    def register(func):
+        if name in jobs:
+            raise ValueError(f'Die Aufgabe «{name}» ist bereits registriert.')
+        jobs[name] = Job(name, label, hour, func)
+        return func
+    return register

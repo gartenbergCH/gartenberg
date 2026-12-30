@@ -2,12 +2,12 @@
 
 ## 1. Wiederkehrende Aufgaben
 
-- [ ] 1.1 `gartenberg/jobs/registry.py` mit `@daily_job` und Fälligkeit, `autodiscover_modules('scheduled')` in `GartenbergConfig.ready()`. Prüfung: Tests in `gartenberg/tests/test_jobs.py` zu «Tägliche Ausführung» inklusive Sommerzeit; doppelter Name wird abgewiesen
-- [ ] 1.2 Modell `JobRun` mit Eindeutigkeit auf Aufgabe und Tag, Migration, schreibgeschützter Admin. Prüfung: `makemigrations --check` ohne Änderung; Tests zu Einsicht mit und ohne Berechtigung und gesperrtem Ändern
-- [ ] 1.3 `gartenberg/jobs/runner.py`: fällige Aufgaben, Sperre, Protokoll, Fehlermail, Aufräumen nach 90 Tagen. Prüfung: Tests zu «Kein doppelter Lauf» (auch mit bereits angelegtem Lauf), «Aufgaben sind voneinander unabhängig», «Protokoll» und «Fehlermeldung» inklusive scheiterndem Mailversand
-- [ ] 1.4 Kommando `run_jobs [name]`. Prüfung: Tests zu «Auslösen von Hand»
-- [ ] 1.5 `remind_members` erweitern. Prüfung: Tests zu «Einsatz-Erinnerungen bleiben unabhängig»; `get_commands()['remind_members']` ist `gartenberg`; Aufruf mit `--skip-checks` wie im Hosting läuft durch
-- [ ] 1.6 README-Abschnitt «Wiederkehrende Aufgaben»: Auslöser und Abhängigkeit vom Cronjob des Hostings, Protokoll, Fehlermail, Start von Hand, Anleitung für eine neue Aufgabe. Prüfung: Eine nach Anleitung angelegte Testaufgabe läuft mit `tooling/docker.sh manage run_jobs <name>`; danach wieder entfernen
+- [x] 1.1 `gartenberg/jobs/registry.py` mit `@daily_job` und Fälligkeit, `autodiscover_modules('scheduled')` in `GartenbergConfig.ready()`. Prüfung: Tests in `gartenberg/tests/test_jobs.py` zu «Tägliche Ausführung» inklusive Sommerzeit; doppelter Name wird abgewiesen
+- [x] 1.2 Modell `JobRun` mit Eindeutigkeit auf Aufgabe und Tag, Migration, schreibgeschützter Admin. Prüfung: `makemigrations --check` ohne Änderung; Tests zu Einsicht mit und ohne Berechtigung und gesperrtem Ändern
+- [x] 1.3 `gartenberg/jobs/runner.py`: fällige Aufgaben, Sperre, Protokoll, Fehlermail, Aufräumen nach 90 Tagen. Prüfung: Tests zu «Kein doppelter Lauf» (auch mit bereits angelegtem Lauf), «Aufgaben sind voneinander unabhängig», «Protokoll» und «Fehlermeldung» inklusive scheiterndem Mailversand
+- [x] 1.4 Kommando `run_jobs [name]`. Prüfung: Tests zu «Auslösen von Hand»
+- [x] 1.5 `remind_members` erweitern. Prüfung: Tests zu «Einsatz-Erinnerungen bleiben unabhängig»; `get_commands()['remind_members']` ist `gartenberg`; Aufruf mit `--skip-checks` wie im Hosting läuft durch
+- [x] 1.6 README-Abschnitt «Wiederkehrende Aufgaben»: Auslöser und Abhängigkeit vom Cronjob des Hostings, Protokoll, Fehlermail, Start von Hand, Anleitung für eine neue Aufgabe. Prüfung: Eine nach Anleitung angelegte Testaufgabe läuft mit `tooling/docker.sh manage run_jobs <name>`; danach wieder entfernen
 
 ## 2. Abgleich Tellidepot
 

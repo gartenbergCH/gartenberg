@@ -1,4 +1,5 @@
 from django.apps import AppConfig
+from django.utils.module_loading import autodiscover_modules
 
 
 class GartenbergConfig(AppConfig):
@@ -12,3 +13,4 @@ class GartenbergConfig(AppConfig):
         assignment_admin.install()
         bill_admin.install()
         depot_changes.connect()
+        autodiscover_modules('scheduled')  # registriert die wiederkehrenden Aufgaben (gartenberg/jobs)

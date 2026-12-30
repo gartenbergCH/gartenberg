@@ -185,6 +185,34 @@ class KeyFigures(models.Model):
         verbose_name_plural = 'Kennzahlen'
 
 
+class JobRun(models.Model):
+    """Lauf einer wiederkehrenden Aufgabe, geschrieben von `gartenberg.jobs.runner`.
+
+    Der Constraint ist zugleich die Sperre: höchstens ein automatischer Lauf je Aufgabe und Tag. Läufe von Hand haben
+    kein `due_date` und sind davon nicht betroffen. Einträge älter als `RETENTION` löscht der Runner.
+    """
+    RETENTION = datetime.timedelta(days=90)
+    RUNNING, SUCCEEDED, FAILED = 'running', 'succeeded', 'failed'
+    STATUS_CHOICES = [(RUNNING, 'läuft'), (SUCCEEDED, 'erfolgreich'), (FAILED, 'fehlgeschlagen')]
+
+    job = models.CharField('Aufgabe', max_length=100)
+    due_date = models.DateField('Tag', null=True)
+    started_at = models.DateTimeField('Beginn', db_index=True)
+    finished_at = models.DateTimeField('Ende', null=True)
+    status = models.CharField('Status', max_length=10, choices=STATUS_CHOICES, default=RUNNING)
+    result = models.TextField('Ergebnis', blank=True)
+
+    class Meta:
+        ordering = ['-started_at']
+        default_permissions = ('view',)
+        constraints = [models.UniqueConstraint(fields=['job', 'due_date'], name='jobrun_once_per_day')]
+        verbose_name = 'Aufgabenlauf'
+        verbose_name_plural = 'Aufgabenläufe'
+
+    def __str__(self):
+        return f'{self.job} | {timezone.localtime(self.started_at):%Y-%m-%d %H:%M} | {self.get_status_display()}'
+
+
 class ApiToken(models.Model):
     """Festes Bearer-Token für die API (genau ein Datensatz, wird nach `migrate` automatisch angelegt)."""
     token = models.CharField(max_length=100, unique=True)
