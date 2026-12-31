@@ -313,7 +313,11 @@ FORMER_SUBSCRIPTION_PRICES = {
 }
 
 BUSINESS_REGULATIONS = 'https://gartenberg.ch/wp-content/uploads/2024/06/2024_03_21_betriebsreglement-1.pdf'
-BYLAWS = 'https://gartenberg.ch/wp-content/uploads/2023/02/statuten.pdf'
+DOCUMENTS = [
+    # Statt BYLAWS: juntagrico zeigt die Statuten sonst nicht schon im ersten Schritt der Anmeldung
+    (('Statuten', 'die Statuten'), 'https://gartenberg.ch/wp-content/uploads/2023/02/statuten.pdf',
+     'account-signup membership-signup-accept subscription'),
+]
 FAQ_DOC = 'https://gartenberg.ch/faq'
 
 CONTACTS = {

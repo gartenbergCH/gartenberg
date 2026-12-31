@@ -8,6 +8,8 @@ from juntagrico.entity.depot import Depot
 from juntagrico.entity.location import Location
 from juntagrico.entity.subtypes import SubscriptionBundle, SubscriptionType
 
+from gartenberg.tests.test_assignment_amount import STORAGES
+
 migration = import_module('gartenberg.migrations.0005_trial_types_without_membership')
 
 
@@ -35,6 +37,21 @@ class MembershipSignupTest(TestCase):
             'co_members_done': True,
         }
         session.save()
+
+    @override_settings(STORAGES=STORAGES)
+    def test_eigene_texte_im_anmeldeprozess(self):
+        response = self.client.get('/my/signup/')
+        self.assertContains(response, 'https://gartenberg.ch/probe-mitgliedschaft/')
+        self.assertContains(response, 'Betriebsreglement')
+        self.assertContains(response, 'statuten.pdf')
+        self.assertContains(response, '750')  # Preis eines Anteilscheins
+        bundle = SubscriptionBundle.objects.create(long_name='Gemüse')
+        self._signup_session(SubscriptionType.objects.create(
+            name='Halb', bundle=bundle, price=1, required_assignments=0, shares=0))
+        response = self.client.get(reverse('cs-start') + '?mod=1')
+        self.assertContains(response, 'Momentan haben wir noch freie Plätze')
+        self.assertContains(response, 'Gewünschtes Startdatum')
+        self.assertNotContains(response, 'unter dem Jahr')
 
     def test_beitrittserklaerung_bei_probe_abo_nicht_angeboten(self):
         # Nur Probe-Varianten, die Beitrittserklärung wird übersprungen
