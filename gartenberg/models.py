@@ -8,6 +8,7 @@ from django.db import models
 from django.utils import timezone
 from django.db.models.signals import post_migrate
 from django.dispatch import receiver
+from juntagrico.entity import LowercaseEmailField
 
 
 class EmailAuditLog(models.Model):
@@ -26,7 +27,8 @@ class EmailAuditLog(models.Model):
 
 class WatchedEmailAddress(models.Model):
     """E-Mail-Adresse "unter Beobachtung": Mails an sie werden im `WatchedEmailLog` protokolliert."""
-    address = models.EmailField('E-Mail-Adresse', unique=True)
+    address = LowercaseEmailField(
+        'E-Mail-Adresse', unique=True, error_messages={'unique': 'Diese Adresse wird bereits beobachtet.'})
     note = models.CharField('Notiz', max_length=500, blank=True)
     created = models.DateTimeField(auto_now_add=True)
 
@@ -37,16 +39,6 @@ class WatchedEmailAddress(models.Model):
 
     def __str__(self):
         return self.address
-
-    def clean(self):
-        self.address = (self.address or '').strip().lower()
-        if self.address and WatchedEmailAddress.objects.filter(
-                address=self.address).exclude(pk=self.pk).exists():
-            raise ValidationError({'address': 'Diese Adresse wird bereits beobachtet.'})
-
-    def save(self, *args, **kwargs):
-        self.address = (self.address or '').strip().lower()
-        super().save(*args, **kwargs)
 
 
 class WatchedEmailLog(models.Model):
@@ -360,7 +352,8 @@ class BrevoAccount(models.Model):
 
 class BrevoProtectedAddress(models.Model):
     """E-Mail-Adresse, deren Kontakt der Kontaktsync in keinem Konto löscht, etwa Testempfänger einer Kampagne."""
-    address = models.EmailField('E-Mail-Adresse', unique=True)
+    address = LowercaseEmailField(
+        'E-Mail-Adresse', unique=True, error_messages={'unique': 'Diese Adresse ist bereits geschützt.'})
     note = models.CharField('Notiz', max_length=500, blank=True)
 
     class Meta:
@@ -370,15 +363,6 @@ class BrevoProtectedAddress(models.Model):
 
     def __str__(self):
         return self.address
-
-    def clean(self):
-        self.address = (self.address or '').strip().lower()
-        if self.address and BrevoProtectedAddress.objects.filter(address=self.address).exclude(pk=self.pk).exists():
-            raise ValidationError({'address': 'Diese Adresse ist bereits geschützt.'})
-
-    def save(self, *args, **kwargs):
-        self.address = (self.address or '').strip().lower()
-        super().save(*args, **kwargs)
 
 
 class ApiToken(models.Model):

@@ -69,6 +69,7 @@ class ModelTest(BrevoTestBase):
         address = BrevoProtectedAddress(address='Tessa@E2E-test.local')
         address.full_clean()
         address.save()
+        address.refresh_from_db()
         self.assertEqual(address.address, 'tessa@e2e-test.local')
         address.full_clean()
         for value in ('TESSA@e2e-test.local', 'tessa', ''):
