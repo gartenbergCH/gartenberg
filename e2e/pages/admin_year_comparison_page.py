@@ -1,5 +1,7 @@
 from playwright.sync_api import Page
 
+from pages.navigation import goto, navigation
+
 
 class AdminYearComparisonPage:
     """«Arbeitseinsätze im Jahresvergleich» (/manage/assignments/year-comparison)."""
@@ -11,10 +13,9 @@ class AdminYearComparisonPage:
 
     def open_via_menu(self):
         """Über «Arbeitseinsätze» > «Jahresvergleich»; das Menü ist doppelt vorhanden, nur eines ist sichtbar."""
-        self.page.goto("/manage/assignments")
-        with self.page.expect_navigation(url=f"**{self.PATH}"):
+        goto(self.page, "/manage/assignments")
+        with navigation(self.page, url=f"**{self.PATH}"):
             self.page.locator(".menu-year-comparison:visible").first.click()
-        self.page.wait_for_load_state("networkidle")
 
     def menu_is_open(self) -> bool:
         return self.page.locator("#assman.show .menu-year-comparison:visible").count() == 1
@@ -31,9 +32,8 @@ class AdminYearComparisonPage:
     def compare(self, year1: int, year2: int):
         self.page.locator("#year1").select_option(str(year1))
         self.page.locator("#year2").select_option(str(year2))
-        with self.page.expect_navigation(url=f"**{self.PATH}?year1={year1}&year2={year2}"):
+        with navigation(self.page, url=f"**{self.PATH}?year1={year1}&year2={year2}"):
             self.page.locator("#year-comparison-form button[type=submit]").click()
-        self.page.wait_for_load_state("networkidle")
 
     def compared_years(self) -> list[str]:
         return self.page.locator("#year-comparison-table thead tr:first-child th[colspan]").all_inner_texts()

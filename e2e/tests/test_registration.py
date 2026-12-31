@@ -15,13 +15,13 @@ access here (test_admin_mail.py clears the inbox before this file runs).
 """
 from conftest import MEMBER_EMAIL, MEMBER_FIRST, MEMBER_LAST, shot
 from playwright.sync_api import BrowserContext
+from pages.navigation import goto
 
 
 def test_member_is_logged_in_after_signup(member_context: BrowserContext):
     page = member_context.new_page()
     try:
-        page.goto("/my/profile")
-        page.wait_for_load_state("networkidle")
+        goto(page, "/my/profile")
         shot(page, "registration_01_profile")
 
         # Basic: session is valid

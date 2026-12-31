@@ -2,6 +2,8 @@ import re
 
 from playwright.sync_api import Page, expect
 
+from pages.navigation import goto, navigation
+
 
 class AdminContactSyncPage:
     """Seite «Kontaktsync» (/manage/contact-sync): blockierte Kontakte bei Brevo."""
@@ -13,10 +15,9 @@ class AdminContactSyncPage:
 
     def open_via_menu(self):
         """Das Menü ist doppelt vorhanden, nur eines ist sichtbar."""
-        self.page.goto("/")
-        with self.page.expect_navigation(url=f"**{self.PATH}"):
+        goto(self.page, "/")
+        with navigation(self.page, url=f"**{self.PATH}"):
             self.page.locator(".menu-contact-sync:visible").click()
-        self.page.wait_for_load_state("networkidle")
 
     @property
     def not_set_up_hint(self):
@@ -41,25 +42,25 @@ class AdminBrevoAccountPage:
 
     def add(self, account: str, **lists: int):
         """`lists`: Feldname → Nummer der Liste."""
-        self.page.goto(f"{self.LIST_PATH}add/")
+        goto(self.page, f"{self.LIST_PATH}add/")
         self.page.locator("#id_account").select_option(label=account)
         for field, number in lists.items():
             self.page.locator(f"#id_{field}").fill(str(number))
-        with self.page.expect_navigation():
+        with navigation(self.page):
             self.page.locator("input[name='_save']").click()
         expect(self.page.locator(".messagelist .success")).to_be_visible()
 
     def remove(self, account: str):
         """Löscht das Konto, falls es erfasst ist."""
-        self.page.goto(self.LIST_PATH)
+        goto(self.page, self.LIST_PATH)
         link = self.page.locator("#result_list tbody tr th a").filter(has_text=account)
         if link.count() == 0:
             return
-        with self.page.expect_navigation():
+        with navigation(self.page):
             link.click()
-        with self.page.expect_navigation():
+        with navigation(self.page):
             self.page.locator(".deletelink").click()
-        with self.page.expect_navigation():
+        with navigation(self.page):
             self.page.locator("#content form input[type='submit']").click()
         expect(self.page.locator(".messagelist .success")).to_be_visible()
 
@@ -71,11 +72,11 @@ class AdminJobRunPage:
         self.page = page
 
     def navigate(self):
-        self.page.goto("/admin/gartenberg/jobrun/")
+        goto(self.page, "/admin/gartenberg/jobrun/")
 
     def start(self, job: str, button: str):
         """Startet die Aufgabe; der Server führt sofort zum neuen Lauf, der im Hintergrund weiterläuft."""
-        with self.page.expect_navigation(url=re.compile(r"/admin/gartenberg/jobrun/\d+/change/")):
+        with navigation(self.page, url=re.compile(r"/admin/gartenberg/jobrun/\d+/change/")):
             self.page.locator(f"tr[data-job='{job}']").get_by_role("button", name=button, exact=True).click()
 
     def field(self, name: str):
@@ -87,5 +88,5 @@ class AdminJobRunPage:
             if self.field("status").inner_text().strip() != "läuft":
                 return
             self.page.wait_for_timeout(500)
-            self.page.reload()
+            goto(self.page, self.page.url)
         raise AssertionError("Der Lauf steht immer noch auf «läuft».")

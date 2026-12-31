@@ -1,5 +1,7 @@
 from playwright.sync_api import Page
 
+from pages.navigation import goto, navigation
+
 
 class AdminJobParticipantsPage:
     """Einsatz-Teilnehmerliste: künftige Einsätze mit den Eingeschriebenen."""
@@ -10,8 +12,7 @@ class AdminJobParticipantsPage:
         self.page = page
 
     def navigate(self):
-        self.page.goto(self.URL)
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, self.URL)
 
     def open_from_admin_menu(self):
         """Ruft die Seite über den Adminmenü-Eintrag auf.
@@ -19,17 +20,16 @@ class AdminJobParticipantsPage:
         Prüft damit gleichzeitig, dass die Registrierung über den juntagrico-Addon-Hook
         greift — ohne sie wäre die Seite nur über die URL erreichbar.
         """
-        self.page.goto("/")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/")
         # base.html rendert das Menü zweimal: eingeklappt in der Navbar (d-md-none) und in
         # der Sidebar (d-none d-md-block). Nur der sichtbare Treffer ist anklickbar.
-        self.page.locator(".menu-job-participants:visible").first.click()
-        self.page.wait_for_load_state("networkidle")
+        with navigation(self.page):
+            self.page.locator(".menu-job-participants:visible").first.click()
 
     def filter_by(self, label: str):
         self.page.locator("#scope").select_option(label=label)
-        self.page.locator("#job-participants-filter-submit").click()
-        self.page.wait_for_load_state("networkidle")
+        with navigation(self.page):
+            self.page.locator("#job-participants-filter-submit").click()
 
     def _rows(self):
         return self.page.locator("#job-participants-table tbody tr[data-job-id]")

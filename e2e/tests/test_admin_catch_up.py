@@ -5,6 +5,7 @@ from conftest import shot
 from pages.admin_assignment_amount_page import AdminJobAssignmentsPage
 from pages.admin_assignments_page import AdminAssignmentsPage
 from pages.admin_catch_up_page import AdminCatchUpPage
+from pages.navigation import navigation
 
 
 def _members_with_active_subscription(admin_page) -> list[tuple[str, str]]:
@@ -56,9 +57,8 @@ def test_nachholeinsaetze_eintragen_und_uebersicht(admin_page):
     assert row.locator("td[data-status]").get_attribute("data-status") in ("done", "caught-up", "open")
     assert row.locator("td[data-status] .bi-circle-fill").is_visible()
 
-    with admin_page.expect_navigation(url=re.compile(r"/manage/account/\d+$")):
+    with navigation(admin_page, url=re.compile(r"/manage/account/\d+$")):
         row.locator("a[href*='/manage/account/']").first.click()
-    admin_page.wait_for_load_state("networkidle")
     shot(admin_page, "admin_catch_up_04_account")
     assert email in admin_page.content()
 

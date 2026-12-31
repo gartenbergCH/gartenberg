@@ -3,6 +3,7 @@ import re
 from playwright.sync_api import Page
 
 from pages.admin_jobs_page import AdminJobsPage
+from pages.navigation import goto, navigation
 
 AMOUNT_ERROR = "Der Wert muss grösser als 0 und höchstens 10 sein."
 
@@ -16,21 +17,20 @@ class AdminJobAssignmentsPage(AdminJobsPage):
         super().__init__(page)
 
     def first_member_id(self) -> str:
-        self.page.goto("/admin/juntagrico/member/")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/admin/juntagrico/member/")
         href = self.page.locator("#result_list tbody tr th a").first.get_attribute("href")
         return href.rstrip("/").split("/")[-2]
 
     def member_id(self, email: str) -> str:
-        self.page.goto(f"/admin/juntagrico/member/?q={email}")
+        goto(self.page, f"/admin/juntagrico/member/?q={email}")
         href = self.page.locator("#result_list tbody tr th a").first.get_attribute("href")
         return re.search(r"/member/(\d+)/change/", href).group(1)
 
     def save_and_continue(self):
         # initJob.js fragt beim Absenden per window.confirm nach (siehe JobDetailPage.subscribe)
         self.page.evaluate("window.confirm = () => true")
-        self.page.get_by_role("button", name="Sichern und weiter bearbeiten").click()
-        self.page.wait_for_load_state("networkidle")
+        with navigation(self.page):
+            self.page.get_by_role("button", name="Sichern und weiter bearbeiten").click()
 
     def fill_assignment(self, row: int, member_id: str, amount: str):
         self.page.locator(f"input[name='{self.PREFIX}-{row}-member']").fill(member_id)

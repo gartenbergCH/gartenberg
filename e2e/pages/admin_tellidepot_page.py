@@ -2,6 +2,8 @@ import re
 
 from playwright.sync_api import Page, expect
 
+from pages.navigation import goto, navigation
+
 
 class AdminTellidepotPage:
     """Seite «Tellidepot» (/manage/depot/telli): Mitglieder mit Chatstatus und offene Austritte."""
@@ -12,16 +14,14 @@ class AdminTellidepotPage:
         self.page = page
 
     def navigate(self):
-        self.page.goto(self.PATH)
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, self.PATH)
 
     def open_via_menu(self):
         """Über «Depots» > «Tellidepot»; das Menü ist doppelt vorhanden, nur eines ist sichtbar."""
-        self.page.goto("/")
+        goto(self.page, "/")
         self.page.locator("a[href='#depotman']:visible").click()
-        with self.page.expect_navigation(url=f"**{self.PATH}"):
+        with navigation(self.page, url=f"**{self.PATH}"):
             self.page.locator(".menu-tellidepot:visible").click()
-        self.page.wait_for_load_state("networkidle")
 
     def member_row(self, email: str):
         return self.page.locator("#filter-table tbody tr[data-person]").filter(has_text=email)
@@ -33,11 +33,8 @@ class AdminTellidepotPage:
         expect(self.member_row(email).locator("td[data-status]")).to_have_attribute("data-status", status)
 
     def confirm(self, row, label: str):
-        with self.page.expect_response(
-            lambda r: r.url.endswith(self.PATH) and r.request.method == "GET" and r.status == 200
-        ):
+        with navigation(self.page, f"**{self.PATH}"):
             row.get_by_role("button", name=label, exact=True).click()
-        self.page.wait_for_load_state("networkidle")
         expect(self.page.locator(".messages .alert")).to_contain_text(f"«{label}» vermerkt")
 
 
@@ -48,10 +45,10 @@ class AdminMemberChangePage:
         self.page = page
 
     def set_mobile_phone(self, email: str, number: str):
-        self.page.goto(f"/admin/juntagrico/member/?q={email}")
-        self.page.locator("#result_list tbody tr th a").first.click()
-        self.page.wait_for_url(re.compile(r"/admin/juntagrico/member/\d+/change/"))
+        goto(self.page, f"/admin/juntagrico/member/?q={email}")
+        with navigation(self.page, re.compile(r"/admin/juntagrico/member/\d+/change/")):
+            self.page.locator("#result_list tbody tr th a").first.click()
         self.page.locator("#id_mobile_phone").fill(number)
-        with self.page.expect_navigation():
+        with navigation(self.page):
             self.page.locator("input[name='_continue']").click()
         expect(self.page.locator(".messagelist .success")).to_be_visible()

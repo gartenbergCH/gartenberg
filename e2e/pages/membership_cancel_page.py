@@ -1,5 +1,7 @@
 from playwright.sync_api import Page, expect
 
+from pages.navigation import goto, navigation
+
 
 class MembershipCancelPage:
     """Gemeinsame Kündigungsseite für Abo, Mitgliedschaft und Anteilscheine (seit juntagrico 2.1)."""
@@ -10,8 +12,7 @@ class MembershipCancelPage:
         self.page = page
 
     def navigate(self):
-        self.page.goto(self.URL)
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, self.URL)
 
     def _choose(self, selector: str):
         # Bootstrap-Custom-Radios sind visuell versteckt (wie die Checkboxen im Signup)
@@ -56,8 +57,8 @@ class MembershipCancelPage:
             iban_field.fill(iban)
 
     def submit(self):
-        self.page.locator("input[type='submit'][name='submit']").click()
-        self.page.wait_for_load_state("networkidle")
+        with navigation(self.page):
+            self.page.locator("input[type='submit'][name='submit']").click()
 
     def errors(self) -> str:
         return " ".join(self.page.locator(".alert-danger, .invalid-feedback, .errorlist").all_inner_texts())

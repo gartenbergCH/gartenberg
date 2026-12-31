@@ -6,6 +6,7 @@ that runs after this one with the shared member_context would find itself
 logged out.
 """
 from conftest import MEMBER_CREDENTIALS, MEMBER_EMAIL, new_context, shot
+from pages.navigation import goto, navigation
 from pages.password_page import PasswordPage
 
 
@@ -27,11 +28,11 @@ def test_login_with_new_password(member_context, playwright):
     ctx2 = new_context(browser2)
     p2 = ctx2.new_page()
     try:
-        p2.goto("/accounts/login/")
+        goto(p2, "/accounts/login/")
         p2.locator("#username").fill(MEMBER_EMAIL)
         p2.locator("#password").fill("neues-passwort-e2e")
-        p2.get_by_role("button", name="Anmelden").click()
-        p2.wait_for_url(lambda url: "/accounts/login/" not in url)  # "**/" träfe auch die Login-Seite
+        with navigation(p2, lambda url: "/accounts/login/" not in url):  # "**/" träfe auch die Login-Seite
+            p2.get_by_role("button", name="Anmelden").click()
         shot(p2, "password_03_new_login")
         assert "login" not in p2.url, \
             "Login mit neuem Passwort sollte erfolgreich sein und nicht auf /login/ bleiben"

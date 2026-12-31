@@ -2,14 +2,15 @@ import re
 
 from playwright.sync_api import Page, expect
 
+from pages.navigation import goto, navigation
+
 
 class AdminMemberPage:
     def __init__(self, page: Page):
         self.page = page
 
     def navigate(self):
-        self.page.goto("/manage/member/active")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/manage/member/active")
 
     def member_row_count(self) -> int:
         return self.page.locator("#filter-table tbody tr").count()
@@ -26,8 +27,7 @@ class AdminSubscriptionRecentPage:
         self.page = page
 
     def navigate(self):
-        self.page.goto("/manage/subscription/recent")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/manage/subscription/recent")
 
     def change_row_count(self) -> int:
         return self.page.locator("#filter-table tbody tr").count()
@@ -44,8 +44,7 @@ class AdminSubscriptionPendingPage:
         self.page = page
 
     def navigate(self):
-        self.page.goto("/manage/subscription/pending")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/manage/subscription/pending")
 
     def pending_row_count(self) -> int:
         return self.page.locator("#filter-table tbody tr").count()
@@ -61,12 +60,10 @@ class AdminSubscriptionChangePage:
         self.page = page
 
     def open_for_member(self, last_name: str):
-        self.page.goto(f"/admin/juntagrico/subscription/?q={last_name}")
-        self.page.wait_for_load_state("networkidle")
-        self.page.locator("#result_list tbody tr th a").first.click()
+        goto(self.page, f"/admin/juntagrico/subscription/?q={last_name}")
         # Django hängt ?_changelist_filters=... an, deshalb Regex statt Glob
-        self.page.wait_for_url(re.compile(r"/admin/juntagrico/subscription/\d+/change/"))
-        self.page.wait_for_load_state("networkidle")
+        with navigation(self.page, re.compile(r"/admin/juntagrico/subscription/\d+/change/")):
+            self.page.locator("#result_list tbody tr th a").first.click()
 
     def set_depot(self, name: str):
         # Autocomplete-Feld: enthält nur die gewählte Option, die übrigen lädt die Suche nach
@@ -94,9 +91,8 @@ class AdminSubscriptionChangePage:
         self.save_and_continue()
 
     def save_and_continue(self):
-        with self.page.expect_navigation():
+        with navigation(self.page):
             self.page.locator("input[name='_continue']").click()
-        self.page.wait_for_load_state("networkidle")
 
     def errors(self) -> list:
         return self.page.locator(".errornote, .errorlist").all_text_contents()

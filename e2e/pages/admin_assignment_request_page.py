@@ -1,5 +1,7 @@
 from playwright.sync_api import Page
 
+from pages.navigation import goto, navigation
+
 
 class AdminAssignmentRequestPage:
     """Sicht der/des Einsatzverantwortlichen auf gemeldete Einsätze."""
@@ -8,12 +10,10 @@ class AdminAssignmentRequestPage:
         self.page = page
 
     def navigate_open_requests(self):
-        self.page.goto("/ar/assignment/list")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/ar/assignment/list")
 
     def navigate_archive(self):
-        self.page.goto("/ar/assignment/archive")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/ar/assignment/archive")
 
     def _data_row(self, description: str):
         """Pro Anfrage rendert die Liste zwei <tr>: die Datenzeile und darunter eine Zeile
@@ -30,21 +30,15 @@ class AdminAssignmentRequestPage:
     def open_response_form(self, description: str):
         link = self._data_row(description).locator("a[href*='/ar/assignment/respond/']")
         link.wait_for(state="visible", timeout=10000)
-        link.click()
-        self.page.wait_for_load_state("networkidle")
+        with navigation(self.page, "**/ar/assignment/respond/**"):
+            link.click()
 
     def respond(self, response_text: str, decision: str):
         """decision ist die Beschriftung des Submit-Buttons: 'Bestätigen', 'Ablehnen'
         oder 'Nur Antwort senden'."""
         self.page.locator("textarea[name='response']").fill(response_text)
-        # Auf das GET 200 des Redirect-Ziels warten, nicht auf den POST 302
-        with self.page.expect_response(
-            lambda r: "/ar/assignment/list" in r.url
-            and r.request.method == "GET"
-            and r.status == 200
-        ):
+        with navigation(self.page, "**/ar/assignment/list**"):
             self.page.get_by_role("button", name=decision, exact=True).click()
-        self.page.wait_for_load_state("networkidle")
 
     def status_of(self, description: str) -> str:
         # Spalten: Einsatz vom | Von | Abgesprochen mit | Status

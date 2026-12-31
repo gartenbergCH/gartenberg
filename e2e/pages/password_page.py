@@ -1,13 +1,14 @@
 from playwright.sync_api import Page
 
+from pages.navigation import goto, navigation
+
 
 class PasswordPage:
     def __init__(self, page: Page):
         self.page = page
 
     def navigate(self):
-        self.page.goto("/my/password")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/my/password")
 
     def change_password(self, old_password: str, new_password: str):
         # Der POST leitet auf /my/password/done weiter, das den Erfolgshinweis rendert.
@@ -15,8 +16,8 @@ class PasswordPage:
         self.page.locator("input[name='old_password']").fill(old_password)
         self.page.locator("input[name='new_password1']").fill(new_password)
         self.page.locator("input[name='new_password2']").fill(new_password)
-        self.page.get_by_role("button", name="Passwort ändern").click()
-        self.page.wait_for_load_state("networkidle")
+        with navigation(self.page):
+            self.page.get_by_role("button", name="Passwort ändern").click()
 
     def is_changed_successfully(self) -> bool:
         return self.page.locator(".alert-success").count() > 0

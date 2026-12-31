@@ -2,6 +2,8 @@ from datetime import date
 
 from playwright.sync_api import Page
 
+from pages.navigation import goto, navigation
+
 
 class AdminBillingPage:
     def __init__(self, page: Page):
@@ -10,16 +12,13 @@ class AdminBillingPage:
     # ------------------------------------------------------------------ Navigation
 
     def navigate_pending_bills(self):
-        self.page.goto("/jb/pending_bills")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/jb/pending_bills")
 
     def navigate_unpublished_bills(self):
-        self.page.goto("/jb/unpublished_bills")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/jb/unpublished_bills")
 
     def navigate_open_bills(self):
-        self.page.goto("/jb/open_bills")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/jb/open_bills")
 
     def heading(self) -> str:
         return self.page.locator("h3").first.inner_text().strip()
@@ -34,12 +33,11 @@ class AdminBillingPage:
 
     def _admin_save(self):
         # exact=True: der Admin hat mehrere Submit-Buttons, die "Sichern" enthalten
-        self.page.get_by_role("button", name="Sichern", exact=True).click()
-        self.page.wait_for_load_state("networkidle")
+        with navigation(self.page):
+            self.page.get_by_role("button", name="Sichern", exact=True).click()
 
     def _changelist_rows(self, model_path: str) -> int:
-        self.page.goto(f"/admin/{model_path}/")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, f"/admin/{model_path}/")
         return self.page.locator("#result_list tbody tr").count()
 
     def ensure_accounting_settings(self, debtor_account: str = "1100", vat_percent: str = "0"):
@@ -52,8 +50,7 @@ class AdminBillingPage:
         Admin-Formular Pflichtfelder."""
         if self._changelist_rows("juntagrico_billing/settings") > 0:
             return
-        self.page.goto("/admin/juntagrico_billing/settings/add/")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/admin/juntagrico_billing/settings/add/")
         self.page.locator("input[name='debtor_account']").fill(debtor_account)
         self.page.locator("input[name='vat_percent']").fill(vat_percent)
         # Index 0 ist die Leer-Option des Django-ForeignKey-Selects
@@ -64,8 +61,7 @@ class AdminBillingPage:
     def ensure_payment_type(self, name: str, booking_account: str = "1020"):
         if self._changelist_rows("juntagrico_billing/paymenttype") > 0:
             return
-        self.page.goto("/admin/juntagrico_billing/paymenttype/add/")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/admin/juntagrico_billing/paymenttype/add/")
         self.page.locator("input[name='name']").fill(name)
         self.page.locator("input[name='booking_account']").fill(booking_account)
         self._admin_save()
@@ -75,8 +71,7 @@ class AdminBillingPage:
         Der Name ist nötig: Die Rechnungsseiten finden das gewählte Jahr nur darüber."""
         if self._changelist_rows("juntagrico_billing/businessyear") > 0:
             return
-        self.page.goto("/admin/juntagrico_billing/businessyear/add/")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/admin/juntagrico_billing/businessyear/add/")
         self.page.locator("input[name='name']").fill(name)
         self.page.locator("input[name='start_date']").fill(start)
         self.page.locator("input[name='end_date']").fill(end)
@@ -86,31 +81,19 @@ class AdminBillingPage:
 
     def select_year(self, name: str):
         self.page.locator("select#year").select_option(label=name)
-        self.page.get_by_role("button", name="Ändern").click()
-        self.page.wait_for_load_state("networkidle")
+        with navigation(self.page):
+            self.page.get_by_role("button", name="Ändern").click()
 
     def row_count(self) -> int:
         """Anzahl echter Datenzeilen.
 
-        Zwei Fallstricke: DataTables rendert das tbody erst nach 'networkidle' neu,
-        count() liefert bis dahin evtl. 0, und bei leerer Tabelle steht dort eine
-        Platzhalterzeile ("Keine Daten vorhanden") mit einer einzigen colspan-Zelle.
-        Deshalb nur Zeilen mit mehr als einer Zelle zählen."""
-        try:
-            self.page.locator("#filter-table tbody tr").first.wait_for(
-                state="visible", timeout=10000
-            )
-        except Exception:
-            return 0
+        Bei leerer Tabelle zeigt DataTables eine Platzhalterzeile ("Keine Daten vorhanden") mit einer
+        einzigen colspan-Zelle. Deshalb nur Zeilen mit mehr als einer Zelle zählen."""
         return self.page.locator("#filter-table tbody tr:has(td:nth-child(2))").count()
 
     def generate_all_bills(self):
-        # Auf das GET 200 des Redirect-Ziels warten, nicht auf den POST 302
-        with self.page.expect_response(
-            lambda r: "/jb/unpublished_bills" in r.url and r.request.method == "GET" and r.status == 200
-        ):
+        with navigation(self.page, "**/jb/unpublished_bills**"):
             self.page.get_by_role("button", name="Alle generieren").click()
-        self.page.wait_for_load_state("networkidle")
 
     def publish_all_bills(self):
         """Der Veröffentlichen-Button ist ein DataTables-Action-Button. Ohne Zeilenauswahl
@@ -118,11 +101,8 @@ class AdminBillingPage:
         self.page.locator("#filter-table tbody a.bill-id").first.wait_for(
             state="visible", timeout=10000
         )
-        with self.page.expect_response(
-            lambda r: "/jb/unpublished_bills" in r.url and r.request.method == "GET" and r.status == 200
-        ):
+        with navigation(self.page, "**/jb/unpublished_bills**"):
             self.page.get_by_role("button", name="Veröffentlichen").click()
-        self.page.wait_for_load_state("networkidle")
 
     def first_bill_id(self) -> str:
         """Rechnungsnummer aus der ersten Tabellenzeile (Link auf das Admin-Change-Formular)."""
@@ -153,8 +133,7 @@ class AdminBillingPage:
     def record_full_payment(self, bill_id: str) -> str:
         """Erfasst über das Payment-Inline des Rechnungsformulars eine Zahlung über den
         vollen Rechnungsbetrag. Gibt den einbezahlten Betrag zurück."""
-        self.page.goto(f"/admin/juntagrico_billing/bill/{bill_id}/change/")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, f"/admin/juntagrico_billing/bill/{bill_id}/change/")
 
         # Der Rechnungsbetrag ist schreibgeschützt (gartenberg/bill_admin.py)
         amount = self.page.locator(".field-amount_f .readonly").inner_text().strip()

@@ -1,13 +1,14 @@
 from playwright.sync_api import Page
 
+from pages.navigation import goto
+
 
 class ProfilePage:
     def __init__(self, page: Page):
         self.page = page
 
     def navigate(self):
-        self.page.goto("/my/profile")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/my/profile")
 
     def change_phone(self, new_phone: str):
         self.page.get_by_label("Telefonnummer").fill(new_phone)

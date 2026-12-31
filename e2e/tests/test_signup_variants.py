@@ -19,6 +19,7 @@ from conftest import (
     extract_confirm_path, extract_password, new_context, shot, wait_for_email,
 )
 from pages.wizard_page import SignupWizardPage
+from pages.navigation import arrived, goto, navigation
 
 
 @contextmanager
@@ -50,13 +51,13 @@ def _signup_trial_until_co_members(page: Page, email: str, last_name: str) -> Si
 def _confirm_and_login(page: Page, email: str) -> None:
     body = wait_for_email(email)
     password = extract_password(body)
-    page.goto(extract_confirm_path(body))
-    page.wait_for_url("**/")
-    page.goto("/accounts/login/")
+    goto(page, extract_confirm_path(body))
+    arrived(page, "**/")
+    goto(page, "/accounts/login/")
     page.locator("#username").fill(email)
     page.locator("#password").fill(password)
-    page.get_by_role("button", name="Anmelden").click()
-    page.wait_for_url(lambda url: "/accounts/login/" not in url)  # "**/" träfe auch die Login-Seite
+    with navigation(page, lambda url: "/accounts/login/" not in url):  # "**/" träfe auch die Login-Seite
+        page.get_by_role("button", name="Anmelden").click()
 
 
 def test_signup_probeabo_ohne_beitrittserklaerung(playwright: Playwright):
@@ -75,8 +76,7 @@ def test_signup_probeabo_ohne_beitrittserklaerung(playwright: Playwright):
         shot(page, "signup_probe_03_welcome")
 
         _confirm_and_login(page, email)
-        page.goto("/my/profile")
-        page.wait_for_load_state("networkidle")
+        goto(page, "/my/profile")
         shot(page, "signup_probe_04_profile")
 
         # Wer nur Probe-Varianten bestellt, wird bei der Anmeldung nicht Mitglied

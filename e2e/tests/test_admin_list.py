@@ -13,11 +13,8 @@ def test_admin_can_generate_depot_list(admin_page):
     assert page.was_successful(), \
         "Nach der Listenerzeugung sollte die Erfolgsmeldung 'Listen erstellt' erscheinen"
 
-    # EX-AL01: Erste generierte Liste ist abrufbar (kein 404/500)
-    page.open_first_generated_link()
-    shot(admin_page, "admin_list_03_generated_file")
-    assert page.is_accessible(), \
-        "Generierte Depotliste sollte abrufbar sein (kein 404)"
+    # EX-AL01: Erste generierte Liste lässt sich herunterladen
+    assert page.download_first_generated_list().startswith(b"%PDF-"), "Generierte Depotliste sollte ein PDF sein"
 
 
 def test_hofprodukte_mengen_uebersicht_wird_erzeugt(admin_page):

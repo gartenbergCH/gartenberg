@@ -1,5 +1,7 @@
 from playwright.sync_api import Page
 
+from pages.navigation import goto
+
 
 class AdminAssignmentsPage:
     """Einsatzübersicht der Verwaltung mit "E-Mails unter 100 % kopieren"."""
@@ -20,8 +22,7 @@ class AdminAssignmentsPage:
             "writeText: text => { window.__copied = text; return Promise.resolve() }"
             "}})"
         )
-        self.page.goto(self.URL)
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, self.URL)
         self.page.locator("#filter-table tbody tr:has(td:nth-child(2))").first.wait_for(
             state="visible", timeout=10000
         )

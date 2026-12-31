@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 import pytest
 import requests
 from playwright.sync_api import Browser, BrowserContext, Page, Playwright
+from pages.navigation import arrived, goto, navigation
 
 _SCREENSHOT_DIR = Path("/e2e/screenshots")
 
@@ -114,11 +115,11 @@ def admin_context(playwright: Playwright) -> BrowserContext:
     browser = playwright.chromium.launch(headless=True)
     context = new_context(browser)
     page = context.new_page()
-    page.goto("/accounts/login/")
+    goto(page, "/accounts/login/")
     page.locator("#username").fill(ADMIN_EMAIL)
     page.locator("#password").fill(ADMIN_PASSWORD)
-    page.get_by_role("button", name="Anmelden").click()
-    page.wait_for_url(lambda url: "/accounts/login/" not in url)  # "**/" träfe auch die Login-Seite
+    with navigation(page, lambda url: "/accounts/login/" not in url):  # "**/" träfe auch die Login-Seite
+        page.get_by_role("button", name="Anmelden").click()
     page.close()
     yield context
     context.close()
@@ -135,7 +136,7 @@ def member_context(playwright: Playwright) -> BrowserContext:
     requests.delete(f"{MAILHOG_URL}/api/v1/messages", timeout=5)
 
     # Step 1: Personal data
-    page.goto("/my/signup/")
+    goto(page, "/my/signup/")
     page.get_by_label("Nachname").fill(MEMBER_LAST)
     page.get_by_label("Vorname").fill(MEMBER_FIRST)
     page.get_by_label("Strasse/Nr.").fill("Teststrasse 42")
@@ -149,8 +150,8 @@ def member_context(playwright: Playwright) -> BrowserContext:
     page.locator("input[name='agb']").check(force=True)
     # Submit by stable crispy-forms id, not the button label: juntagrico relabeled
     # this button ("Anmelden" -> "Weiter" in 2.0.8); the id "submit-id-submit" is constant.
-    page.locator("#submit-id-submit").click()
-    page.wait_for_load_state("networkidle")
+    with navigation(page):
+        page.locator("#submit-id-submit").click()
 
     # If form validation failed, the page stays on /my/signup/ — fail with a clear message
     if "/my/signup/" in page.url:
@@ -160,30 +161,29 @@ def member_context(playwright: Playwright) -> BrowserContext:
     # Step 2: Subscription type
     # bootstrap-input-spinner hides the number input and shows +/- buttons;
     # click the + button once to set the first type's quantity from 0 to 1
-    page.wait_for_url("**/subscription/create/parts/")
-    page.wait_for_load_state("networkidle")
+    arrived(page, "**/subscription/create/parts/")
     page.locator(".btn-increment").first.click()
     page.get_by_role("button", name="Weiter").click()
 
     # Step 3: Depot
-    page.wait_for_url("**/subscription/create/depot/")
+    arrived(page, "**/subscription/create/depot/")
     page.locator("select[name='depot']").select_option(index=0)
     page.get_by_role("button", name="Weiter").click()
 
     # Step 4: Start date
-    page.wait_for_url("**/subscription/create/start/")
+    arrived(page, "**/subscription/create/start/")
     page.locator("input[name='start_date']").fill("01.01.2027")
     page.get_by_role("button", name="Weiter").click()
 
     # Step 5: Co-members — skip
     # 2.0 dropped the "Überspringen" link; continuing without co-members is the
     # "?next" link (rendered when no co-member has been added yet)
-    page.wait_for_url("**/subscription/create/comembers/")
+    arrived(page, "**/subscription/create/comembers/")
     page.locator("a[href='?next']").first.click()
 
     # Step 5b: Beitrittserklärung (seit juntagrico 2.1) — für reguläre Abo-Typen
     # wie 'Normales Abo' Pflicht. Checkbox ist wie 'agb' visuell versteckt.
-    page.wait_for_url("**/subscription/create/membership/")
+    arrived(page, "**/subscription/create/membership/")
     page.locator("input[name='membership']").check(force=True)
     page.locator("#submit-id-submit").click()
 
@@ -191,16 +191,15 @@ def member_context(playwright: Playwright) -> BrowserContext:
     # required amount (initial = REQUIRED_SHARES = 0), but ShareOrderForm.clean()
     # still requires >= the subscription's shares (testdata subtype 'Normales Abo'
     # needs 2). Increment the of_member spinner to 2 before continuing.
-    page.wait_for_url("**/subscription/create/shares/")
-    page.wait_for_load_state("networkidle")
+    arrived(page, "**/subscription/create/shares/")
     for _ in range(2):
         page.locator(".btn-increment").first.click()
     page.get_by_role("button", name="Weiter").click()
 
     # Step 7: Summary — confirm
-    page.wait_for_url("**/subscription/create/summary/")
-    page.get_by_role("button", name="Verbindlich bestellen").click()
-    page.wait_for_url("**/signup/welcome**")
+    arrived(page, "**/subscription/create/summary/")
+    with navigation(page, "**/signup/welcome**"):
+        page.get_by_role("button", name="Verbindlich bestellen").click()
 
     # Retrieve auto-generated password and confirmation link from welcome email
     email_body = wait_for_email(MEMBER_EMAIL)
@@ -208,15 +207,15 @@ def member_context(playwright: Playwright) -> BrowserContext:
     MEMBER_CREDENTIALS["password"] = password
     confirm_path = extract_confirm_path(email_body)
 
-    page.goto(confirm_path)
-    page.wait_for_url("**/")
+    goto(page, confirm_path)
+    arrived(page, "**/")
 
     # Login
-    page.goto("/accounts/login/")
+    goto(page, "/accounts/login/")
     page.locator("#username").fill(MEMBER_EMAIL)
     page.locator("#password").fill(password)
-    page.get_by_role("button", name="Anmelden").click()
-    page.wait_for_url(lambda url: "/accounts/login/" not in url)  # "**/" träfe auch die Login-Seite
+    with navigation(page, lambda url: "/accounts/login/" not in url):  # "**/" träfe auch die Login-Seite
+        page.get_by_role("button", name="Anmelden").click()
     page.close()
 
     yield context

@@ -1,6 +1,7 @@
 import re
 
 from conftest import MEMBER_EMAIL, MEMBER_FIRST, MEMBER_LAST, shot
+from pages.navigation import goto
 from pages.admin_job_participants_page import AdminJobParticipantsPage
 from pages.jobs_page import JobDetailPage, JobsPage
 
@@ -17,7 +18,7 @@ def _subscribe_member_to_a_job(member_page) -> str:
     jobs = JobsPage(member_page)
     jobs.navigate()
     for href in jobs.future_job_hrefs():
-        member_page.goto(href)
+        goto(member_page, href)
         if JobDetailPage(member_page).subscribe():
             match = re.search(r"/my/jobs/(\d+)", href)
             assert match, f"Job-Detail-URL erwartet, war aber {href}"

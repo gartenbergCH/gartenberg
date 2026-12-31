@@ -1,5 +1,7 @@
 from playwright.sync_api import Page, expect
 
+from pages.navigation import goto, navigation
+
 
 class AdminCatchUpPage:
     """Übersicht «Arbeitseinsätze nachholen» (/manage/assignments/catch-up) samt Formular zum Eintragen."""
@@ -11,10 +13,9 @@ class AdminCatchUpPage:
 
     def open_via_menu(self):
         """Über «Arbeitseinsätze» > «Nachholen»; das Menü ist doppelt vorhanden, nur eines ist sichtbar."""
-        self.page.goto("/manage/assignments")
-        with self.page.expect_navigation(url=f"**{self.PATH}"):
+        goto(self.page, "/manage/assignments")
+        with navigation(self.page, url=f"**{self.PATH}"):
             self.page.locator(".menu-catch-up:visible").first.click()
-        self.page.wait_for_load_state("networkidle")
 
     def open_form(self):
         self.page.locator("#catch-up-add summary").click()
@@ -31,11 +32,8 @@ class AdminCatchUpPage:
     def submit(self, year: int, amount: int):
         self.page.locator("#id_year").select_option(str(year))
         self.page.locator("#id_amount").fill(str(amount))
-        with self.page.expect_response(
-            lambda r: f"{self.PATH}?year={year}" in r.url and r.request.method == "GET" and r.status == 200
-        ):
+        with navigation(self.page, f"**{self.PATH}?year={year}"):
             self.page.locator("#submit-id-submit").click()
-        self.page.wait_for_load_state("networkidle")
 
     def messages(self) -> str:
         return " ".join(self.page.locator(".messages .alert").all_inner_texts())

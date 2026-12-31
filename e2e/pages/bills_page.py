@@ -1,5 +1,7 @@
 from playwright.sync_api import Page
 
+from pages.navigation import goto, navigation
+
 
 class BillsPage:
     """
@@ -17,8 +19,7 @@ class BillsPage:
 
     def navigate_profile(self):
         """Beliebige Mitgliederseite öffnen, auf der das Benutzermenü gerendert wird."""
-        self.page.goto("/my/profile")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/my/profile")
 
     def menu_entry(self):
         """Der sichtbare Menüeintrag.
@@ -41,16 +42,14 @@ class BillsPage:
         return "active" in classes.split()
 
     def click_menu_entry(self):
-        self.menu_entry().first.click()
-        self.page.wait_for_url(f"**{self.URL}")
-        self.page.wait_for_load_state("networkidle")
+        with navigation(self.page, f"**{self.URL}"):
+            self.menu_entry().first.click()
 
     # --- Rechnungsliste -------------------------------------------------
 
     def navigate(self) -> int:
         """Direktaufruf der Rechnungsliste, gibt den HTTP-Status zurück."""
-        response = self.page.goto(self.URL)
-        self.page.wait_for_load_state("networkidle")
+        response = goto(self.page, self.URL)
         return response.status
 
     def heading(self) -> str:
@@ -70,9 +69,8 @@ class BillsPage:
         return self.bill_link(bill_id).count() > 0
 
     def open_bill(self, bill_id: str):
-        self.bill_link(bill_id).first.click()
-        self.page.wait_for_url(f"**/jb/user_bill/{bill_id}")
-        self.page.wait_for_load_state("networkidle")
+        with navigation(self.page, f"**/jb/user_bill/{bill_id}"):
+            self.bill_link(bill_id).first.click()
 
     # --- Rechnungsdetail ------------------------------------------------
 

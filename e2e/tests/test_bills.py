@@ -6,6 +6,7 @@ from conftest import shot
 from pages.admin_billing_page import AdminBillingPage
 from pages.admin_impersonate_page import AdminImpersonatePage
 from pages.bills_page import BillsPage
+from pages.navigation import goto
 
 _YEAR = str(date.today().year)
 _PAYMENT_TYPE = "E2E Bank"
@@ -96,8 +97,7 @@ def test_member_sees_own_published_bill(admin_page):
 
     impersonate = AdminImpersonatePage(admin_page)
     try:
-        admin_page.goto(impersonation_url)
-        admin_page.wait_for_load_state("networkidle")
+        goto(admin_page, impersonation_url)
         assert impersonate.is_impersonating(), \
             "Sitzungsübernahme des verrechneten Mitglieds sollte aktiv sein"
 

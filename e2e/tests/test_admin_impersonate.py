@@ -1,5 +1,6 @@
 from conftest import MEMBER_FIRST, MEMBER_LAST, shot
 from pages.admin_impersonate_page import AdminImpersonatePage
+from pages.navigation import goto
 
 
 def test_admin_can_impersonate_member(admin_page, member_context):
@@ -21,8 +22,7 @@ def test_admin_can_impersonate_member(admin_page, member_context):
             f"Banner sollte '{MEMBER_FIRST} {MEMBER_LAST}' enthalten, war: '{banner}'"
 
         # Auf Mitglieder-Profil zugreifen während Impersonation aktiv ist
-        admin_page.goto("/my/profile")
-        admin_page.wait_for_load_state("networkidle")
+        goto(admin_page, "/my/profile")
         shot(admin_page, "admin_impersonate_03_member_profile")
         assert MEMBER_LAST in admin_page.content(), \
             f"Profil-Seite sollte '{MEMBER_LAST}' enthalten"

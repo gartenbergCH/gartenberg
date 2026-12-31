@@ -1,5 +1,7 @@
 from playwright.sync_api import Page
 
+from pages.navigation import goto, navigation
+
 # Liest das gezeichnete Ergebnis aus Chart.js statt der übergebenen Optionen: Unbekannte Optionen ignoriert Chart.js
 # stillschweigend, ein Fehler zeigt sich nur an Achse, Punkten, Legende und Linien.
 _READ_CHART = """canvas => {
@@ -57,11 +59,10 @@ class AdminKeyFiguresPage:
         """Über «Kennzahlen» > Eintrag; das Menü ist doppelt vorhanden, nur eines ist sichtbar."""
         link = self.page.locator(".subadmin-menu a:visible", has_text=entry)
         if not link.count():
-            self.page.goto("/")
+            goto(self.page, "/")
             self.page.locator("a[href='#keyfigures']:visible").click()
-        with self.page.expect_navigation(url="**/manage/key-figures/**"):
+        with navigation(self.page, url="**/manage/key-figures/**"):
             link.first.click()
-        self.page.wait_for_load_state("networkidle")
 
     def menu_is_open(self) -> bool:
         return self.page.locator("#keyfigures.show a:visible").count() == 3
@@ -102,9 +103,8 @@ class AdminKeyFiguresPage:
         return canvas.evaluate(_TOOLTIP)
 
     def choose_preset(self, label: str):
-        with self.page.expect_navigation():
+        with navigation(self.page):
             self.page.locator("#key-figures-presets a", has_text=label).click()
-        self.page.wait_for_load_state("networkidle")
 
     def active_preset(self) -> str:
         return self.page.locator("#key-figures-presets a.active").inner_text().strip()
@@ -115,9 +115,8 @@ class AdminKeyFiguresPage:
     def choose_period(self, start: str, end: str):
         self.page.locator("#period-start").fill(start)
         self.page.locator("#period-end").fill(end)
-        with self.page.expect_navigation():
+        with navigation(self.page):
             self.page.locator("#key-figures-period button[type=submit]").click()
-        self.page.wait_for_load_state("networkidle")
 
     def resolution(self) -> str:
         return self.page.locator("#key-figures-resolution").inner_text()

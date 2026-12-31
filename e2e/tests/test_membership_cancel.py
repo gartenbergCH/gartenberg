@@ -1,5 +1,6 @@
 from conftest import shot
 from pages.membership_cancel_page import MembershipCancelPage
+from pages.navigation import goto
 
 
 def test_mitgliedschaft_nicht_kuendbar_solange_behaltenes_abo_sie_erfordert(member_page):
@@ -26,7 +27,6 @@ def test_mitgliedschaft_nicht_kuendbar_solange_behaltenes_abo_sie_erfordert(memb
         f"Hinweis, dass die Mitgliedschaft noch für das Abo benötigt wird, fehlt: '{cancel.errors()}'"
 
     # Fehlerfall-Nachbedingung: Mitgliedschaft bleibt ungekündigt
-    member_page.goto("/my/profile")
-    member_page.wait_for_load_state("networkidle")
+    goto(member_page, "/my/profile")
     status = member_page.locator(".membership-status").inner_text()
     assert "gekündigt" not in status.lower(), f"Mitgliedschaft darf nicht gekündigt sein: '{status}'"

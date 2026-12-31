@@ -1,5 +1,7 @@
 from playwright.sync_api import Page
 
+from pages.navigation import goto, navigation
+
 
 class AdminMailPage:
     def __init__(self, page: Page):
@@ -7,13 +9,12 @@ class AdminMailPage:
 
     def navigate(self):
         # 2.0 moved the mail form from /my/mails to /email/write/
-        self.page.goto("/email/write/")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/email/write/")
         # The richtext message field switched from the old MAILER_RICHTEXT setup to
         # djrichtextfield, but djrichtextfield still uses TinyMCE under the hood — wait
-        # until TinyMCE has attached an editor to the textarea.
+        # until TinyMCE has finished initialising its editor; content set earlier would be lost.
         self.page.wait_for_function(
-            "() => typeof tinymce !== 'undefined' && tinymce.activeEditor !== null"
+            "() => typeof tinymce !== 'undefined' && tinymce.activeEditor?.initialized"
         )
 
     def send_copy_to_self(self, subject: str, body: str):
@@ -28,11 +29,8 @@ class AdminMailPage:
         self.page.locator("input[name='copy']").check(force=True)
         # The submit button label is replaced by an AJAX recipient count (emailForm.js),
         # so target it by id, not by visible name. Wait for the redirect to /email/sent.
-        with self.page.expect_response(
-            lambda r: "/email/sent" in r.url and r.request.method == "GET" and r.status == 200
-        ):
+        with navigation(self.page, "**/email/sent"):
             self.page.locator("#submit-id-submit").click()
-        self.page.wait_for_load_state("networkidle")
 
     def reached_sent_page(self) -> bool:
         return "/email/sent" in self.page.url
@@ -50,8 +48,5 @@ class AdminMailPage:
         self.page.locator("input[name='subject']").fill(subject)
         self.page.evaluate(f"tinymce.activeEditor.setContent('<p>{body}</p>')")
         self.page.evaluate("tinymce.triggerSave()")
-        with self.page.expect_response(
-            lambda r: "/email/sent" in r.url and r.request.method == "GET" and r.status == 200
-        ):
+        with navigation(self.page, "**/email/sent"):
             self.page.locator("#submit-id-submit").click()
-        self.page.wait_for_load_state("networkidle")

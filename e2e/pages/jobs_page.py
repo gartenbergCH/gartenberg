@@ -3,6 +3,8 @@ from zoneinfo import ZoneInfo
 
 from playwright.sync_api import Page
 
+from pages.navigation import goto, navigation
+
 # Dates in the jobs table are rendered by Django using TIME_ZONE = 'Europe/Zurich'.
 # Using the same timezone here avoids off-by-one-day mismatches when the test runner
 # is in UTC and a job's UTC time falls on "today UTC" but "tomorrow CET".
@@ -14,8 +16,7 @@ class JobsPage:
         self.page = page
 
     def navigate(self):
-        self.page.goto("/my/jobs")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/my/jobs")
 
     def future_job_hrefs(self) -> list[str]:
         """Return the hrefs of all future jobs (date > today), earliest first.
@@ -56,11 +57,11 @@ class JobsPage:
 
     def click_first_job(self):
         href = self._nearest_future_job_href()
-        self.page.locator(f"#filter-table a[href='{href}']").click()
+        with navigation(self.page, "**/my/jobs/**"):
+            self.page.locator(f"#filter-table a[href='{href}']").click()
 
     def navigate_member_jobs(self):
-        self.page.goto("/my/memberjobs")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, "/my/memberjobs")
         # BusinessYearForm sets self.data['year'] = get_business_year() (e.g. 2026) when
         # no GET param is present, even if 2026 is outside the valid choices (member only
         # has assignments in 2027). An invalid choice makes is_valid() return False and
@@ -72,32 +73,11 @@ class JobsPage:
                 "el => Array.from(el.options).map(o => o.value).filter(v => v)"
             )
             if options:
-                self.page.goto(f"/my/memberjobs?year={max(options, key=int)}")
-                self.page.wait_for_load_state("networkidle")
+                goto(self.page, f"/my/memberjobs?year={max(options, key=int)}")
 
     def job_in_member_list(self, job_name: str) -> bool:
-        # The page lands while DataTables is still enhancing the server-rendered
-        # table. DataTables re-renders <tbody>, briefly detaching the original
-        # <a> rows — a plain wait_for(visible) on the link races that redraw and
-        # can time out even though the data is present (flaky test_register_for_job).
-        # First wait for DataTables to finish (it wraps the table in
-        # #assignments-table_wrapper), then assert the row is present.
-        try:
-            self.page.locator("#assignments-table_wrapper").wait_for(
-                state="attached", timeout=15000
-            )
-        except Exception:
-            pass  # tolerate a changed wrapper id; the link wait below still guards us
-        # has_text does a case-insensitive substring match (the link text is the
-        # job type, e.g. "Ernten - Ernten") and avoids quote-injection from job_name.
-        job_link = self.page.locator(
-            "#assignments-table tbody a", has_text=job_name
-        ).first
-        try:
-            job_link.wait_for(state="visible", timeout=15000)
-            return True
-        except Exception:
-            return False
+        # has_text sucht ohne Gross-/Kleinschreibung im Linktext (Jobtyp, z. B. "Ernten - Ernten")
+        return self.page.locator("#assignments-table tbody a", has_text=job_name).count() > 0
 
 
 class JobDetailPage:
@@ -107,7 +87,6 @@ class JobDetailPage:
     def subscribe(self) -> bool:
         """Subscribe to the job. Returns False when the form is unavailable
         (already subscribed, job full, or past) so callers can skip assertions."""
-        self.page.wait_for_load_state("networkidle")
         slots_select = self.page.locator("#job-subscribe-form select[name='slots']")
         if slots_select.count() > 0:
             slots_select.select_option("1")
@@ -117,17 +96,9 @@ class JobDetailPage:
         # Override window.confirm so initJob.js's confirmation dialog auto-accepts.
         # page.on("dialog") is racy in the sync API: the default (dismiss) can win.
         self.page.evaluate("window.confirm = () => true")
-        # Wait for the GET response of the redirect target (not the POST's 302).
-        # After a successful POST the server redirects back to the same job URL.
-        # Waiting for the POST 302 leaves a brief networkidle gap before the
-        # follow-up GET starts — on slow CI runners wait_for_load_state("networkidle")
-        # can fire during that gap and return too early.  Waiting for the GET 200
-        # ensures the full POST→redirect→page-load cycle has completed.
-        with self.page.expect_response(
-            lambda resp: "/my/jobs/" in resp.url and resp.request.method == "GET" and resp.status == 200
-        ):
+        # Nach der Anmeldung leitet der Server auf dieselbe Adresse zurück
+        with navigation(self.page, "**/my/jobs/**"):
             confirm_button.click()
-        self.page.wait_for_load_state("networkidle")
         return True
 
     def job_title(self) -> str:

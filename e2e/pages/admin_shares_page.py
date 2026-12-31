@@ -2,6 +2,8 @@ import re
 
 from playwright.sync_api import Page
 
+from pages.navigation import goto, navigation
+
 BORROWED = "Ausgeliehen"
 MEMBERSHIP_YEARS = "Mitgliedschaftsjahre"
 
@@ -16,7 +18,7 @@ class AdminShareListPage:
         self.column = column
 
     def navigate(self):
-        self.page.goto(self.path)
+        goto(self.page, self.path)
         # Filterfeld und Zeilen stehen erst, wenn DataTables initialisiert ist
         self._header().locator("input").wait_for(state="visible")
         self.page.locator("#filter-table tbody tr").first.wait_for(state="visible")
@@ -49,8 +51,7 @@ class AdminShareChangePage:
         self.page = page
 
     def open(self, share_id: str):
-        self.page.goto(f"/admin/juntagrico/share/{share_id}/change/")
-        self.page.wait_for_load_state("networkidle")
+        goto(self.page, f"/admin/juntagrico/share/{share_id}/change/")
 
     def borrowed_checkbox(self):
         # nach Rolle: ignoriert die versteckte Vorlagenzeile (__prefix__) des Inlines
@@ -62,9 +63,8 @@ class AdminShareChangePage:
         self.page.locator("#id_termination_date").fill(termination)
 
     def save(self):
-        with self.page.expect_navigation():
+        with navigation(self.page):
             self.page.locator("input[name='_continue']").click()
-        self.page.wait_for_load_state("networkidle")
         errors = self.page.locator(".errornote, .errorlist").all_text_contents()
         assert not errors, f"Anteilschein nicht gespeichert: {errors}"
 
@@ -77,11 +77,11 @@ class AdminMembershipPage:
 
     def set_activation(self, member: str, date: str):
         """Aktivierungsdatum im Format TT.MM.JJJJ; leer = beantragt."""
-        self.page.goto("/admin/juntagrico/membership/")
+        goto(self.page, "/admin/juntagrico/membership/")
         row = self.page.locator("#result_list tbody tr").filter(has_text=member)
-        self.page.goto(row.locator("th a").get_attribute("href"))
+        goto(self.page, row.locator("th a").get_attribute("href"))
         self.page.locator("#id_activation_date").fill(date)
-        with self.page.expect_navigation():
+        with navigation(self.page):
             self.page.locator("input[name='_continue']").click()
         errors = self.page.locator(".errornote, .errorlist").all_text_contents()
         assert not errors, f"Mitgliedschaft nicht gespeichert: {errors}"
