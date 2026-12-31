@@ -19,6 +19,7 @@ Bewusst knapp halten, Details gehören nicht ins README:
 ## E2E-Tests
 
 - Bei allen E2E-Tests, die geschrieben werden, an Schlüsselmomenten Screenshots erstellen (`shot` in `e2e/conftest.py`).
+- Jede Testdatei muss für sich allein laufen: Die Dateien werden auf mehrere Stacks mit eigener Datenbank verteilt.
 - Vor neuen Tests `e2e/conftest.py` und ähnliche Page Objects lesen: Die Fallstricke stehen dort als Kommentar an der
   betroffenen Stelle. Neue ebenso festhalten, nicht in einem eigenen Dokument.
 
@@ -36,7 +37,7 @@ Available commands:
 - `tooling/docker.sh runserver [port]` — Entwicklungsserver (DEBUG) mit der Entwicklungsdatenbank; vorher einmal `manage migrate`
 - `tooling/docker.sh db-stop`         — Entwicklungsdatenbank stoppen (Daten bleiben im Volume `gartenberg-dev-db`)
 - `tooling/docker.sh install`         — Abhängigkeiten im venv neu installieren
-- `tooling/docker.sh e2e`             — Playwright-E2E-Tests im eigenen Compose-Stack ausführen
+- `tooling/docker.sh e2e [tests/test_x.py]` — Playwright-E2E-Tests, verteilt auf vier parallele Compose-Stacks (`E2E_SHARDS`); mit Argument nur die genannten Tests in einem Stack
 - `tooling/docker.sh ref-src`         — juntagrico-Quellcode von GitHub als Referenz laden/aktualisieren (nutzt `gh` auf dem Host)
 - `tooling/docker.sh demo`            — Instanz mit Demodaten starten (`demo-stop` beendet sie)
 - `tooling/docker.sh dump-download`   — neuesten Produktionsdump per ssh von `cyon` nach `dump/dump.sql` holen (gitignored; braucht ssh, nicht in der Sandbox)

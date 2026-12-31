@@ -4,6 +4,7 @@ import quopri
 import re
 import time
 import uuid
+from collections import Counter
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -235,6 +236,23 @@ def member_page(member_context: BrowserContext) -> Page:
     page = member_context.new_page()
     yield page
     page.close()
+
+
+def pytest_collection_modifyitems(config, items):
+    """Nur den Teil E2E_SHARD («2/4») ausführen; `tooling/docker.sh e2e` startet jeden Teil in einem eigenen Stack.
+
+    Aufgeteilt wird nach Dateien: Tests derselben Datei dürfen aufeinander aufbauen, Tests verschiedener Dateien nicht.
+    """
+    shard, count = (int(part) for part in os.environ.get("E2E_SHARD", "1/1").split("/"))
+    files = Counter(item.path for item in items)
+    load = [0] * count
+    shard_of = {}
+    for path, tests in sorted(files.items(), key=lambda entry: (-entry[1], entry[0])):
+        target = load.index(min(load))
+        shard_of[path] = target
+        load[target] += tests
+    config.hook.pytest_deselected(items=[item for item in items if shard_of[item.path] != shard - 1])
+    items[:] = [item for item in items if shard_of[item.path] == shard - 1]
 
 
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)

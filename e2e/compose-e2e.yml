@@ -1,7 +1,10 @@
+# `tooling/docker.sh e2e` baut die Images einmal und startet diesen Stack mehrmals nebeneinander (ein Projekt pro
+# Teil der Tests, jedes mit eigener Datenbank). Deshalb keine festen Host-Ports und Containernamen verwenden.
 services:
 
   juntagrico:
-    build: &app
+    image: gartenberg-e2e-app
+    build:
       context: ..
       dockerfile: Dockerfile
     environment:
@@ -46,20 +49,25 @@ services:
 
   brevo:
     # Ersatz für die Brevo-API, im selben Image wie die Anwendung (braucht nur Python)
-    build: *app
+    image: gartenberg-e2e-app
     command: python /brevo_stub.py
+    init: true  # Python als PID 1 ignoriert SIGTERM, das Stoppen dauerte sonst 10 Sekunden
     volumes:
       - ./brevo_stub.py:/brevo_stub.py:ro
 
   mailhog:
     image: mailhog/mailhog
-    ports:
-      - "8025:8025"
 
   playwright:
     # Die Playwright-Version steht nur in requirements.txt (Dependabot/pip). `tooling/docker.sh e2e` liest sie und
     # setzt PLAYWRIGHT_VERSION, damit Image (Browser) und Python-Paket immer zusammenpassen.
-    image: mcr.microsoft.com/playwright/python:v${PLAYWRIGHT_VERSION:?Bitte über tooling/docker.sh e2e starten}-noble
+    image: gartenberg-e2e-playwright
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM mcr.microsoft.com/playwright/python:v${PLAYWRIGHT_VERSION:?Bitte über tooling/docker.sh e2e starten}-noble
+        COPY requirements.txt /requirements.txt
+        RUN pip install --quiet -r /requirements.txt
     working_dir: /e2e
     volumes:
       - .:/e2e
@@ -67,10 +75,9 @@ services:
       - BASE_URL=http://juntagrico:8000
       - MAILHOG_URL=http://mailhog:8025
       - TZ=Europe/Zurich  # wie die Anwendung, sonst weicht «heute» nach Mitternacht ab
-    command: >
-      bash -c "pip install -r requirements.txt --quiet &&
-               python -c 'import importlib.metadata as m; print(\"playwright\", m.version(\"playwright\"))' &&
-               pytest tests/ -v --html=report.html --self-contained-html"
+      - E2E_SHARD=${E2E_SHARD:-1/1}  # Teil/Anzahl, siehe pytest_collection_modifyitems in conftest.py
+      - E2E_ARGS=${E2E_ARGS:-tests/}
+    command: bash -c 'pytest $$E2E_ARGS -v --durations=5 --html=report-$${E2E_SHARD%/*}.html --self-contained-html'
     depends_on:
       juntagrico:
         condition: service_healthy

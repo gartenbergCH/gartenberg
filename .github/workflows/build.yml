@@ -59,13 +59,17 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - name: Run E2E tests
+      env:
+        E2E_SHARDS: 2  # der Runner hat weniger Kerne als die Entwicklungsrechner
       run: |
         tooling/docker.sh e2e
     - name: Upload test report
       if: always()
       uses: actions/upload-artifact@v7
       with:
+        include-hidden-files: true  # Logs liegen unter .docker-cache
         name: playwright-report
         path: |
-          e2e/report.html
+          e2e/report-*.html
           e2e/screenshots/
+          .docker-cache/e2e/

@@ -143,15 +143,49 @@ case "$CMD" in
     docker stop "${DEV_DB}"
     ;;
   e2e)
-    # Playwright-E2E-Tests im eigenen Compose-Stack (e2e/compose-e2e.yml) samt MailHog.
+    # Playwright-E2E-Tests (e2e/compose-e2e.yml). Die Testdateien werden auf E2E_SHARDS Stacks verteilt, die
+    # gleichzeitig laufen und je eine eigene Datenbank und MailHog haben. Einzelne Tests laufen in einem Stack, z. B.:
+    # tooling/docker.sh e2e tests/test_bills.py
+    shift
     cd "${PROJECT_ROOT}/e2e"
     # Image-Tag (Browser) und Python-Paket aus derselben Quelle: e2e/requirements.txt
     PLAYWRIGHT_VERSION="$(sed -n 's/^playwright==\([0-9.]*\).*/\1/p' requirements.txt)"
     [ -n "${PLAYWRIGHT_VERSION}" ] || { echo "playwright==x.y.z fehlt in e2e/requirements.txt" >&2; exit 1; }
     export PLAYWRIGHT_VERSION
+    shards="${E2E_SHARDS:-4}"
+    if [ $# -gt 0 ]; then
+      shards=1
+      export E2E_ARGS="$*"
+    fi
+    logs="${CACHE_DIR}/e2e"
+    mkdir -p "${logs}"
+    rm -f "${logs}"/shard-*.log report-*.html
+
+    e2e_down() {
+      local i
+      for i in $(seq "${shards}"); do
+        docker compose -f compose-e2e.yml -p "gartenberg-e2e-${i}" down -v >/dev/null 2>&1 &
+      done
+      wait
+    }
+    trap e2e_down EXIT
+    trap 'exit 130' INT TERM
+
+    docker compose -f compose-e2e.yml build --quiet
+    pids=()
+    for i in $(seq "${shards}"); do
+      E2E_SHARD="${i}/${shards}" docker compose -f compose-e2e.yml -p "gartenberg-e2e-${i}" up --no-build \
+        --force-recreate --exit-code-from playwright --abort-on-container-exit >"${logs}/shard-${i}.log" 2>&1 &
+      pids+=($!)
+    done
     status=0
-    docker compose -f compose-e2e.yml up --build --force-recreate --exit-code-from playwright --abort-on-container-exit || status=$?
-    docker compose -f compose-e2e.yml down -v >/dev/null 2>&1 || true
+    for i in $(seq "${shards}"); do
+      shard_status=0
+      wait "${pids[i - 1]}" || shard_status=$?
+      echo ">> Teil ${i}/${shards} (vollständiges Log: ${logs}/shard-${i}.log)"
+      grep -E '^playwright-1 ' "${logs}/shard-${i}.log" || tail -50 "${logs}/shard-${i}.log"
+      [ "${shard_status}" -eq 0 ] || { status=1; echo ">> Teil ${i}/${shards} FEHLGESCHLAGEN (${shard_status})"; }
+    done
     exit "${status}"
     ;;
   ref-src)
@@ -239,7 +273,7 @@ case "$CMD" in
     docker compose down
     ;;
   *)
-    echo "Usage: $0 {test|manage <django-command> [args...]|install|python|pip|ruff|bash|lint|assets [--check]|runserver [port]|db-stop|e2e|ref-src|demo|demo-stop|dump-download|dump-up|dump-stop}"
+    echo "Usage: $0 {test|manage <django-command> [args...]|install|python|pip|ruff|bash|lint|assets [--check]|runserver [port]|db-stop|e2e [tests...]|ref-src|demo|demo-stop|dump-download|dump-up|dump-stop}"
     echo ""
     echo "Examples:"
     echo "  $0 test"
