@@ -26,8 +26,9 @@ def _product_depotlist_context(product_name):
             type__bundle__product_sizes__show_on_depot_list=True,
         ).served_on(context['date']).exclude(
             # Abo-Unterbruch (Absenz, z.B. Ferienstopp) am Stichtag: Abo erscheint nicht.
-            # SubscriptionPart.served_on() kennt Absenzen nicht, nur Subscription.served_on(). Die Absenz
-            # wird als Ganzes geprüft, damit zwei Absenzen vor und nach dem Stichtag nicht zusammen greifen.
+            # SubscriptionPart.served_on() kennt Absenzen nicht. Subscription.served_on() (und damit der Basis-Kontext
+            # von juntagrico) schliesst das Abo auch aus, wenn eine Absenz vor und eine andere nach dem Stichtag
+            # liegt. Deshalb hier selbst, mit der Absenz als Ganzes.
             subscription__in=SubscriptionAbsence.objects.filter(
                 start_date__lte=context['date'], end_date__gte=context['date'],
             ).values('subscription_id'),
@@ -38,7 +39,7 @@ def _product_depotlist_context(product_name):
             # Subscription hat keine Meta.ordering; ohne dieses order_by kämen die Zeilen in
             # beliebiger DB-Reihenfolge. Gleiche Sortierung wie juntagrico.util.depot_list,
             # dessen Basis-Kontext hier überschrieben wird.
-            Lower('primary_member__first_name'), Lower('primary_member__last_name'),
+            'identifier', Lower('primary_member__first_name'), Lower('primary_member__last_name'),
         ).distinct()
         messages = list(context.get('messages', [])) + [
             f'Abo-Typ "{sub_type}" hat keine Produktgrösse auf Depotliste zugeordnet und wird nicht gezählt.'
