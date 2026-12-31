@@ -14,14 +14,15 @@ Including another URLconf
 """
 from django.urls import include, re_path, path
 from django.contrib import admin
+from django.views.generic import RedirectView
 
 from gartenberg.api import api
 from gartenberg.catch_up import CatchUpView
 from gartenberg.early_assignments import ConfirmEarlyAssignmentView, EarlyAssignmentsView
 from gartenberg.key_figures.views import ShareHistoryView, SubscriptionHistoryView, YearlyKeyFiguresView
 from gartenberg.views import (
-    ActiveSharesView, CanceledSharesView, ContactSyncView, SubscriptionExportView, TellidepotConfirmView,
-    TellidepotView, email_count_recipients, email_write, job_participants,
+    ActiveSharesView, CanceledSharesView, ContactSyncView, JobParticipantsView, SubscriptionExportView, TellidepotConfirmView,
+    TellidepotView, email_count_recipients, email_write,
 )
 from gartenberg.year_comparison import YearComparisonView
 
@@ -30,8 +31,10 @@ urlpatterns = [
     # Schreibgeschützte JSON-API (Bearer-Token), OpenAPI unter /api/openapi.json
     path('api/', api.urls),
     # GartenBerg-eigene Seiten vor dem juntagrico-Catch-all (r'^')
-    path('einsatzliste/', job_participants, name='job-participants'),
     # «manage-assignments» im Namen klappt in juntagrico das Untermenü «Arbeitseinsätze» auf
+    path('manage/assignments/participants', JobParticipantsView.as_view(), name='manage-assignments-participants'),
+    # Frühere Adresse der Teilnehmerliste, für Lesezeichen
+    path('einsatzliste/', RedirectView.as_view(pattern_name='manage-assignments-participants', query_string=True)),
     path('manage/assignments/catch-up', CatchUpView.as_view(), name='manage-assignments-catch-up'),
     path('manage/assignments/year-comparison', YearComparisonView.as_view(), name='manage-assignments-year-comparison'),
     path('manage/assignments/early', EarlyAssignmentsView.as_view(), name='manage-assignments-early'),

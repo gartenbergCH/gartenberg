@@ -13,7 +13,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.db.models import OuterRef, Subquery
 from django.http import HttpResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect
 from django.utils import timezone
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
@@ -30,7 +30,7 @@ from juntagrico.util.auth import MultiplePermissionsRequiredMixin
 from juntagrico.util.string import int_array_decompress
 # Vor views.manage nötig: das Modul greift auf forms.membership zu, ohne es selbst zu importieren
 import juntagrico.forms.membership  # noqa: F401
-from juntagrico.view_decorators import any_permission_required, requires_permission_to_contact
+from juntagrico.view_decorators import requires_permission_to_contact
 from juntagrico.views.email import count_recipients, email_view
 from juntagrico.views.manage import ShareCanceledView, ShareView, SubscriptionView
 from juntagrico_assignment_request.models import AssignmentRequest
@@ -100,10 +100,22 @@ def _scope_choices():
     ]
 
 
-@any_permission_required('juntagrico.view_assignment', 'juntagrico.change_assignment')
-def job_participants(request):
-    scope, scope_id = _parse_scope(request.GET.get('scope'))
+class JobParticipantsView(MultiplePermissionsRequiredMixin, TemplateView):
+    # wie juntagricos AssignmentsView und der Menüpunkt
+    permission_required = [['juntagrico.view_assignment', 'juntagrico.change_assignment']]
+    template_name = 'gartenberg/job_participants.html'
 
+    def get_context_data(self, **kwargs):
+        scope, scope_id = _parse_scope(self.request.GET.get('scope'))
+        return super().get_context_data(
+            rows=[{'job': job, 'participants': _participants(job)} for job in _upcoming_jobs(scope, scope_id)],
+            scope_choices=_scope_choices(),
+            selected_scope=f'{scope}:{scope_id}' if scope else '',
+            **kwargs,
+        )
+
+
+def _upcoming_jobs(scope, scope_id):
     # Ab Tagesbeginn statt ab "jetzt": ein Einsatz von heute Morgen gehört noch auf die
     # Liste, solange der Tag läuft.
     since = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -118,15 +130,10 @@ def job_participants(request):
         .prefetch_related('assignment_set__member')
     )
     if scope == AREA_SCOPE:
-        jobs = jobs.in_areas([scope_id])
-    elif scope == TYPE_SCOPE:
-        jobs = jobs.filter(RecuringJob___type=scope_id)
-
-    return render(request, 'gartenberg/job_participants.html', {
-        'rows': [{'job': job, 'participants': _participants(job)} for job in jobs],
-        'scope_choices': _scope_choices(),
-        'selected_scope': f'{scope}:{scope_id}' if scope else '',
-    })
+        return jobs.in_areas([scope_id])
+    if scope == TYPE_SCOPE:
+        return jobs.filter(RecuringJob___type=scope_id)
+    return jobs
 
 
 # --- Rundmail nach Abokategorie ---------------------------------------

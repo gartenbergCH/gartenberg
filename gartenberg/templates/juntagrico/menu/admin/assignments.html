@@ -3,6 +3,9 @@
 {% block sub %}
     {{ block.super }}
     <li class="nav-item">
+        <a class="nav-link menu-job-participants" href="{% url 'manage-assignments-participants' %}">Teilnehmerliste</a>
+    </li>
+    <li class="nav-item">
         <a class="nav-link menu-catch-up" href="{% url 'manage-assignments-catch-up' %}">Nachholen</a>
     </li>
     <li class="nav-item">

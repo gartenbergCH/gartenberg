@@ -6,7 +6,7 @@ from pages.navigation import goto, navigation
 class AdminJobParticipantsPage:
     """Einsatz-Teilnehmerliste: künftige Einsätze mit den Eingeschriebenen."""
 
-    URL = "/einsatzliste/"
+    URL = "/manage/assignments/participants"
 
     def __init__(self, page: Page):
         self.page = page
@@ -15,12 +15,8 @@ class AdminJobParticipantsPage:
         goto(self.page, self.URL)
 
     def open_from_admin_menu(self):
-        """Ruft die Seite über den Adminmenü-Eintrag auf.
-
-        Prüft damit gleichzeitig, dass die Registrierung über den juntagrico-Addon-Hook
-        greift — ohne sie wäre die Seite nur über die URL erreichbar.
-        """
-        goto(self.page, "/")
+        """Über «Arbeitseinsätze» > «Teilnehmerliste»."""
+        goto(self.page, "/manage/assignments")  # klappt das Untermenü auf
         # base.html rendert das Menü zweimal: eingeklappt in der Navbar (d-md-none) und in
         # der Sidebar (d-none d-md-block). Nur der sichtbare Treffer ist anklickbar.
         with navigation(self.page):

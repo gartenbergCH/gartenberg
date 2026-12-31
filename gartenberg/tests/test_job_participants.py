@@ -7,7 +7,6 @@ from django.utils import timezone
 from juntagrico.entity.jobs import ActivityArea, Assignment, JobType, RecuringJob
 from juntagrico.entity.location import Location
 from juntagrico.entity.member import Member
-from juntagrico.util import addons
 from juntagrico_assignment_request.models import AssignmentRequest
 
 
@@ -22,7 +21,7 @@ from juntagrico_assignment_request.models import AssignmentRequest
 class JobParticipantsViewTest(TestCase):
     """Einsatzliste mit den eingeschriebenen Personen."""
 
-    url = '/einsatzliste/'
+    url = '/manage/assignments/participants'
 
     @classmethod
     def setUpTestData(cls):
@@ -88,7 +87,7 @@ class JobParticipantsViewTest(TestCase):
         self.assertEqual(response.status_code, 302)
 
         self.client.force_login(self.anna.user)
-        self.assertEqual(self.client.get(self.url).status_code, 302)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
 
     def test_zeigt_nur_kuenftige_einsaetze_chronologisch(self):
         # Nur künftige Einsätze, chronologisch
@@ -176,5 +175,10 @@ class JobParticipantsViewTest(TestCase):
             [option['label'] for option in response.context['scope_choices'][1][1]],
         )
 
-    def test_menueeintrag_ist_registriert(self):
-        self.assertIn('gartenberg/menu/admin/job_participants.html', addons.config.get_admin_menus())
+    def test_menueeintrag(self):
+        self.assertContains(self._get(), f'href="{self.url}"')
+
+    def test_fruehere_adresse_leitet_weiter(self):
+        self.client.force_login(self.koordination.user)
+        response = self.client.get('/einsatzliste/', {'scope': f'area:{self.anbau.id}'})
+        self.assertRedirects(response, f'{self.url}?scope=area:{self.anbau.id}')

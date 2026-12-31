@@ -1,0 +1,7 @@
+{% extends "juntagrico/menu/admin.html" %}
+
+{% block extend %}
+    {% include "gartenberg/menu/admin/key_figures.html" %}
+    {% include "gartenberg/menu/admin/contact_sync.html" %}
+    {{ block.super }}
+{% endblock %}
