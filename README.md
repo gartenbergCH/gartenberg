@@ -16,7 +16,8 @@ Alles in `gartenberg/settings.py`:
 * **Mitglieder sehen ihre Rechnungen** im Benutzermenü (`BILLS_USERMENU`).
 * **Depotlisten:** eigene Listen je Produkt (`gartenberg/depot_lists.py`), nur von Hand erzeugt.
 * **Impersonate** nur für die Gruppe «impersonators» und nur gegenüber Konten ohne Rechte.
-* **Login-Schutz:** IP-Sperre nach 5 Fehlversuchen (django-axes).
+* **Login-Schutz:** IP-Sperre nach 5 Fehlversuchen (django-axes). Passwörter brauchen mindestens 12 Zeichen; wer sich mit einem
+  schwächeren anmeldet, auch mit dem zugeschickten, muss es sofort ändern.
 
 ## Angepasste Seiten
 
@@ -83,7 +84,7 @@ Die übrigen Seiten verwenden die bestehenden Rechte von juntagrico.
 Braucht nur Docker. Alle Befehle stehen in [AGENTS.md](AGENTS.md#tooling), die wichtigsten:
 
 ```
-tooling/docker.sh demo      # Demodaten: http://localhost:8000 (test/test), Mails auf :8025
+tooling/docker.sh demo      # Demodaten: http://localhost:8000 (test/karotten-demo), Mails auf :8025
 tooling/docker.sh dump-up   # Produktionsstand, holt bei Bedarf den neuesten Dump (ssh)
 tooling/docker.sh test      # Django-Tests
 tooling/docker.sh e2e       # Playwright-Tests

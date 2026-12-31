@@ -94,7 +94,7 @@ Internet zu suchen, liegt deren Quellcode im Stand des Release-Tags der Version 
 ## Instanz mit Demodaten (manuelles Testen)
 
 `tooling/docker.sh demo` startet Anwendung und MailHog per Compose im Hintergrund, mit den Demodaten aus
-`tooling/demo-start.sh` (`generate_testdata`, Benutzer `test`/`test`). Anwendung: http://localhost:8000,
+`tooling/demo-start.sh` (`generate_testdata`, Benutzer `test`/`karotten-demo`). Anwendung: http://localhost:8000,
 Mails: http://localhost:8025. `tooling/docker.sh demo-stop` räumt auf. Die Daten werden bei
 jedem Start neu angelegt; weitere Testdaten per `docker compose exec juntagrico ./manage.py shell`. Den
 Produktionsstand startet stattdessen `tooling/docker.sh dump-up`.

@@ -225,13 +225,13 @@ case "$CMD" in
     done
     ;;
   demo)
-    # Instanz mit Demodaten (tooling/demo-start.sh: Migration, generate_testdata, Benutzer test/test) samt
+    # Instanz mit Demodaten (tooling/demo-start.sh: Migration, generate_testdata, Benutzer test/karotten-demo) samt
     # Postgres und MailHog im Hintergrund starten. Die Datenbank liegt im RAM, jeder Start ist frisch.
     cd "${PROJECT_ROOT}"
     docker compose down >/dev/null 2>&1 || true
     docker compose up --build -d --wait
     echo ""
-    echo "GartenBerg: http://localhost:8000 (Benutzer test / Passwort test)"
+    echo "GartenBerg: http://localhost:8000 (Benutzer test / Passwort karotten-demo)"
     echo "MailHog:    http://localhost:8025"
     echo "Stoppen:    $0 demo-stop"
     ;;

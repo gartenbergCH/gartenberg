@@ -149,6 +149,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',  # X-Frame-Options: DENY gegen Clickjacking
     'django.contrib.sites.middleware.CurrentSiteMiddleware',
     'impersonate.middleware.ImpersonateMiddleware',
+    'juntagrico.middleware.RequirePasswordChangeMiddleware',  # nach Login mit zu schwachem Passwort
     'gartenberg.middleware.EmailAuditMiddleware',
     'axes.middleware.AxesMiddleware',  # muss zuletzt stehen
 ]
@@ -208,6 +209,9 @@ IMPERSONATE = {
 }
 
 LOGIN_REDIRECT_URL = "/"
+
+# Wer sich mit einem Passwort anmeldet, das diese Regeln verletzt, muss es sofort ändern
+AUTH_PASSWORD_VALIDATORS = defaults.password_validators
 
 """
     File & Storage Settings

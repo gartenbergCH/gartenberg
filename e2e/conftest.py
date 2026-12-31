@@ -12,6 +12,7 @@ import pytest
 import requests
 from playwright.sync_api import Browser, BrowserContext, Page, Playwright
 from pages.navigation import arrived, goto, navigation
+from pages.password_page import PasswordPage
 
 _SCREENSHOT_DIR = Path("/e2e/screenshots")
 
@@ -47,15 +48,16 @@ def new_context(browser: Browser) -> BrowserContext:
 
 
 ADMIN_EMAIL = "test@test.ch"
-ADMIN_PASSWORD = "test"
+ADMIN_PASSWORD = "e2e-karotten-passwort"  # muss den Passwortregeln genügen, sonst erzwingt der Login eine Änderung
 
 # Unique per test-run so re-using an old container doesn't cause "email already exists" errors
 MEMBER_EMAIL = f"e2e.{uuid.uuid4().hex[:8]}@gartenberg-e2e.local"
 MEMBER_FIRST = "E2E"
 MEMBER_LAST = "Testperson"
 
-# Vom Signup generiertes Passwort des Test-Mitglieds (wird im member_context-Fixture gesetzt)
+# Passwort des Test-Mitglieds nach der erzwungenen Änderung (wird im member_context-Fixture gesetzt)
 MEMBER_CREDENTIALS: dict = {}
+MEMBER_PASSWORD = "erstes-passwort-e2e"
 
 
 def _decode_body(part: dict) -> str:
@@ -97,6 +99,15 @@ def extract_password(email_body: str) -> str:
     if not match:
         raise ValueError(f"No password found in email body:\n{email_body[:600]}")
     return match.group(1)
+
+
+def replace_generated_password(page: Page, generated: str) -> None:
+    """Das zugeschickte Passwort ist kürzer als verlangt; nach dem ersten Login ist nur die Änderung möglich."""
+    arrived(page, "**/my/password")
+    shot(page, "password_00_must_change")
+    pwd = PasswordPage(page)
+    pwd.change_password(generated, MEMBER_PASSWORD)
+    assert pwd.is_changed_successfully(), "Das zugeschickte Passwort sollte sich ändern lassen"
 
 
 def extract_confirm_path(email_body: str) -> str:
@@ -204,7 +215,6 @@ def member_context(playwright: Playwright) -> BrowserContext:
     # Retrieve auto-generated password and confirmation link from welcome email
     email_body = wait_for_email(MEMBER_EMAIL)
     password = extract_password(email_body)
-    MEMBER_CREDENTIALS["password"] = password
     confirm_path = extract_confirm_path(email_body)
 
     goto(page, confirm_path)
@@ -216,6 +226,8 @@ def member_context(playwright: Playwright) -> BrowserContext:
     page.locator("#password").fill(password)
     with navigation(page, lambda url: "/accounts/login/" not in url):  # "**/" träfe auch die Login-Seite
         page.get_by_role("button", name="Anmelden").click()
+    replace_generated_password(page, password)
+    MEMBER_CREDENTIALS["password"] = MEMBER_PASSWORD
     page.close()
 
     yield context

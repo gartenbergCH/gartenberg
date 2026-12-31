@@ -15,7 +15,7 @@ services:
       - JUNTAGRICO_DATABASE_PASSWORD=postgres
       - DJANGO_SUPERUSER_USERNAME=test
       - DJANGO_SUPERUSER_EMAIL=test@test.ch
-      - DJANGO_SUPERUSER_PASSWORD=test
+      - DJANGO_SUPERUSER_PASSWORD=e2e-karotten-passwort
       - JUNTAGRICO_EMAIL_HOST=mailhog
       - JUNTAGRICO_EMAIL_PORT=1025
       - JUNTAGRICO_HTTPS_ONLY=False  # läuft über HTTP

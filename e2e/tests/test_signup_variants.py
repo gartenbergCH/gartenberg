@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from playwright.sync_api import Page, Playwright
 
 from conftest import (
-    extract_confirm_path, extract_password, new_context, shot, wait_for_email,
+    extract_confirm_path, extract_password, new_context, replace_generated_password, shot, wait_for_email,
 )
 from pages.wizard_page import SignupWizardPage
 from pages.navigation import arrived, goto, navigation
@@ -58,6 +58,7 @@ def _confirm_and_login(page: Page, email: str) -> None:
     page.locator("#password").fill(password)
     with navigation(page, lambda url: "/accounts/login/" not in url):  # "**/" träfe auch die Login-Seite
         page.get_by_role("button", name="Anmelden").click()
+    replace_generated_password(page, password)
 
 
 def test_signup_probeabo_ohne_beitrittserklaerung(playwright: Playwright):
