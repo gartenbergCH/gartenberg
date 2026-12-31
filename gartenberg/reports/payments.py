@@ -25,7 +25,7 @@ def unpaid_shares():
 
 def unpaid_bills():
     return (
-        Bill.objects.filter(paid=False, published=True, bill_date__lte=_latest_date())
+        Bill.objects.published().filter(paid=False, bill_date__lte=_latest_date())
         .select_related('member', 'business_year').prefetch_related('payments').order_by('bill_date', 'pk')
     )
 

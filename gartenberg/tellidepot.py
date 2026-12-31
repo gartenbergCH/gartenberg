@@ -13,6 +13,7 @@ from django.db.models import F, Q, TextChoices
 from django.utils import timezone
 from juntagrico.entity.depot import Depot
 from juntagrico.entity.member import Member, SubscriptionMembership
+from juntagrico.entity.subs import Subscription
 
 from gartenberg.jobs.recipients import mail_to_permission
 from gartenberg.models import TellidepotChatEntry
@@ -132,8 +133,7 @@ def _current_members(depot, today):
     """
     memberships = SubscriptionMembership.objects.filter(
         Q(leave_date__isnull=True) | Q(leave_date__gte=today),
-        Q(subscription__deactivation_date__isnull=True) | Q(subscription__deactivation_date__gte=today),
-        join_date__lte=today, subscription__activation_date__lte=today, subscription__depot=depot,
+        join_date__lte=today, subscription__in=Subscription.objects.active(today).filter(depot=depot),
     )
     return list(Member.objects.filter(pk__in=memberships.values('member')))
 

@@ -180,8 +180,8 @@ class BillOut(Schema):
 
     @staticmethod
     def resolve_open_amount(obj):
-        # Aus dem Prefetch summieren; gerundet, damit keine Gleitkomma-Reste erscheinen
-        return round(obj.amount - sum(payment.amount for payment in obj.payments.all()), 2)
+        # Gerundet, damit keine Gleitkomma-Reste erscheinen
+        return round(obj.amount_open, 2)
 
 
 class SubscriptionOut(Schema):

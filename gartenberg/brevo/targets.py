@@ -27,7 +27,7 @@ class Person:
 def load_people(today):
     """Alle Mitglieder nach E-Mail-Adresse, auch jene ohne Rolle: Über sie findet man die Id zu einem Kontakt.
 
-    Erster und letzter Tag zählen überall dazu. juntagricos `active()` und `joined()` zählen den letzten Tag anders.
+    Erster und letzter Tag zählen überall dazu. juntagricos `joined()` zählt den letzten Tag anders, `active()` nicht.
     """
     def open_until(field):
         return Q(**{f'{field}__isnull': True}) | Q(**{f'{field}__gte': today})
@@ -36,8 +36,8 @@ def load_people(today):
         # Auch bestellte, noch nicht aktivierte Abos
         Role.MAIN: Subscription.objects.filter(open_until('deactivation_date')).values_list('primary_member', flat=True),
         Role.CO: SubscriptionMembership.objects.filter(
-            open_until('leave_date'), open_until('subscription__deactivation_date'),
-            join_date__lte=today, subscription__activation_date__lte=today).values_list('member', flat=True),
+            open_until('leave_date'), join_date__lte=today,
+            subscription__in=Subscription.objects.active(today)).values_list('member', flat=True),
         Role.NO_SUBSCRIPTION: Share.objects.filter(
             open_until('payback_date'), paid_date__lte=today).values_list('member', flat=True),
         Role.INTERESTED: SubscriptionMembership.objects.filter(
