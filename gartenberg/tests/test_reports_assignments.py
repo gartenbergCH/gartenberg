@@ -231,14 +231,14 @@ class DistributionStaffingTest(ReportTestBase):
         later = self.job(self.JANUARY + datetime.timedelta(days=7), job_type=self.lead, slots=1, taken=1)
         run, (message,) = self.run_report()
         self.assertRegex(message.body, (
-            r'Im Januar 2027 sind 1 von 3 Einsätzen der Ernteverteilung unterbesetzt\.\n\n'
+            r'Im Januar 2027 ist 1 von 3 Einsätzen der Ernteverteilung unterbesetzt\.\n\n'
             r'Donnerstag, 07\.01\.2027\n'
-            r'- Abpacken: 4 von 6 Plätzen belegt, UNTERBESETZT, 2 frei\n'
+            r'🔴 Abpacken: 4 von 6 Plätzen belegt, 2 frei\n'
             rf'  https?://\S+/my/jobs/{packing.pk}/\n'
-            r'- Verteilfahrt: 2 von 2 Plätzen belegt\n'
+            r'🟢 Verteilfahrt: 2 von 2 Plätzen belegt\n'
             rf'  https?://\S+/my/jobs/{tour.pk}/\n\n'
             r'Donnerstag, 14\.01\.2027\n'
-            r'- Leitung Abpacken: 1 von 1 Plätzen belegt\n'))
+            r'🟢 Leitung Abpacken: 1 von 1 Plätzen belegt\n'))
         self.assertEqual(run.result, 'Einsätze der Ernteverteilung im Januar 2027: 3, davon unterbesetzt: 1. '
                                      'Mail an 1 Empfänger.')
         self.assertEqual([line[9:] for line in run.log.splitlines()][:3], [
@@ -255,8 +255,8 @@ class DistributionStaffingTest(ReportTestBase):
         self.job(self.JANUARY, job_type=self.packing, slots=0, infinite_slots=True, taken=1)
         body = self.body()
         self.assertIn('sind alle 2 Einsätze der Ernteverteilung besetzt.', body)
-        self.assertIn('- Abpacken: 1 von unbegrenzt vielen Plätzen belegt\n', body)
-        self.assertNotIn('UNTERBESETZT', body)
+        self.assertIn('🟢 Abpacken: 1 von unbegrenzt vielen Plätzen belegt\n', body)
+        self.assertNotIn('🔴', body)
 
     def test_jobart_umbenannt(self):
         self.job(self.JANUARY, job_type=self.packing)

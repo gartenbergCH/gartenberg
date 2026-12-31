@@ -1,9 +1,9 @@
 {% extends "juntagrico/mails/admin/base.txt" %}
 
 {% block message %}
-{% if understaffed %}Im {{ month|date:"F Y" }} sind {{ understaffed }} von {{ rows|length }} Einsätzen der Ernteverteilung unterbesetzt.{% elif rows|length == 1 %}Im {{ month|date:"F Y" }} ist der einzige Einsatz der Ernteverteilung besetzt.{% else %}Im {{ month|date:"F Y" }} sind alle {{ rows|length }} Einsätze der Ernteverteilung besetzt.{% endif %}
+{% if understaffed %}Im {{ month|date:"F Y" }} {{ understaffed|pluralize:"ist,sind" }} {{ understaffed }} von {{ rows|length }} Einsätzen der Ernteverteilung unterbesetzt.{% elif rows|length == 1 %}Im {{ month|date:"F Y" }} ist der einzige Einsatz der Ernteverteilung besetzt.{% else %}Im {{ month|date:"F Y" }} sind alle {{ rows|length }} Einsätze der Ernteverteilung besetzt.{% endif %}
 {% for row in rows %}{% ifchanged row.job.time|date:"Y-m-d" %}
 {{ row.job.time|date:"l, d.m.Y" }}
-{% endifchanged %}- {{ row.job.type.get_name }}: {{ row.job.occupied }} von {% if row.job.infinite_slots %}unbegrenzt vielen{% else %}{{ row.job.slots }}{% endif %} Plätzen belegt{% if row.free %}, UNTERBESETZT, {{ row.free }} frei{% endif %}
+{% endifchanged %}{% if row.free %}🔴{% else %}🟢{% endif %} {{ row.job.type.get_name }}: {{ row.job.occupied }} von {% if row.job.infinite_slots %}unbegrenzt vielen{% else %}{{ row.job.slots }}{% endif %} Plätzen belegt{% if row.free %}, {{ row.free }} frei{% endif %}
   {{ server_url }}{% url 'job' row.job.pk %}
 {% endfor %}{% endblock %}

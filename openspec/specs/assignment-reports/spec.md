@@ -108,12 +108,12 @@ Das System SHALL monatlich ab dem 1. um 6 Uhr alle nicht abgesagten Einsätze de
 - **THEN** wird keine Mail versendet, und der Lauf ist erfolgreich
 
 ### Requirement: Angaben zur Besetzung
-Die Mail SHALL die Einsätze nach Tagen gruppiert und nach Zeitpunkt geordnet zeigen, je Einsatz Jobart, belegte und gesamte Plätze und einen Link auf die Einsatzseite, die ohne Verwaltungsrechte zugänglich ist. Einsätze mit weniger belegten als gesamten Plätzen MUST als unterbesetzt mit der Zahl freier Plätze gekennzeichnet sein; ihre Anzahl MUST zu Beginn stehen. Einsätze mit unbegrenzten Plätzen gelten als besetzt.
+Die Mail SHALL die Einsätze nach Tagen gruppiert und nach Zeitpunkt geordnet zeigen, je Einsatz Jobart, belegte und gesamte Plätze und einen Link auf die Einsatzseite, die ohne Verwaltungsrechte zugänglich ist. Einsätze mit weniger belegten als gesamten Plätzen gelten als unterbesetzt und MUST mit einem roten Punkt (🔴) und der Zahl freier Plätze gekennzeichnet sein; ihre Anzahl MUST zu Beginn stehen. Alle anderen, auch solche mit unbegrenzten Plätzen, gelten als besetzt und MUST mit einem grünen Punkt (🟢) gekennzeichnet sein.
 
 #### Scenario: Unterbesetzt und besetzt
 - **GIVEN** am 7.1. ein Abpacken mit 4 von 6 und eine Verteilfahrt mit 2 von 2 belegten Plätzen
 - **WHEN** die Meldung läuft
-- **THEN** stehen beide unter dem 7.1., nur das Abpacken als unterbesetzt mit 2 freien Plätzen
+- **THEN** stehen beide unter dem 7.1., das Abpacken mit rotem Punkt und 2 freien Plätzen, die Verteilfahrt mit grünem Punkt
 - **AND** die Mail nennt zu Beginn 1 von 2 Einsätzen als unterbesetzt
 
 #### Scenario: Alles besetzt
