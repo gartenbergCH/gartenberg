@@ -1,6 +1,7 @@
 import datetime
 
-from django.test import TestCase
+from django.contrib.auth.models import Permission
+from django.test import TestCase, override_settings
 
 from juntagrico.entity.depot import Depot
 from juntagrico.entity.location import Location
@@ -9,8 +10,8 @@ from juntagrico.entity.subs import Subscription, SubscriptionPart
 from juntagrico.entity.subtypes import SubscriptionBundle, SubscriptionCategory, SubscriptionType
 
 from gartenberg.email_forms import CategoryRecipientsForm, members_with_active_subscription_in_categories
-from gartenberg.middleware import EmailAuditMiddleware
 from gartenberg.models import EmailAuditLog
+from gartenberg.tests.test_assignment_amount import STORAGES
 
 TODAY = datetime.date.today()
 DAY = datetime.timedelta(days=1)
@@ -132,9 +133,13 @@ class MembersInCategoryTest(TestCase):
         self.assertNotIn('to_categories', restricted.fields)
         self.assertNotIn('to_categories', restricted.form_fields)
 
+    @override_settings(STORAGES=STORAGES)
     def test_audit_protokolliert_kategoriegruppe(self):
-        from django.test import RequestFactory
-        request = RequestFactory().post('/email/write/', {
-            'submit': 'Senden', 'from_email': 'a@b.ch', 'subject': 'S', 'to_categories': ['1']})
-        EmailAuditMiddleware(lambda r: None)(request)
+        self._subscriber('Gemuese', self.gemuese)
+        sender = self._member('Sender')
+        sender.user.user_permissions.add(Permission.objects.get(codename='can_send_mails'))
+        self.client.force_login(sender.user)
+        response = self.client.post('/email/write/', {
+            'submit': 'Senden', 'from_email': 'private', 'subject': 'S', 'to_categories': [self.gemuese.pk]})
+        self.assertRedirects(response, '/email/sent')
         self.assertEqual(EmailAuditLog.objects.get().recipient_groups, 'Abo-BezieherInnen nach Abokategorie')

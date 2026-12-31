@@ -1,91 +1,86 @@
-from django.test import RequestFactory, TestCase
+from unittest import mock
 
-from gartenberg.middleware import EmailAuditMiddleware
+from django.core import mail
+from django.test import override_settings
+from juntagrico.entity.depot import DepotCoordinator
+
 from gartenberg.models import EmailAuditLog
+from gartenberg.tests.reports_base import ReportTestBase
+from gartenberg.tests.test_assignment_amount import STORAGES
 
 
-class EmailAuditMiddlewareTest(TestCase):
+@override_settings(STORAGES=STORAGES)
+class EmailAuditTest(ReportTestBase):
+    """Versand über das echte Formular von juntagrico, damit geänderte Seiten- oder Feldnamen auffallen."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.sam = cls.superuser(cls)
+        cls.sent_job = cls.job(cls, cls.today)
+
     def setUp(self):
-        self.factory = RequestFactory()
-        self.middleware = EmailAuditMiddleware(get_response=lambda r: None)
+        self.client.force_login(self.sam)
 
-    def test_erstellt_log_bei_mail_versand(self):
-        request = self.factory.post('/email/write/', {
-            'submit': 'Senden',
-            'from_email': 'laura@gartenberg.ch',
-            'subject': 'Ernte-Info KW 17',
-            'to_list': 'all_subscriptions',
-        })
-        self.middleware(request)
-        self.assertEqual(EmailAuditLog.objects.count(), 1)
+    def send(self, path='/email/write/', **data):
+        return self.client.post(path, {
+            'submit': 'Senden', 'from_email': 'private', 'subject': 'Ernte-Info', 'body': 'Text', **data})
+
+    def assertLogged(self, groups, path='/email/write/', **data):
+        EmailAuditLog.objects.all().delete()
+        response = self.send(path, **data)
+        self.assertRedirects(response, '/email/sent')
         log = EmailAuditLog.objects.get()
-        self.assertEqual(log.sender, 'laura@gartenberg.ch')
-        self.assertEqual(log.subject, 'Ernte-Info KW 17')
-        self.assertIn('Abo-BezieherInnen', log.recipient_groups)
-        self.assertEqual(log.url, '/email/write/')
+        self.assertEqual((log.recipient_groups, log.subject, log.url), (groups, 'Ernte-Info', path))
+        return log
 
-    def test_alle_empfaenger_gruppen(self):
-        request = self.factory.post('/email/write/', {
-            'submit': 'Senden',
-            'from_email': 'info@gartenberg.ch',
-            'subject': 'Test',
-            'to_list': ['all_subscriptions', 'all_shares'],
-            'to_members': ['1'],
-            'to_areas': ['2'],
-            'to_jobs': ['3'],
-            'to_depots': ['4'],
-            'copy': 'on',
-        })
-        self.middleware(request)
-        log = EmailAuditLog.objects.get()
-        self.assertIn('Abo-BezieherInnen', log.recipient_groups)
-        self.assertIn('Anteilsschein-BesitzerInnen', log.recipient_groups)
-        self.assertIn('Einzelne Mitglieder', log.recipient_groups)
-        self.assertIn('Tätigkeitsbereiche', log.recipient_groups)
-        self.assertIn('Einsätze', log.recipient_groups)
-        self.assertIn('Depots', log.recipient_groups)
-        self.assertIn('Kopie an Absender', log.recipient_groups)
+    def test_empfaengergruppen_der_rundmail(self):
+        for data, groups in (
+            ({'to_list': ['all']}, 'Alle'),
+            ({'to_list': ['all_memberships', 'all_subscriptions', 'all_shares'], 'copy': 'on'},
+             'Alle mit Mitgliedschaft, Abo-BezieherInnen, Anteilsschein-BesitzerInnen, Kopie an Absender'),
+            ({'to_members': [self.anna.pk]}, 'Einzelne Mitglieder'),
+            ({'to_areas': [self.area.pk], 'to_jobs': [self.sent_job.pk], 'to_depots': [self.depot.pk], 'copy': 'on'},
+             'Tätigkeitsbereiche, Einsätze, Depots, Kopie an Absender'),
+        ):
+            with self.subTest(groups=groups):
+                self.assertLogged(groups, **data)
 
-    def test_alle_mail_send_pfade(self):
-        paths = [
-            '/email/write/',
-            '/email/to/5/',
-            '/email/depot/5/',
-            '/email/area/3/',
-            '/email/job/2/',
-        ]
-        for path in paths:
-            EmailAuditLog.objects.all().delete()
-            request = self.factory.post(path, {'submit': 'Senden', 'from_email': 'x@x.ch', 'subject': 'Test'})
-            self.middleware(request)
-            self.assertEqual(EmailAuditLog.objects.count(), 1, f'Kein Log-Eintrag für {path}')
+    def test_einzelne_seiten(self):
+        for path, data, groups in (
+            (f'/email/to/{self.anna.pk}/', {'to_members': [self.anna.pk]}, 'Einzelne Mitglieder'),
+            (f'/email/depot/{self.depot.pk}/', {'to_depot': 'on', 'copy': 'on'}, 'Depot, Kopie an Absender'),
+            (f'/email/area/{self.area.pk}/', {'to_area': 'on', 'copy': 'on'}, 'Tätigkeitsbereich, Kopie an Absender'),
+            (f'/email/job/{self.sent_job.pk}/', {'to_job': 'on', 'copy': 'on'}, 'Einsatz, Kopie an Absender'),
+        ):
+            with self.subTest(path=path):
+                self.assertLogged(groups, path, **data)
 
-    def test_kein_log_bei_get_request(self):
-        request = self.factory.get('/email/write/')
-        self.middleware(request)
-        self.assertEqual(EmailAuditLog.objects.count(), 0)
+    def test_absender_ist_die_adresse(self):
+        self.assertEqual(self.assertLogged('Alle', to_list=['all']).sender, 'sam@e2e-test.local')
+        log = self.assertLogged('Alle', to_list=['all'], from_email=self.sam.member.all_emails()[0][0])
+        self.assertEqual(log.sender, 'info@gartenberg.ch')
 
-    def test_kein_log_bei_anderem_pfad(self):
-        request = self.factory.post('/my/profile', {'from_email': 'x@x.ch', 'submit': 'Senden'})
-        self.middleware(request)
-        self.assertEqual(EmailAuditLog.objects.count(), 0)
+    def test_nur_erfolgreicher_versand_wird_protokolliert(self):
+        self.assertEqual(self.send(to_list=['all'], subject='').status_code, 200)  # ungültig
+        self.assertEqual(self.send().status_code, 200)  # niemand ausgewählt
+        self.client.get('/email/write/')
+        self.client.post('/email/write/', {'members': '1_2'})  # nur Vorbefüllen
+        self.client.post('/email/write/recipients/count', {'to_list': ['all'], 'submit': 'x'})
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(EmailAuditLog.objects.exists())
 
-    def test_kein_log_bei_zaehl_endpunkt(self):
-        # /email/depot/<id>/recipients/count ist ein AJAX-Zähl-Endpunkt, kein Versand
-        request = self.factory.post('/email/depot/5/recipients/count', {'submit': 'x'})
-        self.middleware(request)
-        self.assertEqual(EmailAuditLog.objects.count(), 0)
+    def test_langer_betreff_wird_gekuerzt(self):
+        self.send(to_list=['all'], subject='x' * 600)
+        self.assertEqual(EmailAuditLog.objects.get().subject, 'x' * 500)
 
-    def test_kein_log_ohne_submit(self):
-        # POST mit 'members' ohne 'submit' ist nur Vorbefüllen des Formulars, kein Versand
-        request = self.factory.post('/email/write/', {'members': '1_2'})
-        self.middleware(request)
-        self.assertEqual(EmailAuditLog.objects.count(), 0)
+    def test_fehler_beim_protokollieren_wird_gemeldet(self):
+        with mock.patch.object(EmailAuditLog.objects, 'create', side_effect=RuntimeError('db')), \
+                self.assertLogs('gartenberg.middleware', 'ERROR'):
+            response = self.send(to_list=['all'])
+        self.assertRedirects(response, '/email/sent')
 
-    def test_fehlende_felder_verwenden_platzhalter(self):
-        request = self.factory.post('/email/write/', {'submit': 'Senden'})
-        self.middleware(request)
-        log = EmailAuditLog.objects.get()
-        self.assertEqual(log.sender, '–')
-        self.assertEqual(log.subject, '–')
-        self.assertEqual(log.recipient_groups, '–')
+    def test_beschraenkte_person_sendet_an_ihr_depot(self):
+        DepotCoordinator.objects.create(depot=self.depot, member=self.anna, can_contact_member=True)
+        self.client.force_login(self.anna.user)
+        self.assertLogged('Depot, Kopie an Absender', f'/email/depot/{self.depot.pk}/', to_depot='on', copy='on')
