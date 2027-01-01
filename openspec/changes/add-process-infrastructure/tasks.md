@@ -20,9 +20,9 @@ Die Tests zu den Prozessen liegen in `gartenberg/tests/test_processes_*.py` und 
 
 ## 3. Automatischer Start und Beispielprozess
 
-- [ ] 3.1 Abgleichen und Starten in `automation.py`, registriert als `processes-update`. Prüfung: Tests zu «Stündliche Aufgabe», «Automatischer Start», «Fehler bleiben begrenzt» und «Nicht auffindbarer Gegenstand»; kein Name im Protokoll, keine Mail
-- [ ] 3.2 Vorschau von `processes-update`. Prüfung: Test zu «Neue Prozessart prüfen», Tabellen danach unverändert, der Ablauf ist vorhanden
-- [ ] 3.3 `types/example.py` ohne Mail, Variable `JUNTAGRICO_EXAMPLE_PROCESS` in `settings.py`, beiden Compose-Dateien und der Tabelle in `docs/betrieb.md`; `tooling/demo-start.sh` legt passende Mitglieder und eine Gruppe mit beiden Berechtigungen an. Prüfung: Test, dass er ohne die Variable nicht registriert ist; in der Demo startet «Jetzt ausführen» mindestens einen Prozess
+- [x] 3.1 Abgleichen und Starten in `automation.py`, registriert als `processes-update`. Prüfung: Tests zu «Stündliche Aufgabe», «Automatischer Start», «Fehler bleiben begrenzt» und «Nicht auffindbarer Gegenstand»; kein Name im Protokoll, keine Mail
+- [x] 3.2 Vorschau von `processes-update`. Prüfung: Test zu «Neue Prozessart prüfen», Tabellen danach unverändert, der Ablauf ist vorhanden
+- [x] 3.3 `types/example.py` ohne Mail, Variable `JUNTAGRICO_EXAMPLE_PROCESS` in `settings.py`, beiden Compose-Dateien und der Tabelle in `docs/betrieb.md`; `tooling/demo-start.sh` legt passende Mitglieder und eine Gruppe mit beiden Berechtigungen an. Prüfung: Test, dass er ohne die Variable nicht registriert ist; in der Demo startet «Jetzt ausführen» mindestens einen Prozess
 
 ## 4. Seiten
 

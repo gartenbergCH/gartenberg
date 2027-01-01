@@ -23,6 +23,22 @@ if ./manage.py shell -c "import sys; from django.contrib.auth.models import User
   # catch_up_testdata: Paket «Einsatz nachholen» für die Seite «Nachholen» (gartenberg/catch_up.py)
   # tellidepot_testdata: Depot «Aarau Telli» für die Seite «Tellidepot» (gartenberg/tellidepot.py)
   ./manage.py loaddata billing_testdata catch_up_testdata tellidepot_testdata
+  # Beispielprozess (gartenberg/processes/types/example.py): Mitglieder, zu denen die stündliche Aufgabe einen Prozess
+  # startet, und die Gruppe «Prozesse» mit beiden Berechtigungen. Auch der Superuser sieht die Prozesse nur dank ihr.
+  ./manage.py shell <<'PYTHON'
+from django.contrib.auth.models import Group, Permission, User
+from juntagrico.entity.member import Member
+from gartenberg.processes.types.example import SENT, WISH
+
+for first_name, mobile_phone, notes in (('Pia', '079 555 01 01', WISH), ('Rolf', '', f'{WISH}, {SENT}')):
+    Member.objects.create(
+        first_name=first_name, last_name='Beispiel', email=f'{first_name.lower()}.beispiel@example.com',
+        addr_street='Hofweg 1', addr_zipcode='5000', addr_location='Aarau', phone='062 555 01 01',
+        mobile_phone=mobile_phone, notes=notes, confirmed=True, reachable_by_email=False)
+group = Group.objects.create(name='Prozesse')
+group.permissions.set(Permission.objects.filter(codename__in=['manage_processes', 'receive_unassigned_processes']))
+User.objects.get(is_superuser=True).groups.add(group)
+PYTHON
 fi
 
 exec ./manage.py runserver 0.0.0.0:8000

@@ -19,6 +19,7 @@ services:
       - JUNTAGRICO_EMAIL_HOST=mailhog
       - JUNTAGRICO_EMAIL_PORT=1025
       - JUNTAGRICO_HTTPS_ONLY=False  # läuft über HTTP
+      - JUNTAGRICO_EXAMPLE_PROCESS=1
       - BREVO_API_URL=http://brevo:8080/v3
       - BREVO_API_KEY_GARTENBERG=e2e-brevo-key
     depends_on:

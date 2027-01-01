@@ -301,6 +301,9 @@ BREVO_API_KEYS = {
 }
 BREVO_API_URL = os.environ.get('BREVO_API_URL') or ('' if DEBUG or STAGING else 'https://api.brevo.com/v3')
 
+# Beispielprozess für Demo und E2E-Tests (siehe gartenberg/processes/types/example.py), nicht in der Produktion
+EXAMPLE_PROCESS = os.environ.get('JUNTAGRICO_EXAMPLE_PROCESS') == '1'
+
 # Kennzahlen (siehe gartenberg/key_figures): Namen der Abokategorien und der Korbgrössen in der Datenverwaltung, die
 # Korbgrössen mit ihrem Ernteanteil. Wird dort ein Name geändert, weist die Seite «Jahreskennzahlen» darauf hin.
 VEGETABLE_CATEGORY_NAME = 'Gemüse'

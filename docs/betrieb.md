@@ -79,6 +79,7 @@ kurz einschalten, etwa um Daten bei einer Migration zu korrigieren:
 | `JUNTAGRICO_DEBUG` | Debug-Modus, nicht in der Produktion | `False` |
 | `JUNTAGRICO_STAGING` | `1` schaltet Mailversand und Brevo ab | - |
 | `JUNTAGRICO_HTTPS_ONLY` | Cookies nur über HTTPS; `False` für Testsysteme mit HTTP | `True` |
+| `JUNTAGRICO_EXAMPLE_PROCESS` | `1` schaltet den Beispielprozess ein, nur für Demo und E2E-Tests | - |
 | `JUNTAGRICO_DATABASE_NAME`, `_USER`, `_PASSWORD`, `_HOST`, `_PORT` | Postgres-Datenbank | Name `gartenberg` |
 | `JUNTAGRICO_EMAIL_HOST`, `_USER`, `_PASSWORD`, `_PORT` | Mailserver | Port `25` |
 | `JUNTAGRICO_EMAIL_TLS`, `JUNTAGRICO_EMAIL_SSL` | Verschlüsselung, höchstens eine davon `True` | `False` |

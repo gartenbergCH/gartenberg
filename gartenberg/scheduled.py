@@ -4,7 +4,8 @@ Fällige Aufgaben laufen in dieser Reihenfolge.
 """
 from gartenberg import early_assignments, tellidepot
 from gartenberg.brevo import blocked, sync
-from gartenberg.jobs.registry import daily_job, monthly_job, weekly_job
+from gartenberg.jobs.registry import daily_job, hourly_job, monthly_job, weekly_job
+from gartenberg.processes import automation
 from gartenberg.reports import assignments, payments, subscriptions
 
 daily_job('tellidepot-chat', 'Tellidepot-Chat', hour=6)(tellidepot.report_open_changes)
@@ -21,3 +22,6 @@ weekly_job('unpaid-shares', 'Unbezahlte Anteilscheine melden', hour=6)(payments.
 weekly_job('unpaid-bills', 'Unbezahlte Rechnungen melden', hour=6)(payments.report_unpaid_bills)
 monthly_job('distribution-staffing', 'Besetzung der Ernteverteilung melden', hour=6)(
     assignments.report_distribution_staffing)
+
+hourly_job('processes-update', 'Prozesse abgleichen und starten', preview=automation.preview_update)(
+    automation.update_processes)
