@@ -106,8 +106,9 @@ def _due(step, context, record, released_at=None):
 def reconcile(process, context=None):
     """Bringt einen laufenden Prozess auf den Stand der Betriebsdaten und gibt zurück, ob sich etwas änderte.
 
-    `process` ist danach aktuell, ein mitgegebener `context` nicht mehr, wenn sich etwas änderte. Gesperrt und geschrieben wird nur, wenn es etwas zu ändern gibt: Die Seiten rufen dies
-    bei jedem Öffnen auf.
+    `process` ist danach aktuell, ein mitgegebener `context` nicht mehr, wenn sich etwas änderte.
+
+    Gesperrt und geschrieben wird nur, wenn es etwas zu ändern gibt: Die Seiten rufen dies bei jedem Öffnen auf.
     """
     if process.status != Process.RUNNING or not _needs_change(context or build_context(process)):
         return False

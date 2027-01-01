@@ -31,6 +31,7 @@ registry.py     Verzeichnis der Prozessarten, register()
 engine.py       evaluate(), reconcile() und die Handlungen
 automation.py   stündliche und tägliche Aufgabe mit Vorschau
 mails.py        Variablen, Vorbereiten, Versand
+mail_admin.py   Mailvorlagen und Beilagen in der Datenverwaltung
 diagram.py      Anordnung für das SVG
 presentation.py was die Seiten zu einem Prozess zeigen
 access.py       Zugriff
