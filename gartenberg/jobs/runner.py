@@ -18,19 +18,23 @@ logger = logging.getLogger(__name__)
 
 
 def run_due_jobs():
-    """Führt alle fälligen Aufgaben aus, die für ihre Fälligkeit noch nicht liefen, und gibt deren Läufe zurück."""
+    """Führt alle fälligen Aufgaben aus, die für ihre Fälligkeit noch nicht liefen, und gibt deren Läufe zurück.
+
+    Zuvor gehen Fehlermails früherer Läufe hinaus, die noch ausstehen.
+    """
+    _resend_failure_mails()
     now = timezone.now()
-    due = [(job, job.due_date(now)) for job in jobs.values()]
-    runs = [run_job(job, due_date) for job, due_date in due if due_date]
+    due_jobs = [(job, job.due(now)) for job in jobs.values()]
+    runs = [run_job(job, due.date, due.hour) for job, due in due_jobs if due]
     return [run for run in runs if run]
 
 
-def run_job(job, due_date=None, preview=False):
-    """Führt eine Aufgabe aus und gibt den Lauf zurück, `None`, wenn sie gerade läuft oder für `due_date` schon lief.
+def run_job(job, due_date=None, due_hour=0, preview=False):
+    """Führt eine Aufgabe aus und gibt den Lauf zurück, `None`, wenn sie gerade läuft oder für die Fälligkeit schon lief.
 
     Ohne `due_date` ist es ein Lauf von Hand, der unabhängig von früheren Läufen startet.
     """
-    run = _create_run(job, due_date=due_date, preview=preview)
+    run = _create_run(job, due_date=due_date, due_hour=due_hour, preview=preview)
     return run and execute(job, run)
 
 
@@ -76,9 +80,7 @@ def _create_run(job, **fields):
     """
     now = timezone.now()
     JobRun.objects.filter(started_at__lt=now - JobRun.RETENTION).delete()
-    # Das Ende bleibt leer, es ist nicht bekannt
-    JobRun.objects.filter(job=job.name, status=JobRun.RUNNING, started_at__lt=now - JobRun.STALE_AFTER).update(
-        status=JobRun.FAILED, result='Abgebrochen, bevor die Aufgabe zu Ende war.')
+    _close_aborted_run(job, now)
     try:
         with transaction.atomic():
             return JobRun.objects.create(job=job.name, started_at=now, **fields)
@@ -92,19 +94,59 @@ def _log_line(message):
 
 def _finish(job, run, status, result):
     run.status, run.result, run.finished_at = status, result, timezone.now()
+    run.failure_mail_pending = status == JobRun.FAILED and _is_to_be_reported(job, run)
     run.save()  # auch der Ablauf, falls die Aufgabe ihre Zeilen mit einer Transaktion zurückgerollt hat
-    if status == JobRun.FAILED:
-        _send_failure_mail(job, run)
+    if run.failure_mail_pending:
+        _send_failure_mail(run)
 
 
-def _send_failure_mail(job, run):
-    """An die Mitglieder mit der Berechtigung, sonst an die Kontaktadresse: Ein Fehler soll nie unbemerkt bleiben."""
-    try:
-        EmailBuilder(
-            members_with_permission('receive_job_failures') or [(Config.contacts('general'), None)],
-            f'{"Vorschau der " if run.preview else ""}Aufgabe «{job.label}» fehlgeschlagen',
-            'gartenberg/mails/job_failed.txt',
-            {'job': job, 'run': run},
-        ).send()
-    except Exception:
-        logger.exception('Fehlermail zur Aufgabe «%s» konnte nicht versendet werden', job.name)
+def _close_aborted_run(job, now):
+    """Schliesst einen Lauf ab, dessen Prozess unterwegs beendet wurde, und meldet ihn wie jeden Fehler."""
+    aborted = JobRun.objects.filter(job=job.name, status=JobRun.RUNNING, started_at__lt=now - JobRun.STALE_AFTER)
+    for run in aborted:
+        run.result = 'Abgebrochen, bevor die Aufgabe zu Ende war.'
+        # Das Ende bleibt leer, es ist nicht bekannt. `aborted` nochmals, falls ihn inzwischen jemand abgeschlossen hat
+        if aborted.filter(pk=run.pk).update(
+                status=JobRun.FAILED, result=run.result, failure_mail_pending=_is_to_be_reported(job, run)):
+            _send_failure_mail(run)
+
+
+def _is_to_be_reported(job, run):
+    """Jeder Fehler, ausser wenn bei einer stündlichen Aufgabe schon der vorangehende automatische Lauf fehlschlug."""
+    if not job.hourly or run.due_date is None:
+        return True
+    previous = JobRun.objects.filter(job=run.job, due_date__isnull=False, started_at__lt=run.started_at)
+    return previous.order_by('-started_at').values_list('status', flat=True).first() != JobRun.FAILED
+
+
+def _resend_failure_mails():
+    """Holt Fehlermails nach, deren Versand scheiterte, die älteste zuerst."""
+    for run in JobRun.objects.filter(failure_mail_pending=True).order_by('started_at'):
+        if not _send_failure_mail(run):
+            break  # alle gehen an dieselben Personen, die übrigen scheiterten ebenso
+
+
+def _send_failure_mail(run):
+    """Versendet die ausstehende Fehlermail des Laufs; `False`, wenn das scheitert und sie ausstehend bleibt.
+
+    Sie geht an die Mitglieder mit der Berechtigung, sonst an die Kontaktadresse: Ein Fehler soll nie unbemerkt bleiben.
+    """
+    with transaction.atomic():
+        # Die Sperre verhindert, dass zwei gleichzeitige Auslösungen dieselbe Mail versenden
+        pending = JobRun.objects.select_for_update(skip_locked=True).filter(pk=run.pk, failure_mail_pending=True)
+        if not pending.first():
+            return True
+        label = jobs[run.job].label if run.job in jobs else run.job
+        try:
+            EmailBuilder(
+                members_with_permission('receive_job_failures') or [(Config.contacts('general'), None)],
+                f'{"Vorschau der " if run.preview else ""}Aufgabe «{label}» fehlgeschlagen',
+                'gartenberg/mails/job_failed.txt',
+                {'label': label, 'run': run},
+            ).send()
+        except Exception:
+            # Hier abgefangen statt ausserhalb: Das Protokoll der beobachteten Adressen soll nicht zurückgerollt werden
+            logger.exception('Fehlermail zur Aufgabe «%s» konnte nicht versendet werden', run.job)
+            return False
+        JobRun.objects.filter(pk=run.pk).update(failure_mail_pending=False)
+    return True

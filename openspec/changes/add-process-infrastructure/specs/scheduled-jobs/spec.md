@@ -32,7 +32,34 @@ Schlägt eine stündliche Aufgabe mehrmals hintereinander automatisch fehl, SHAL
 - **WHEN** die Aufgabe wieder fehlschlägt
 - **THEN** geht wieder eine Fehlermail hinaus
 
+#### Scenario: Erste Fehlermail nicht versendet
+- **GIVEN** eine stündliche Aufgabe schlägt ab 9 Uhr fehl, der Mailserver ist bis 10:30 nicht erreichbar
+- **WHEN** um 11:17 und 12:17 ausgelöst wird
+- **THEN** geht um 11:17 genau eine Fehlermail hinaus, zum Lauf von 9 Uhr
+
 ## MODIFIED Requirements
+
+### Requirement: Fehlermeldung
+Schlägt eine Aufgabe fehl, SHALL das System eine Mail mit Aufgabe, Zeitpunkt, Fehlergrund und Link auf den Protokolleintrag an die dafür zuständigen Personen senden. Das MUST auch für einen abgebrochenen Lauf gelten, sobald er als fehlgeschlagen gilt. Lässt sich die Mail nicht versenden, MUST der Lauf im Protokoll trotzdem als fehlgeschlagen stehen, und jedes weitere Auslösen MUST den Versand erneut versuchen, bis er gelingt.
+
+#### Scenario: Depot fehlt
+- **GIVEN** das Depot Aarau Telli wurde umbenannt, und niemand hat die Berechtigung
+- **WHEN** die Tellidepot-Meldung läuft
+- **THEN** geht genau eine Mail mit diesem Grund an die allgemeine Kontaktadresse
+
+#### Scenario: Mailserver nicht erreichbar
+- **WHEN** eine Aufgabe fehlschlägt und auch die Fehlermeldung nicht versendet werden kann
+- **THEN** steht der Lauf mit seinem ursprünglichen Fehlergrund als fehlgeschlagen im Protokoll
+
+#### Scenario: Mailserver wieder erreichbar
+- **GIVEN** die Fehlermeldung von 06:17 liess sich nicht versenden
+- **WHEN** um 07:17 und 08:17 ausgelöst wird und der Mailserver wieder erreichbar ist
+- **THEN** geht sie um 07:17 hinaus und um 08:17 nicht nochmals
+
+#### Scenario: Abgebrochener Lauf
+- **GIVEN** ein Deployment hat den gestrigen Lauf einer täglichen Aufgabe beendet
+- **WHEN** die Aufgabe heute wieder startet
+- **THEN** geht eine Fehlermeldung zum gestrigen Lauf hinaus
 
 ### Requirement: Kein doppelter Lauf
 Eine Aufgabe MUST pro Fälligkeit (Stunde, Tag, Woche oder Monat) höchstens einmal automatisch laufen, auch bei gleichzeitigem Auslösen, nach einem Fehler oder nach einem Abbruch.

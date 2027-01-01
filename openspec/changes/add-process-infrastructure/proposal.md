@@ -13,6 +13,7 @@ Das separate gartenberg-dashboard begleitet sieben mehrstufige Abläufe (Probeab
 - **Stündliche Aufgabe «Prozesse abgleichen und starten»:** bringt laufende Prozesse auf den Stand der Betriebsdaten und startet neue, bei jedem Auslösen des bestehenden Cronjobs. Mit Vorschau.
 - **Tägliche Aufgabe «Prozesse melden und aufräumen»:** meldet ab 6 Uhr neue, fällige und hinfällig gewordene Prozesse und löscht beendete 24 Monate nach ihrem Ende. Mit Vorschau.
 - **Stündliche Aufgaben** als neue Art neben täglichen, wöchentlichen und monatlichen. Schlägt eine mehrmals hintereinander fehl, geht nur beim ersten Mal eine Fehlermail hinaus.
+- **Fehlermails gehen nicht verloren:** Liess sich eine nicht versenden, holt das nächste Auslösen sie nach. Auch abgebrochene Läufe werden gemeldet.
 - **Neue Berechtigung «Meldung nicht zugewiesener Prozesse erhalten»:** bestimmt, wer die Mail zu Prozessen ohne zuständige Person erhält.
 - **Mailvorlagen in der Datenverwaltung:** Betreff und HTML-Text mit grafischem Editor und Variablen, immer für eine einzelne Person. Aus einem Schritt heraus lässt sich die Mail vor dem Versand prüfen und anpassen.
 - **Beilagen:** An der Vorlage hinterlegte Dateien gehen immer alle mit jeder Mail dieser Art mit. Erlaubt sind PDF, PNG und JPEG, zusammen höchstens 10 MB je Vorlage.
@@ -39,7 +40,7 @@ Nicht enthalten: die sieben Prozesse selbst samt Vorlagentexten, Änderungs- und
 
 ### Modified Capabilities
 
-- `scheduled-jobs`: stündliche Ausführung, höchstens ein automatischer Lauf je Stunde, keine wiederholten Fehlermails bei stündlichen Aufgaben.
+- `scheduled-jobs`: stündliche Ausführung, höchstens ein automatischer Lauf je Stunde, keine wiederholten Fehlermails bei stündlichen Aufgaben, Nachholen nicht versendeter Fehlermails.
 
 ## Impact
 

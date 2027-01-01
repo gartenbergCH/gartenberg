@@ -21,13 +21,15 @@ from juntagrico.entity.jobs import AreaCoordinator, Assignment, RecuringJob
 
 from gartenberg.jobs import registry
 from gartenberg.jobs.recipients import Mailing, MailNotSent, mail_to_permission
-from gartenberg.jobs.registry import daily_job, monthly_job, weekly_job
+from gartenberg.jobs.registry import daily_job, hourly_job, monthly_job, weekly_job
 from gartenberg.jobs.runner import run_due_jobs, run_job, start_in_background
 from gartenberg.models import JobRun
 from gartenberg.tests.test_assignment_amount import STORAGES, Fixtures, make_member
 
 ZURICH = ZoneInfo('Europe/Zurich')
 DAY = datetime.date(2026, 12, 30)
+
+MAIL_DOWN = mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('Mail'))
 
 
 def at(hour, minute=17, day=DAY):
@@ -46,7 +48,8 @@ class JobTestBase(TestCase):
     def add_job(self, name='test', hour=6, preview=None, register=daily_job, **kwargs):
         """Registriert eine Aufgabe; `kwargs` wie bei `Mock`, etwa `side_effect` für einen Fehler."""
         func = mock.Mock(**{'return_value': 'erledigt', **kwargs})
-        register(name, f'Aufgabe {name}', hour, preview=preview)(func)
+        start = () if register is hourly_job else (hour,)
+        register(name, f'Aufgabe {name}', *start, preview=preview)(func)
         return func
 
     def add_failing_job(self, name='test', reason='Depot fehlt'):
@@ -105,6 +108,132 @@ class DailyTest(JobTestBase):
         self.add_job(hour=0)
         self.trigger(0)  # in UTC noch der Vortag
         self.assertEqual(JobRun.objects.get().due_date, DAY)
+
+
+class HourlyTest(JobTestBase):
+    """Stündliche Ausführung"""
+    def setUp(self):
+        super().setUp()
+        self.job = self.add_job(register=hourly_job)
+
+    def due(self, *args, **kwargs):
+        return [(run.due_date, run.due_hour) for run in self.trigger(*args, **kwargs)]
+
+    def test_jede_stunde_einmal(self):
+        self.assertEqual([self.due(hour) for hour in (13, 14, 15)], [[(DAY, 13)], [(DAY, 14)], [(DAY, 15)]])
+        self.assertEqual(self.due(15, 40), [])
+        self.assertEqual(self.job.call_count, 3)
+
+    def test_rund_um_die_uhr(self):
+        for hour in range(24):
+            self.assertEqual(self.due(hour), [(DAY, hour)])
+
+    def test_ausfall_wird_nicht_nachgeholt(self):
+        self.trigger(9)
+        self.assertEqual(self.due(13), [(DAY, 13)])
+        self.assertEqual(self.job.call_count, 2)
+
+    def test_gleiche_stunde_am_naechsten_tag(self):
+        following = DAY + datetime.timedelta(days=1)
+        self.trigger(14)
+        self.assertEqual(self.due(14, day=following), [(following, 14)])
+
+    def test_nach_einem_fehler_in_der_naechsten_stunde(self):
+        self.job.side_effect = RuntimeError('Abbruch')
+        self.trigger_failing(13)
+        self.job.side_effect = None
+        self.assertEqual(self.due(13, 40), [])
+        self.assertEqual(self.due(14), [(DAY, 14)])
+
+    def test_gleichzeitiges_ausloesen(self):
+        inner = []
+        self.job.side_effect = lambda log: inner.append(run_due_jobs()) or 'erledigt'
+        self.trigger(14)
+        self.assertEqual(inner, [[]])
+        self.job.assert_called_once()
+
+    def test_von_hand_ersetzt_den_automatischen_lauf_nicht(self):
+        with at(14, 5):
+            run_job(registry.jobs['test'])
+        self.assertEqual(self.due(14), [(DAY, 14)])
+
+    def test_zeitumstellung_im_herbst(self):
+        """Die Stunde von 2 bis 3 Uhr gibt es zweimal, gelaufen wird nur einmal."""
+        runs = []
+        for hour in (0, 1, 2):  # UTC; in der Schweiz 2, 2 und 3 Uhr
+            now = datetime.datetime(2026, 10, 25, hour, 17, tzinfo=datetime.UTC)
+            with mock.patch('django.utils.timezone.now', return_value=now):
+                runs.append([run.due_hour for run in run_due_jobs()])
+        self.assertEqual(runs, [[2], [], [3]])
+
+
+@override_settings(CONTACTS={'general': 'info@e2e-test.local'})
+class HourlyFailureMailTest(JobTestBase):
+    """Fehlermail einer stündlichen Aufgabe"""
+    def setUp(self):
+        super().setUp()
+        self.job = self.add_job(register=hourly_job)
+
+    def run_at(self, hour, fails=True, manual=False):
+        """Löst einen Lauf aus und gibt die Zahl der dabei versendeten Mails zurück."""
+        mail.outbox.clear()
+        self.job.side_effect = RuntimeError('Abbruch') if fails else None
+        with at(hour), mock.patch('gartenberg.jobs.runner.logger'):
+            run, = [run_job(registry.jobs['test'])] if manual else run_due_jobs()
+        self.assertEqual(run.status, JobRun.FAILED if fails else JobRun.SUCCEEDED)
+        return len(mail.outbox)
+
+    def test_dauerhafte_stoerung(self):
+        self.assertEqual([self.run_at(hour) for hour in range(9, 17)], [1] + [0] * 7)
+        self.assertEqual(JobRun.objects.filter(status=JobRun.FAILED, result='Abbruch').count(), 8)
+
+    def test_erneuter_fehler_nach_einem_erfolg(self):
+        self.assertEqual([self.run_at(9), self.run_at(10, fails=False), self.run_at(11), self.run_at(12)], [1, 0, 1, 0])
+
+    def test_von_hand_wird_immer_gemeldet_und_zaehlt_nicht(self):
+        self.assertEqual(self.run_at(8, manual=True), 1)
+        self.assertEqual(self.run_at(9), 1)
+        self.assertEqual(self.run_at(9, manual=True), 1)
+        self.run_at(9, fails=False, manual=True)
+        self.assertEqual(self.run_at(10), 0)
+
+    def test_abgebrochener_lauf_zaehlt_als_erster_fehler(self):
+        with at(8):
+            JobRun.objects.create(job='test', due_date=DAY, due_hour=8, started_at=timezone.now())
+        self.assertEqual(self.run_at(10), 1)
+        self.assertIn('Abgebrochen', mail.outbox[0].body)
+        self.assertEqual(self.run_at(11), 0)
+
+    def test_abgebrochener_lauf_nach_einem_fehler(self):
+        self.run_at(8)
+        with at(9):
+            JobRun.objects.create(job='test', due_date=DAY, due_hour=9, started_at=timezone.now())
+        self.assertEqual(self.run_at(11), 0)
+
+    def test_mailserver_beim_ersten_fehler_nicht_erreichbar(self):
+        with MAIL_DOWN:
+            self.assertEqual([self.run_at(9), self.run_at(10)], [0, 0])
+        self.assertEqual(self.run_at(11), 1)
+        self.assertIn('30.12.2026 09:17', mail.outbox[0].body)
+        self.assertEqual(self.run_at(12), 0)
+
+    def test_nachgeholt_auch_nach_einem_erfolg(self):
+        with MAIL_DOWN:
+            self.run_at(9)
+        self.assertEqual([self.run_at(10, fails=False), self.run_at(11)], [1, 1])
+
+    def test_andere_aufgabe_unterdrueckt_die_mail_nicht(self):
+        with at(8):
+            JobRun.objects.create(job='andere', due_date=DAY, due_hour=8, started_at=timezone.now(),
+                                  finished_at=timezone.now(), status=JobRun.FAILED)
+        self.assertEqual(self.run_at(9), 1)
+
+    def test_taegliche_aufgabe_meldet_jeden_fehler(self):
+        registry.jobs.clear()
+        self.add_failing_job()
+        for days in (0, 1):
+            self.trigger_failing(6, day=DAY + datetime.timedelta(days=days))
+        self.assertEqual(len(mail.outbox), 2)
 
 
 class WeeklyTest(JobTestBase):
@@ -402,12 +531,40 @@ class FailureTest(JobTestBase):
     def test_mailserver_nicht_erreichbar(self):
         self.add_failing_job()
         second = self.add_job('zweite')
-        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('Mail')):
+        with MAIL_DOWN:
             logs = self.trigger_failing(6)
         self.assertEqual(len(logs), 2)
         run = JobRun.objects.get(job='test')
         self.assertEqual((run.status, run.result), (JobRun.FAILED, 'Depot fehlt'))
         second.assert_called_once()
+
+        # Noch immer nicht erreichbar: ein Versuch je Auslösen, und die Aufgaben sind davon nicht betroffen
+        with MAIL_DOWN:
+            self.assertEqual(len(self.trigger_failing(7)), 1)
+        registry.jobs.pop('test')  # auch wenn es die Aufgabe inzwischen nicht mehr gibt
+        self.trigger(8)
+        message, = mail.outbox
+        self.assertIn('30.12.2026 06:17', message.body)
+        self.assertIn('Depot fehlt', message.body)
+        self.trigger(9)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_fehlermail_von_hand_wird_nachgeholt(self):
+        self.add_failing_job()
+        with MAIL_DOWN, at(4), self.assertLogs('gartenberg.jobs.runner', 'ERROR'):
+            run_job(registry.jobs['test'])
+        self.trigger(5)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_abgebrochener_lauf_wird_gemeldet(self):
+        self.add_job()
+        yesterday = DAY - datetime.timedelta(days=1)
+        with at(6, day=yesterday):
+            JobRun.objects.create(job='test', due_date=yesterday, started_at=timezone.now())
+        self.trigger(6)
+        message, = mail.outbox
+        self.assertIn('29.12.2026 06:17', message.body)
+        self.assertIn('Abgebrochen', message.body)
 
 
 class MailToPermissionTest(TestCase):
@@ -626,6 +783,14 @@ class AdminTest(JobTestBase):
         self.assertContains(self.client.get(self.detail_url), '30. Dezember 2026')
         manual_url = reverse('admin:gartenberg_jobrun_change', args=[self.manual.pk])
         self.assertContains(self.client.get(manual_url), 'von Hand')
+
+    def test_stunde_nur_bei_stuendlichen_aufgaben(self):
+        self.add_job('stuendlich', register=hourly_job)
+        self.trigger(0, day=DAY + datetime.timedelta(days=1))
+        self.login(permission=True)
+        response = self.client.get(self.list_url)
+        self.assertContains(response, '31. Dezember 2026, 0 Uhr')
+        self.assertContains(response, '30. Dezember 2026</td>')
 
     def test_keine_einsicht_ohne_berechtigung(self):
         self.login()

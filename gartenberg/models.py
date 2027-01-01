@@ -184,9 +184,9 @@ class JobRun(models.Model):
 
     Die Constraints sind zugleich die Sperre: höchstens ein automatischer Lauf je Aufgabe und Fälligkeit, und nie zwei
     Läufe derselben Aufgabe gleichzeitig. `due_date` ist der vorgesehene Tag, bei wöchentlichen Aufgaben der Montag, bei
-    monatlichen der Erste; Läufe von Hand und Vorschauen haben keines. Was länger als `STALE_AFTER` läuft, gilt beim
-    nächsten Start als abgebrochen; Einträge älter als `RETENTION` löscht der Runner. `RETENTION` muss länger sein als
-    die längste Periode, sonst ginge die Sperre verloren.
+    monatlichen der Erste; Läufe von Hand und Vorschauen haben keines. `due_hour` ist nur bei stündlichen Aufgaben von
+    Bedeutung, sonst 0. Was länger als `STALE_AFTER` läuft, gilt beim nächsten Start als abgebrochen; Einträge älter als
+    `RETENTION` löscht der Runner. `RETENTION` muss länger sein als die längste Periode, sonst ginge die Sperre verloren.
 
     Trägt auch die Berechtigungen der Meldungen aus `gartenberg.reports`, die kein eigenes Modell haben.
     """
@@ -197,11 +197,14 @@ class JobRun(models.Model):
 
     job = models.CharField('Aufgabe', max_length=100)
     due_date = models.DateField('Tag', null=True)
+    due_hour = models.PositiveSmallIntegerField('Stunde', default=0)
     started_at = models.DateTimeField('Beginn', db_index=True)
     finished_at = models.DateTimeField('Ende', null=True)
     status = models.CharField('Status', max_length=10, choices=STATUS_CHOICES, default=RUNNING)
     result = models.TextField('Ergebnis', blank=True)
     preview = models.BooleanField('Vorschau', default=False)
+    # Bleibt bis zum erfolgreichen Versand gesetzt; der Runner holt sie beim nächsten Auslösen nach
+    failure_mail_pending = models.BooleanField('Fehlermail ausstehend', default=False)
     log = models.TextField('Ablauf', blank=True)  # ohne Namen, E-Mail-Adressen und Telefonnummern
 
     class Meta:
@@ -218,7 +221,7 @@ class JobRun(models.Model):
             ('receive_distribution_staffing', 'Meldung zur Besetzung der Ernteverteilung erhalten'),
         ]
         constraints = [
-            models.UniqueConstraint(fields=['job', 'due_date'], name='jobrun_once_per_due_date'),
+            models.UniqueConstraint(fields=['job', 'due_date', 'due_hour'], name='jobrun_once_per_due_date'),
             models.UniqueConstraint(fields=['job'], condition=models.Q(status='running'), name='jobrun_one_running'),
         ]
         verbose_name = 'Aufgabenlauf'

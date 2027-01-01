@@ -12,10 +12,15 @@ Wöchentliche Aufgaben laufen montags, monatliche am Ersten. Fällt der Cronjob 
 Woche bzw. desselben Monats sie nach. **Nach einem Fehler laufen sie erst in der nächsten Woche bzw. im nächsten Monat wieder
 von selbst**, deshalb nach dem Beheben unter «Aufgabenläufe» mit «Jetzt ausführen» starten.
 
+Stündliche Aufgaben laufen bei jedem Auslösen, rund um die Uhr. Verpasste Stunden werden nicht nachgeholt, und nach einem
+Fehler laufen sie in der nächsten Stunde von selbst wieder. **Bei Fehlern in Folge geht nur beim ersten eine Mail hinaus**,
+die nächste erst wieder nach einem erfolgreichen automatischen Lauf. Ob die Störung behoben ist, zeigen die «Aufgabenläufe».
+
 Von Hand: `./manage.py run_jobs <name>`, mit `--preview` nur als Vorschau. Neue Aufgaben werden in `gartenberg/scheduled.py`
 registriert.
 
-Fehlermails gehen an `CONTACTS['general']`, solange niemand die Berechtigung dafür hat.
+Fehlermails gehen an `CONTACTS['general']`, solange niemand die Berechtigung dafür hat. Ist der Mailserver nicht
+erreichbar, holt das nächste Auslösen sie nach.
 
 ## Brevo
 

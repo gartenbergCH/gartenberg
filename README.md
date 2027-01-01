@@ -48,7 +48,8 @@ Alles in `gartenberg/settings.py`:
 * **Kontaktsync:** täglicher Abgleich der Brevo-Verteilerlisten, Anzeige und Meldung blockierter Kontakte.
 * **Meldungen:** tägliche Mails zu Ersteinschreibungen, nicht gepinnten Einsätzen und inkonsistenten Abos, wöchentliche zu
   unbezahlten Anteilscheinen und Rechnungen, monatliche zur Besetzung der Ernteverteilung. Ohne Anlass keine Mail.
-* **Aufgabenläufe:** tägliche, wöchentliche und monatliche Aufgaben mit Protokoll, Fehlermail, Start von Hand und Vorschau.
+* **Aufgabenläufe:** stündliche, tägliche, wöchentliche und monatliche Aufgaben mit Protokoll, Fehlermail, Start von Hand und
+  Vorschau.
 * **Mail-Protokolle:** versendete Rundmails sowie alle Mails an «Beobachtete E-Mail-Adressen».
 * **API:** nur lesend, mit festem Token, für Abos, Anteilscheine, Rechnungen, Mitglieder und Depotänderungen.
   Beschreibung unter `/api/openapi.json`.

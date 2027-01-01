@@ -153,6 +153,8 @@ Die Vorschau von `processes-update` führt Abgleich und Start in einer Transakti
 
 Die Fehlermail unterbleibt, wenn auch der vorangehende automatische Lauf derselben stündlichen Aufgabe fehlschlug. Läufe von Hand melden wie bisher immer.
 
+Damit keine Fehlermail verloren geht, merkt sich der Lauf in `failure_mail_pending`, dass sie noch aussteht. Der Vermerk wird zusammen mit dem Fehler geschrieben und erst nach dem Versand gelöscht; `run_due_jobs` holt ausstehende zu Beginn nach, bei allen Arten von Aufgaben. Im Zweifel geht eine Mail doppelt hinaus statt gar nicht. Auch abgebrochene Läufe werden gemeldet, sobald der nächste Start sie abschliesst.
+
 Verworfen: direkt aus `remind_members` aufrufen, ohne Aufgabenlauf. Es fehlten Sperre, Protokoll, Fehlermail und Start von Hand.
 
 ### Seiten

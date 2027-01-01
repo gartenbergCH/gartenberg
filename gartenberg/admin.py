@@ -154,7 +154,10 @@ class JobRunAdmin(admin.ModelAdmin):
     def day(self, run):
         if run.preview:
             return 'Vorschau'
-        return date_format(run.due_date) if run.due_date else 'von Hand'
+        if run.due_date is None:
+            return 'von Hand'
+        job = jobs.get(run.job)
+        return date_format(run.due_date) + (f', {run.due_hour} Uhr' if job and job.hourly else '')
 
     def get_urls(self):
         return [

@@ -6,8 +6,9 @@ Die Tests zu den Prozessen liegen in `gartenberg/tests/test_processes_*.py` und 
 
 ## 1. Stündliche Aufgaben
 
-- [ ] 1.1 `hourly_job` in `gartenberg/jobs/`, `JobRun.due_hour` mit Migration und angepasster Sperre, Stunde in der Spalte «Tag» der Aufgabenläufe, unterdrückte Folge-Fehlermails. Prüfung: Tests in `test_jobs.py` zu «Stündliche Ausführung», «Fehlermail einer stündlichen Aufgabe» und «Kein doppelter Lauf»; bestehende Tests der übrigen Arten unverändert grün
-- [ ] 1.2 `docs/betrieb.md` und README-Eintrag «Aufgabenläufe» um stündliche Aufgaben ergänzen, samt Verhalten nach einem Fehler. Prüfung: Angaben stimmen mit der Spezifikation überein
+- [x] 1.1 `hourly_job` in `gartenberg/jobs/`, `JobRun.due_hour` mit Migration und angepasster Sperre, Stunde in der Spalte «Tag» der Aufgabenläufe, unterdrückte Folge-Fehlermails. Prüfung: Tests in `test_jobs.py` zu «Stündliche Ausführung», «Fehlermail einer stündlichen Aufgabe» und «Kein doppelter Lauf»; bestehende Tests der übrigen Arten unverändert grün
+- [x] 1.2 `docs/betrieb.md` und README-Eintrag «Aufgabenläufe» um stündliche Aufgaben ergänzen, samt Verhalten nach einem Fehler. Prüfung: Angaben stimmen mit der Spezifikation überein
+- [x] 1.3 `JobRun.failure_mail_pending`: nicht versendete Fehlermails beim nächsten Auslösen nachholen, abgebrochene Läufe melden. Prüfung: Tests zu «Fehlermeldung» und «Erste Fehlermail nicht versendet»
 
 ## 2. Kern
 
