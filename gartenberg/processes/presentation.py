@@ -19,14 +19,9 @@ from gartenberg.processes.engine import (
     DONE, NOT_APPLICABLE, OPEN, NotAssessable, StepState, build_context, evaluate, reconcile,
 )
 from gartenberg.processes.forms import AbortForm, DueForm, MailForm, RecordForm, StepForm
-from gartenberg.processes.registry import process_types
+from gartenberg.processes.registry import process_types, type_label
 
 logger = logging.getLogger(__name__)
-
-
-def type_label(process):
-    definition = process_types.get(process.type)
-    return definition.label if definition else process.type
 
 
 def _assess(process, subjects=None):

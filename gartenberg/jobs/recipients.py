@@ -23,6 +23,11 @@ def members_with_permission(codename):
     return Member.objects.by_permission(codename).active().filter(user__is_active=True)
 
 
+def nobody_assigned(codename):
+    """Satz fürs Ergebnis einer Aufgabe, deren Meldung niemand erhält."""
+    return f'Die Berechtigung «{Permission.objects.get(codename=codename).name}» ist niemandem zugewiesen.'
+
+
 def mail_to_permission(codename, subject, template, context, log):
     """Mailt allen, denen die Berechtigung zugewiesen ist, und gibt ein `Mailing` zurück.
 
@@ -32,8 +37,7 @@ def mail_to_permission(codename, subject, template, context, log):
         recipients = list(members_with_permission(codename))
         if not recipients:
             log('Keine Mail versendet: Empfänger fehlen.')
-            label = Permission.objects.get(codename=codename).name
-            return Mailing(0, f'Keine Mail versendet: Die Berechtigung «{label}» ist niemandem zugewiesen.')
+            return Mailing(0, f'Keine Mail versendet: {nobody_assigned(codename)}')
         EmailBuilder(recipients, subject, template, context).send()
     except Exception as error:
         # Der Text eines Mailfehlers nennt vereinzelt die Adressen der Empfänger

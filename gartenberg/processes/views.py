@@ -14,8 +14,8 @@ from gartenberg.processes import engine
 from gartenberg.processes.access import can_manage, managers
 from gartenberg.processes.diagram import build_diagram
 from gartenberg.processes.forms import AbortForm, AssignForm, DueForm, FilterForm
-from gartenberg.processes.presentation import Rejected, process_page, running_rows, type_label
-from gartenberg.processes.registry import process_types
+from gartenberg.processes.presentation import Rejected, process_page, running_rows
+from gartenberg.processes.registry import process_types, type_label
 
 
 class ProcessAccessMixin(AccessMixin):

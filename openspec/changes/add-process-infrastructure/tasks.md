@@ -45,10 +45,10 @@ Die Tests zu den Prozessen liegen in `gartenberg/tests/test_processes_*.py` und 
 
 ## 6. Meldungen und Gesamtprüfung
 
-- [ ] 6.1 Melden und Löschen, registriert als `processes-report` nach `processes-update`, Template `gartenberg/mails/processes.txt`. Prüfung: Tests zu «Tägliche Aufgabe», «Empfänger der Meldungen», «Inhalt der Meldung», «Wiederholung der Meldungen» und «Aufbewahrung»
-- [ ] 6.2 Vorschau von `processes-report`. Prüfung: Test zu «Vorschau», Tabellen und Postausgang danach unverändert
-- [ ] 6.3 README: «Meldung nicht zugewiesener Prozesse erhalten» in der Tabelle der Berechtigungen; `docs/betrieb.md`: Wirkung einer fehlenden Zuweisung. Prüfung: Angaben stimmen mit den Spezifikationen überein
-- [ ] 6.4 `tooling/docker.sh test`, `lint` und `e2e` ausführen. Prüfung: alle grün, E2E gesamt unter 4 Minuten
+- [x] 6.1 Melden und Löschen, registriert als `processes-report` nach `processes-update`, Template `gartenberg/mails/processes.txt`. Prüfung: Tests zu «Tägliche Aufgabe», «Empfänger der Meldungen», «Inhalt der Meldung», «Wiederholung der Meldungen» und «Aufbewahrung»
+- [x] 6.2 Vorschau von `processes-report`. Prüfung: Test zu «Vorschau», Tabellen und Postausgang danach unverändert
+- [x] 6.3 README: «Meldung nicht zugewiesener Prozesse erhalten» in der Tabelle der Berechtigungen; `docs/betrieb.md`: Wirkung einer fehlenden Zuweisung. Prüfung: Angaben stimmen mit den Spezifikationen überein
+- [x] 6.4 `tooling/docker.sh test`, `lint` und `e2e` ausführen. Prüfung: alle grün, E2E gesamt unter 4 Minuten
 
 ## Workflow follow-up
 

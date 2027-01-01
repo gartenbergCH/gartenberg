@@ -1,6 +1,7 @@
 import datetime
 import secrets
 
+from dateutil.relativedelta import relativedelta
 from django.apps import apps as global_apps
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
@@ -310,6 +311,8 @@ class Process(models.Model):
     Trägt auch die Berechtigungen. Bewusst nicht in der Datenverwaltung registriert, ebenso wenig Schritte und
     Mailvermerke: Superuser sähen sie dort ohne Zuweisung.
     """
+    RETENTION = relativedelta(months=24)  # ab dem Ende, danach löscht ihn die tägliche Aufgabe
+
     RUNNING, COMPLETED, ABORTED = 'running', 'completed', 'aborted'
     STATUS_CHOICES = [(RUNNING, 'läuft'), (COMPLETED, 'abgeschlossen'), (ABORTED, 'abgebrochen')]
 

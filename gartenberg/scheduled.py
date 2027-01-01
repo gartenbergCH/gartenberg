@@ -25,3 +25,6 @@ monthly_job('distribution-staffing', 'Besetzung der Ernteverteilung melden', hou
 
 hourly_job('processes-update', 'Prozesse abgleichen und starten', preview=automation.preview_update)(
     automation.update_processes)
+# Danach, damit die Meldung den abgeglichenen Stand zeigt
+daily_job('processes-report', 'Prozesse melden und aufräumen', hour=6, preview=automation.preview_report)(
+    automation.report_processes)

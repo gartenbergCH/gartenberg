@@ -1,0 +1,19 @@
+{% extends "juntagrico/mails/admin/base.txt" %}
+
+{% block message %}{% if started %}
+Neue Prozesse:
+{% for entry in started %}
+- {{ entry.label }}, {{ entry.process.member_name }}{% if entry.process.status != entry.process.RUNNING %} (bereits {{ entry.process.get_status_display }}){% endif %}
+  {{ server_url }}{% url 'process-detail' entry.process.pk %}
+{% endfor %}{% endif %}{% if due %}
+Fällige Schritte:
+{% for entry, state in due %}
+- {{ state.step.label }}, fällig am {{ state.due|date:"d.m.Y" }}
+  {{ entry.label }}, {{ entry.process.member_name }}
+  {{ server_url }}{% url 'process-detail' entry.process.pk %}
+{% endfor %}{% endif %}{% if aborted %}
+Abgebrochen, weil der Anlass weggefallen ist:
+{% for entry in aborted %}
+- {{ entry.label }}, {{ entry.process.member_name }}: {{ entry.process.end_reason }}
+  {{ server_url }}{% url 'process-detail' entry.process.pk %}
+{% endfor %}{% endif %}{% endblock %}

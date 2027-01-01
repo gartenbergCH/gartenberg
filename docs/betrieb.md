@@ -34,6 +34,11 @@ startet nach dem Deployment **sofort** zu allen bestehenden Anlässen einen Proz
    Mails im Schritt von Hand schreiben, gehen aber ohne Beilagen hinaus.
 4. Die neuen Prozesse in der Übersicht zuweisen (Filter «Nicht zugewiesen»).
 
+**Hat niemand «Meldung nicht zugewiesener Prozesse erhalten», geht zu Prozessen ohne zuständige Person keine Mail hinaus, ohne
+Fehlermail.** Dasselbe gilt, wenn die zuständige Person «Prozesse bearbeiten» verliert. Nur das Ergebnis von «Prozesse melden
+und aufräumen» unter «Aufgabenläufe» nennt es. Neue und abgebrochene Prozesse bleiben vorgemerkt: Sobald jemand die
+Berechtigung hat, meldet der nächste Lauf alle auf einmal.
+
 Entfällt eine Mail, bleibt ihre Vorlage als nicht verwendet stehen und lässt sich löschen.
 
 ## Brevo

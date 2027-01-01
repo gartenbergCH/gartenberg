@@ -12,6 +12,12 @@ def register(definition):
     process_types[definition.key] = definition
 
 
+def type_label(process):
+    """Bezeichnung der Prozessart, ihr Schlüssel, wenn es sie nicht mehr gibt."""
+    definition = process_types.get(process.type)
+    return definition.label if definition else process.type
+
+
 def process_mails() -> dict[str, tuple[ProcessDefinition, StepMail]]:
     """Alle vorgesehenen Mails nach dem Schlüssel ihrer Vorlage (`ProcessMailTemplate.key`)."""
     return {mail_key(definition, step.mail): (definition, step.mail)
