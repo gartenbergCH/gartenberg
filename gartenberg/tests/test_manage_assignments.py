@@ -46,9 +46,10 @@ class ManageAssignmentsViewTest(TestCase):
         cls.gekuendigt.cancellation_date = today
         cls.gekuendigt.save()
         # Bereits deaktiviert: mit dem Mitglied direkt gelöst
+        # (heute statt gestern: Am 1. Januar läge gestern vor Beginn des Geschäftsjahrs)
         _, cls.deaktiviert = cls._make_subscriber('Dieter', 'Weg', depot, sub_type, start)
-        cls.deaktiviert.cancellation_date = today - datetime.timedelta(days=1)
-        cls.deaktiviert.deactivation_date = today - datetime.timedelta(days=1)
+        cls.deaktiviert.cancellation_date = today
+        cls.deaktiviert.deactivation_date = today
         cls.deaktiviert.save()
 
         job_type = JobType.objects.create(
