@@ -112,23 +112,28 @@ class BrevoClient:
         delays = list(self.RETRY_DELAYS) if self._patient and method == 'GET' else []
         may_wait = self._patient
         while True:
-            try:
-                # Keine Weiterleitung: Der Schlüssel steckt in einem eigenen Header, den requests mitschicken würde
-                response = self._session.request(
-                    method, self._url + path, timeout=self._timeout, allow_redirects=False, **kwargs)
-            except requests.RequestException as exc:
-                error = BrevoError(f'{method} {path}', type(exc).__name__)
-            else:
-                if 200 <= response.status_code < 300:
-                    return response
-                if response.status_code == 429 and may_wait:
-                    may_wait = False
-                    time.sleep(self._rate_limit_wait(response))
-                    continue
-                error = BrevoError(f'{method} {path}', _reason(response), response.status_code)
+            response, error = self._attempt(method, path, **kwargs)
+            if error is None:
+                return response
+            if error.status == 429 and may_wait:
+                may_wait = False
+                time.sleep(self._rate_limit_wait(response))
+                continue
             if not delays or (error.status is not None and error.status < 500):
                 raise error  # ohne Ursache, deren Text den Schlüssel enthalten kann (requests.InvalidHeader)
             time.sleep(delays.pop(0))
+
+    def _attempt(self, method, path, **kwargs):
+        """Ein einzelner Versuch: Antwort (None, wenn keine kam) und Fehler (None bei Erfolg)."""
+        try:
+            # Keine Weiterleitung: Der Schlüssel steckt in einem eigenen Header, den requests mitschicken würde
+            response = self._session.request(
+                method, self._url + path, timeout=self._timeout, allow_redirects=False, **kwargs)
+        except requests.RequestException as exc:
+            return None, BrevoError(f'{method} {path}', type(exc).__name__)
+        if 200 <= response.status_code < 300:
+            return response, None
+        return response, BrevoError(f'{method} {path}', _reason(response), response.status_code)
 
     def _rate_limit_wait(self, response):
         try:

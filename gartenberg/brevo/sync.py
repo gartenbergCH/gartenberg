@@ -5,7 +5,7 @@ statt je Liste: Ein Listenwechsel ist damit eine einzige Änderung am selben Kon
 """
 import logging
 from collections import Counter
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from django.db.models import TextChoices
 from django.utils import timezone
@@ -144,11 +144,8 @@ class Outcome:
     name: str
     done: list[Change]
     protected: int = 0
-    failures: list[str] = None
+    failures: list[str] = field(default_factory=list)
     summary: str = ''  # ersetzt die Anzahlen, wenn das Konto gar nicht bearbeitet wurde
-
-    def __post_init__(self):
-        self.failures = self.failures or []
 
     @property
     def counts(self):

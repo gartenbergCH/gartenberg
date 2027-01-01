@@ -6,7 +6,7 @@
         <table id="start-jobs">
             {% for job in startable_jobs %}
                 <tr data-job="{{ job.name }}">
-                    <td>{{ job.label }}</td>
+                    <th scope="row">{{ job.label }}</th>
                     <td>
                         <form method="post" action="{% url 'admin:gartenberg_jobrun_start' %}">
                             {% csrf_token %}
