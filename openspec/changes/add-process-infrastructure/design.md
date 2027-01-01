@@ -55,7 +55,7 @@ class ProcessDefinition:
 Step(key, label, description,
      after=(),            # Voraussetzungen
      condition=None,      # Condition(label, test(ctx)); outcome_is('entscheid', 'ja') als Kurzform
-     due=None,            # due(ctx) -> date | None; None: 7 Tage nach Freigabe; NO_DUE: nie
+     due=None,            # due(ctx) -> date | None; None: 7 Tage nach Freigabe; no_due: nie
      detect=None,         # detect(ctx) -> bool
      manual=True,         # von Hand erledigbar
      outcomes=(),         # Outcome(key, label, note_required=False)

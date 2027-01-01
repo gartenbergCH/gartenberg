@@ -12,11 +12,11 @@ Die Tests zu den Prozessen liegen in `gartenberg/tests/test_processes_*.py` und 
 
 ## 2. Kern
 
-- [ ] 2.1 `definition.py` und `registry.py` mit Prüfung beim Registrieren, geladen in `GartenbergConfig.ready()`. Prüfung: Tests zu «Fehlerhafte Definition» (doppelter Schritt, unbekannte und nicht vorangehende Voraussetzung, nicht definierte Mail, doppelte Prozessart), Meldung nennt Prozessart und Schritt
-- [ ] 2.2 Modelle `Process`, `ProcessStep` und `ProcessMail` mit den zwei Berechtigungen und der Migration. Prüfung: `test_migrations.py` grün; Tests zu doppeltem Schlüssel und dazu, dass sich ein Mitglied mit Prozess in der Datenverwaltung löschen lässt und der Name bleibt
-- [ ] 2.3 `evaluate()`: Stand, Freigabezeitpunkt und Fälligkeit je Schritt. Prüfung: Tests zu «Freigabe der Schritte», «Bedingte Schritte», «Fälligkeit» und «Geänderte Definition», auch am Tageswechsel in Schweizer Zeit
-- [ ] 2.4 `reconcile()`: Erkennung, Abschluss, Abbruch bei Wegfall, nicht auffindbarer Gegenstand. Prüfung: Tests zu «Automatische Erkennung», «Abschluss und Abbruch» und «Nicht auffindbarer Gegenstand»; ein Abgleich ohne Änderung schreibt nichts
-- [ ] 2.5 `can_manage()` in `access.py` und die Handlungen Erledigen, Angaben speichern, Wieder öffnen, eigene Frist, Zuweisen, Abbrechen, Löschen. Prüfung: Tests zu den gleichnamigen Anforderungen, zu «Hindernis» und «Gleichzeitige Bearbeitung» (zwei Verbindungen, `TransactionTestCase`); Superuser ohne Zuweisung ist nicht wählbar
+- [x] 2.1 `definition.py` und `registry.py` mit Prüfung beim Registrieren, geladen in `GartenbergConfig.ready()`. Prüfung: Tests zu «Fehlerhafte Definition» (doppelter Schritt, unbekannte und nicht vorangehende Voraussetzung, nicht definierte Mail, doppelte Prozessart), Meldung nennt Prozessart und Schritt
+- [x] 2.2 Modelle `Process`, `ProcessStep` und `ProcessMail` mit den zwei Berechtigungen und der Migration. Prüfung: `test_migrations.py` grün; Tests zu doppeltem Schlüssel und dazu, dass sich ein Mitglied mit Prozess in der Datenverwaltung löschen lässt und der Name bleibt
+- [x] 2.3 `evaluate()`: Stand, Freigabezeitpunkt und Fälligkeit je Schritt. Prüfung: Tests zu «Freigabe der Schritte», «Bedingte Schritte», «Fälligkeit» und «Geänderte Definition», auch am Tageswechsel in Schweizer Zeit
+- [x] 2.4 `reconcile()`: Erkennung, Abschluss, Abbruch bei Wegfall, nicht auffindbarer Gegenstand. Prüfung: Tests zu «Automatische Erkennung», «Abschluss und Abbruch» und «Nicht auffindbarer Gegenstand»; ein Abgleich ohne Änderung schreibt nichts
+- [x] 2.5 `can_manage()` in `access.py` und die Handlungen Erledigen, Angaben speichern, Wieder öffnen, eigene Frist, Zuweisen, Abbrechen, Löschen. Prüfung: Tests zu den gleichnamigen Anforderungen, zu «Hindernis» und «Gleichzeitige Bearbeitung» (zwei Verbindungen, `TransactionTestCase`); Superuser ohne Zuweisung ist nicht wählbar
 
 ## 3. Automatischer Start und Beispielprozess
 

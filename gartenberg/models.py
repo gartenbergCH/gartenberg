@@ -3,6 +3,7 @@ import secrets
 
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -296,6 +297,101 @@ class FirstSignupNotice(models.Model):
 
     def __str__(self):
         return f'Mitglied {self.member_id}'
+
+
+class Process(models.Model):
+    """Begleiteter Ablauf zu einem Anlass wie einer Kündigung, geschrieben von `gartenberg.processes.engine`.
+
+    Der Stand der Schritte ist nicht gespeichert, er ergibt sich aus der Definition der Prozessart, den Betriebsdaten und
+    den erledigten Schritten. `Unique(type, key)` ist zugleich die Sperre gegen doppelte Starts; `key` bestimmt die
+    Prozessart.
+
+    Trägt auch die Berechtigungen. Bewusst nicht in der Datenverwaltung registriert, ebenso wenig Schritte und
+    Mailvermerke: Superuser sähen sie dort ohne Zuweisung.
+    """
+    RUNNING, COMPLETED, ABORTED = 'running', 'completed', 'aborted'
+    STATUS_CHOICES = [(RUNNING, 'läuft'), (COMPLETED, 'abgeschlossen'), (ABORTED, 'abgebrochen')]
+
+    type = models.CharField('Prozessart', max_length=50)
+    key = models.CharField('Schlüssel', max_length=200)
+    subject_id = models.PositiveBigIntegerField('Id des Gegenstands')
+    member = models.ForeignKey(
+        'juntagrico.Member', on_delete=models.SET_NULL, null=True, related_name='+', verbose_name='Mitglied')
+    member_name = models.CharField('Name des Mitglieds', max_length=100)  # bleibt, wenn das Mitglied gelöscht wird
+    data = models.JSONField('Angaben zum Anlass', default=dict, encoder=DjangoJSONEncoder)
+    assignee = models.ForeignKey(
+        'juntagrico.Member', on_delete=models.SET_NULL, null=True, related_name='+', verbose_name='Zuständig')
+    status = models.CharField('Status', max_length=10, choices=STATUS_CHOICES, default=RUNNING)
+    started_at = models.DateTimeField('Beginn')
+    ended_at = models.DateTimeField('Ende', null=True)
+    end_reason = models.TextField('Grund des Abbruchs', blank=True)
+    # Was die tägliche Aufgabe noch zu melden hat
+    start_reported_at = models.DateTimeField('Beginn gemeldet', null=True)
+    abort_report_pending = models.BooleanField('Meldung des Abbruchs ausstehend', default=False)
+
+    class Meta:
+        ordering = ['started_at', 'id']
+        default_permissions = ()
+        permissions = [
+            ('manage_processes', 'Prozesse bearbeiten'),
+            ('receive_unassigned_processes', 'Meldung nicht zugewiesener Prozesse erhalten'),
+        ]
+        constraints = [models.UniqueConstraint(fields=['type', 'key'], name='process_once_per_key')]
+        verbose_name = 'Prozess'
+        verbose_name_plural = 'Prozesse'
+
+    def __str__(self):
+        return f'{self.type} {self.pk}'
+
+
+class ProcessStep(models.Model):
+    """Was zu einem Schritt festzuhalten ist: Erledigung, Angaben, Notiz oder eigene Frist. Vorher fehlt der Eintrag."""
+    MANUAL, AUTO, MAIL = 'manual', 'auto', 'mail'
+    SOURCE_CHOICES = [(MANUAL, 'von Hand'), (AUTO, 'automatisch erkannt'), (MAIL, 'durch Mail')]
+
+    process = models.ForeignKey(Process, on_delete=models.CASCADE, related_name='steps', verbose_name='Prozess')
+    key = models.CharField('Schritt', max_length=50)
+    label = models.CharField('Bezeichnung', max_length=200)  # bleibt, wenn die Definition den Schritt nicht mehr kennt
+    completed_at = models.DateTimeField('Erledigt', null=True)
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+', verbose_name='Erledigt durch')
+    completed_by_name = models.CharField('Name', max_length=150, blank=True)  # bleibt, wenn das Konto gelöscht wird
+    source = models.CharField('Weg', max_length=10, choices=SOURCE_CHOICES, blank=True)
+    outcome = models.CharField('Ausgang', max_length=50, blank=True)
+    note = models.TextField('Notiz', blank=True)
+    data = models.JSONField('Angaben', default=dict, encoder=DjangoJSONEncoder)
+    custom_due = models.DateField('Eigene Frist', null=True)
+
+    class Meta:
+        ordering = ['completed_at', 'id']
+        default_permissions = ()
+        constraints = [models.UniqueConstraint(fields=['process', 'key'], name='processstep_once_per_process')]
+        verbose_name = 'Prozessschritt'
+        verbose_name_plural = 'Prozessschritte'
+
+    def __str__(self):
+        return f'{self.process_id}: {self.key}'
+
+
+class ProcessMail(models.Model):
+    """Vermerk einer Mail, die aus einem Schritt versendet wurde."""
+    process = models.ForeignKey(Process, on_delete=models.CASCADE, related_name='mails', verbose_name='Prozess')
+    step_key = models.CharField('Schritt', max_length=50)
+    sent_at = models.DateTimeField('Versendet')
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+', verbose_name='Versendet durch')
+    sent_by_name = models.CharField('Name', max_length=150)  # bleibt, wenn das Konto gelöscht wird
+    subject = models.CharField('Betreff', max_length=500)
+    attachments = models.JSONField('Namen der Beilagen', default=list)
+
+    class Meta:
+        ordering = ['sent_at', 'id']
+        default_permissions = ()
+        verbose_name = 'Mail eines Prozesses'
+        verbose_name_plural = 'Mails der Prozesse'
+
+    def __str__(self):
+        return f'{self.process_id}: {self.step_key}'
 
 
 class BrevoAccount(models.Model):
