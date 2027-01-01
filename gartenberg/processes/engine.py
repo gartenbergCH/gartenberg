@@ -50,13 +50,18 @@ class StepState:
 
 # Beurteilen
 
-def build_context(process):
-    """Aktueller Stand eines Prozesses; `NotAssessable`, wenn die Grundlage dafür fehlt."""
+def build_context(process, subjects=None):
+    """Aktueller Stand eines Prozesses; `NotAssessable`, wenn die Grundlage dafür fehlt.
+
+    `subjects` sind die bereits geladenen Gegenstände seiner Prozessart (`ProcessDefinition.subjects`).
+    """
     definition = process_types.get(process.type)
     if definition is None:
         raise NotAssessable('Diese Prozessart gibt es nicht mehr.')
-    subject = definition.subject(process) if process.member_id else None
-    if subject is None:
+    if subjects is None:
+        subjects = definition.subjects([process.subject_id])
+    subject = subjects.get(process.subject_id)
+    if process.member_id is None or subject is None:
         raise NotAssessable('Das Mitglied oder der Gegenstand dieses Prozesses ist nicht mehr vorhanden.')
     return Context(process, definition, subject)
 
@@ -93,13 +98,13 @@ def _due(step, context, record, released_at=None):
 
 # Abgleichen
 
-def reconcile(process):
+def reconcile(process, context=None):
     """Bringt einen laufenden Prozess auf den Stand der Betriebsdaten und gibt zurück, ob sich etwas änderte.
 
-    `process` ist danach aktuell. Gesperrt und geschrieben wird nur, wenn es etwas zu ändern gibt: Die Seiten rufen dies
+    `process` ist danach aktuell, ein mitgegebener `context` nicht mehr, wenn sich etwas änderte. Gesperrt und geschrieben wird nur, wenn es etwas zu ändern gibt: Die Seiten rufen dies
     bei jedem Öffnen auf.
     """
-    if process.status != Process.RUNNING or not _needs_change(build_context(process)):
+    if process.status != Process.RUNNING or not _needs_change(context or build_context(process)):
         return False
     with transaction.atomic():
         locked = Process.objects.select_for_update().get(pk=process.pk)

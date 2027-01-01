@@ -26,13 +26,13 @@ Die Tests zu den Prozessen liegen in `gartenberg/tests/test_processes_*.py` und 
 
 ## 4. Seiten
 
-- [ ] 4.1 View-Mixin, Template-Tag und Menüpunkt auf Basis von `access.py`. Prüfung: Tests zu «Zugriff nur mit ausdrücklicher Zuweisung» für jede Route, auch POST, mit Superuser mit und ohne Zuweisung, deaktiviertem Mitglied und ohne Anmeldung; der Test erfasst später ergänzte Routen von selbst
-- [ ] 4.2 `diagram.py` und Seite «Abläufe». Prüfung: Tests zu «Ablaufdiagramme», Anordnung bei Verzweigung, parallelen und unabhängigen Schritten
-- [ ] 4.3 Übersicht mit Filtern. Prüfung: Tests zu «Übersicht» und «Filter der Übersicht»; gleiche Zahl Abfragen bei 2 und 20 Prozessen derselben Art; ein fehlerhafter Prozess verhindert die Seite nicht
-- [ ] 4.4 Ansicht eines Prozesses mit allen Handlungen, noch ohne Mailformular. Prüfung: Tests zu «Ansicht eines Prozesses», Eingabe bleibt bei Fehlern erhalten, GET auf Handlungen wird abgewiesen
-- [ ] 4.5 README: Abschnitt «Neue Funktionen», «Prozesse bearbeiten» in der Tabelle der Berechtigungen mit dem Hinweis, dass Superuser eine Zuweisung brauchen. Prüfung: Angaben stimmen mit den Spezifikationen überein
-- [ ] 4.6 `e2e/pages/admin_processes_page.py` und `e2e/tests/test_admin_processes.py` (vorher `e2e/conftest.py` lesen): stündliche Aufgabe starten, Prozess zuweisen, Angaben erfassen, entscheiden, Abschluss; Diagrammseite. Screenshots an den Schlüsselmomenten. Prüfung: Test grün, allein und zweimal hintereinander
-- [ ] 4.7 In der Demo Übersicht, Prozess und Diagramm am Bildschirm und in Handybreite durchsehen. Prüfung: Screenshots ohne abgeschnittene oder überlappende Inhalte
+- [x] 4.1 View-Mixin, Template-Tag und Menüpunkt auf Basis von `access.py`. Prüfung: Tests zu «Zugriff nur mit ausdrücklicher Zuweisung» für jede Route, auch POST, mit Superuser mit und ohne Zuweisung, deaktiviertem Mitglied und ohne Anmeldung; der Test erfasst später ergänzte Routen von selbst
+- [x] 4.2 `diagram.py` und Seite «Abläufe». Prüfung: Tests zu «Ablaufdiagramme», Anordnung bei Verzweigung, parallelen und unabhängigen Schritten
+- [x] 4.3 Übersicht mit Filtern. Prüfung: Tests zu «Übersicht» und «Filter der Übersicht»; gleiche Zahl Abfragen bei 2 und 20 Prozessen derselben Art; ein fehlerhafter Prozess verhindert die Seite nicht
+- [x] 4.4 Ansicht eines Prozesses mit allen Handlungen, noch ohne Mailformular. Prüfung: Tests zu «Ansicht eines Prozesses», Eingabe bleibt bei Fehlern erhalten, GET auf Handlungen wird abgewiesen
+- [x] 4.5 README: Abschnitt «Neue Funktionen», «Prozesse bearbeiten» in der Tabelle der Berechtigungen mit dem Hinweis, dass Superuser eine Zuweisung brauchen. Prüfung: Angaben stimmen mit den Spezifikationen überein
+- [x] 4.6 `e2e/pages/admin_processes_page.py` und `e2e/tests/test_admin_processes.py` (vorher `e2e/conftest.py` lesen): stündliche Aufgabe starten, Prozess zuweisen, Angaben erfassen, entscheiden, Abschluss; Diagrammseite. Screenshots an den Schlüsselmomenten. Prüfung: Test grün, allein und zweimal hintereinander
+- [x] 4.7 In der Demo Übersicht, Prozess und Diagramm am Bildschirm und in Handybreite durchsehen. Prüfung: Screenshots ohne abgeschnittene oder überlappende Inhalte
 
 ## 5. Mails
 

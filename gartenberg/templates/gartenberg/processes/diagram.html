@@ -1,0 +1,19 @@
+{# Ablaufdiagramm, erwartet `diagram` (gartenberg.processes.diagram.Diagram); scrollt auf schmalen Bildschirmen im Rahmen #}
+<div class="process-diagram" data-process-type="{{ diagram.key }}" tabindex="0" role="group" aria-label="Ablauf {{ diagram.label }}">
+    <svg xmlns="http://www.w3.org/2000/svg" width="{{ diagram.width }}" height="{{ diagram.height }}" viewBox="0 0 {{ diagram.width }} {{ diagram.height }}">
+        <defs>
+            <marker id="arrow-{{ diagram.key }}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+                <path class="arrow-head" d="M0 0 L10 5 L0 10 z"/>
+            </marker>
+        </defs>
+        {% for arrow in diagram.arrows %}
+            <path class="arrow" data-from="{{ arrow.source }}" data-to="{{ arrow.target }}" d="{{ arrow.path }}" marker-end="url(#arrow-{{ diagram.key }})"/>
+        {% endfor %}
+        {% for box in diagram.boxes %}
+            <g class="step {{ box.status }}" data-step="{{ box.key }}">
+                <rect x="{{ box.x }}" y="{{ box.y }}" width="{{ diagram.box_width }}" height="{{ diagram.box_height }}" rx="6"/>
+                {% for line in box.lines %}<text class="{{ line.kind }}" x="{{ box.x|add:10 }}" y="{{ line.y }}">{{ line.text }}</text>{% endfor %}
+            </g>
+        {% endfor %}
+    </svg>
+</div>

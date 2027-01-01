@@ -1,0 +1,5 @@
+{# Informationen, erwartet `info` (Liste von Info), innerhalb von <dl> #}
+{% for entry in info %}
+    <dt class="col-sm-3">{{ entry.label }}</dt>
+    <dd class="col-sm-9">{% if entry.link %}<a href="{{ entry.link }}">{{ entry.value }}</a>{% else %}{{ entry.value|default:"–" }}{% endif %}</dd>
+{% endfor %}

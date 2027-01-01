@@ -1,0 +1,6 @@
+{% load gartenberg.processes %}
+{% if request.user|can_manage_processes %}
+    <li class="nav-item">
+        <a class="nav-link menu-processes" href="{% url 'process-list' %}">Prozesse</a>
+    </li>
+{% endif %}

@@ -1,0 +1,68 @@
+{# Ein Schritt, erwartet `entry` (gartenberg.processes.presentation.StepEntry) und `process` #}
+{% load crispy_forms_filters %}
+<section class="card process-step mb-3 {{ entry.status }}" id="step-{{ entry.key }}" data-status="{{ entry.status }}">
+    <div class="card-header">
+        <strong>{{ entry.label }}</strong>
+        <span class="badge badge-{% if entry.status == 'done' %}success{% elif entry.status == 'open' %}warning{% else %}secondary{% endif %}">{{ entry.status_label }}</span>
+        {% if entry.state.due %}
+            <span class="step-due">fällig am {{ entry.state.due|date:"d.m.Y" }}{% if entry.state.has_custom_due %} (eigene Frist){% endif %}</span>
+            {% if entry.state.overdue %}<span class="badge badge-danger">überfällig</span>{% endif %}
+        {% endif %}
+    </div>
+    <div class="card-body">
+        {% if entry.condition %}<p class="text-muted">Gilt nur falls: {{ entry.condition }}</p>{% endif %}
+        {% if entry.description %}<p>{{ entry.description|linebreaksbr }}</p>{% endif %}
+        <dl class="row">
+            {% include "gartenberg/processes/info.html" with info=entry.info only %}
+            {% with record=entry.record %}
+                {% if record.completed_at %}
+                    <dt class="col-sm-3">Erledigt</dt>
+                    <dd class="col-sm-9 step-completed">
+                        {{ record.completed_at|date:"d.m.Y H:i" }}, {{ record.get_source_display }}{% if record.completed_by_name %}, {{ record.completed_by_name }}{% endif %}
+                    </dd>
+                {% endif %}
+                {% if entry.outcome %}
+                    <dt class="col-sm-3">Ausgang</dt>
+                    <dd class="col-sm-9">{{ entry.outcome }}</dd>
+                {% endif %}
+                {% if not entry.forms %}{# sonst stehen Angaben und Notiz im Formular #}
+                    {% include "gartenberg/processes/info.html" with info=entry.data only %}
+                    {% if record.note %}
+                        <dt class="col-sm-3">Notiz</dt>
+                        <dd class="col-sm-9">{{ record.note|linebreaksbr }}</dd>
+                    {% endif %}
+                {% endif %}
+            {% endwith %}
+        </dl>
+        {% if entry.links %}
+            <p>{% for label, address in entry.links %}<a class="mr-3" href="{{ address }}">{{ label }}</a>{% endfor %}</p>
+        {% endif %}
+        {% if entry.obstacle %}<div class="alert alert-warning step-obstacle">{{ entry.obstacle }}</div>{% endif %}
+
+        {% if entry.forms %}
+            <form method="post" action="{% url 'process-step-save' process.pk entry.key %}" class="process-input step-input" novalidate>
+                {% csrf_token %}
+                {% for form in entry.forms %}{{ form|crispy }}{% endfor %}
+                {% if entry.can_complete %}<button type="submit" class="btn btn-success" formaction="{% url 'process-step-complete' process.pk entry.key %}">Erledigen</button>{% endif %}
+                <button type="submit" class="btn btn-outline-secondary">Nur speichern</button>
+            </form>
+        {% endif %}
+        {% if entry.can_reopen %}
+            <form method="post" action="{% url 'process-step-reopen' process.pk entry.key %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Wieder öffnen</button>
+            </form>
+        {% endif %}
+        {% if entry.due_form %}
+            <details class="step-due-input mt-3"{% if entry.due_form.errors %} open{% endif %}>
+                <summary>Frist ändern</summary>
+                <form method="post" action="{% url 'process-step-due' process.pk entry.key %}" class="process-input mt-2" novalidate>
+                    {% csrf_token %}
+                    {{ entry.due_form|crispy }}
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">Frist setzen</button>
+                    {% if entry.record.custom_due %}<button type="submit" name="remove" value="1" class="btn btn-sm btn-outline-secondary">Eigene Frist entfernen</button>{% endif %}
+                </form>
+            </details>
+        {% endif %}
+    </div>
+</section>

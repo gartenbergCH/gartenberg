@@ -57,6 +57,8 @@ urlpatterns = [
     path('manage/key-figures/yearly', YearlyKeyFiguresView.as_view(), name='key-figures-yearly'),
     path('manage/key-figures/subscriptions', SubscriptionHistoryView.as_view(), name='key-figures-subscriptions'),
     path('manage/key-figures/shares', ShareHistoryView.as_view(), name='key-figures-shares'),
+    # Begleitete Prozesse, nur mit ausdrücklich zugewiesener Berechtigung
+    path('', include('gartenberg.processes.urls')),
     re_path(r'^', include('juntagrico.urls')),
     re_path(r'^impersonate/', include('impersonate.urls')),
     re_path(r'', include('juntagrico_assignment_request.urls')),

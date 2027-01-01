@@ -7,7 +7,7 @@ import datetime
 import re
 from abc import ABC, abstractmethod
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple
 
@@ -113,6 +113,9 @@ class Step:
     def completable_by_hand(self):
         return self.manual or bool(self.outcomes)
 
+    def outcome_label(self, key):
+        return next((outcome.label for outcome in self.outcomes if outcome.key == key), key)
+
 
 class ProcessDefinition(ABC):
     """Eine Prozessart. Beim Ändern gilt der neue Ablauf sofort auch für laufende Prozesse."""
@@ -125,8 +128,11 @@ class ProcessDefinition(ABC):
         """Alle Anlässe, zu denen es einen Prozess geben soll, auch jene mit bestehendem Prozess."""
 
     @abstractmethod
-    def subject(self, process) -> Any | None:
-        """Worum es geht, etwa das Abo; `None`, wenn es nicht mehr vorhanden ist."""
+    def subjects(self, ids) -> Mapping[int, Any]:
+        """Worum es geht, etwa die Abos, nach `Process.subject_id`; nicht mehr vorhandene fehlen.
+
+        Die Übersicht lädt damit alle auf einmal. Was die Schritte abfragen, deshalb mit `select_related` mitladen.
+        """
 
     def obsolete(self, context) -> str | None:
         """Grund, falls der Anlass weggefallen ist."""
@@ -137,6 +143,13 @@ class ProcessDefinition(ABC):
 
     def step(self, key):
         return next((step for step in self.steps if step.key == key), None)
+
+    def condition_label(self, step):
+        """Wann der Schritt gilt, leer ohne Bedingung."""
+        if step.condition and step.condition.outcome:
+            key, outcome = step.condition.outcome
+            return self.step(key).outcome_label(outcome)
+        return step.condition.label if step.condition else ''
 
     def check(self):
         """Löst bei einem Fehler in der Definition `ValueError` aus."""

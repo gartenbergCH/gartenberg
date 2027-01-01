@@ -10,14 +10,14 @@ from django.urls import reverse
 from juntagrico.entity.member import Member
 
 from gartenberg.processes.definition import Condition, Info, Outcome, ProcessDefinition, Start, Step, no_due, outcome_is
-from gartenberg.processes.forms import StepForm
+from gartenberg.processes.forms import StepForm, date_input
 
 WISH = 'Hofführung gewünscht'
 SENT = 'Unterlagen verschickt'
 
 
 class TourForm(StepForm):
-    date = forms.DateField(label='Datum der Führung', widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'))
+    date = forms.DateField(label='Datum der Führung', widget=date_input())
     children = forms.IntegerField(label='Anzahl Kinder', min_value=0, initial=0)
 
     def clean_date(self):
@@ -68,8 +68,8 @@ class ExampleProcess(ProcessDefinition):
     def candidates(self):
         return [Start(str(member.pk), member.pk, member) for member in Member.objects.filter(notes__contains=WISH)]
 
-    def subject(self, process):
-        return Member.objects.filter(pk=process.subject_id).first()
+    def subjects(self, ids):
+        return Member.objects.in_bulk(ids)
 
     def obsolete(self, context):
         return None if WISH in context.subject.notes else f'«{WISH}» steht nicht mehr in den Notizen.'

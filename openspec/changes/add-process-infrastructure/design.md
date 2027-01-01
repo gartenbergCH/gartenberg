@@ -32,8 +32,9 @@ engine.py       evaluate(), reconcile() und die Handlungen
 automation.py   stündliche und tägliche Aufgabe mit Vorschau
 mails.py        Variablen, Vorbereiten, Versand
 diagram.py      Anordnung für das SVG
+presentation.py was die Seiten zu einem Prozess zeigen
 access.py       Zugriff
-views.py, forms.py
+views.py, forms.py, urls.py
 types/          je Prozessart ein Modul; vorerst nur example.py
 ```
 
@@ -48,7 +49,7 @@ class ProcessDefinition:
     variables: dict[str, Variable]                 # zusätzliche Mailvariablen
 
     def candidates(self) -> Iterable[Start]        # Start(key, subject_id, member, data)
-    def subject(self, process) -> object | None    # Abo, Anteilschein, ...; None: nicht auffindbar
+    def subjects(self, ids) -> Mapping[int, object]  # Abos, Anteilscheine, ... gesammelt; nicht auffindbare fehlen
     def obsolete(self, ctx) -> str | None          # Grund, falls der Anlass weggefallen ist
     def info(self, ctx) -> list[Info]              # Bezeichnung, Wert, optional Link
 
@@ -170,7 +171,7 @@ manage/processes/<id>/steps/<key>/complete|save|reopen|due|mail   nur POST
 
 Basis ist `juntagrico/manage/base.html` mit Bootstrap 4. Ein Menüpunkt «Prozesse», von dem aus «Abläufe» verlinkt ist.
 
-Das Diagramm ist serverseitig erzeugtes SVG: Spalte ist der längste Weg von einem Anfangsschritt, Zeile die Reihenfolge der Definition. Mermaid verworfen: zusätzliche JavaScript-Abhängigkeit, und der Stand liesse sich nur über Umwege darstellen. Der Stand steht als Text im Kästchen, nicht nur als Farbe; auf schmalen Bildschirmen scrollt das Diagramm in seinem Rahmen.
+Das Diagramm ist serverseitig erzeugtes SVG: Spalte ist der längste Weg von einem Anfangsschritt, Zeile die Lage der Voraussetzungen, bei gleicher Lage die Reihenfolge der Definition. Pfeile über mehrere Spalten erhalten dazwischen eine eigene Zeile, damit sie kein Kästchen durchqueren. Mermaid verworfen: zusätzliche JavaScript-Abhängigkeit, und der Stand liesse sich nur über Umwege darstellen. Der Stand steht als Text im Kästchen, nicht nur als Farbe; auf schmalen Bildschirmen scrollt das Diagramm in seinem Rahmen.
 
 ### Beispielprozess
 

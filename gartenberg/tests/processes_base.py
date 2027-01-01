@@ -47,8 +47,8 @@ class Flow(ProcessDefinition):
     def candidates(self):
         return []
 
-    def subject(self, process):
-        return Member.objects.filter(pk=process.subject_id).first()
+    def subjects(self, ids):
+        return Member.objects.in_bulk(ids)
 
     def obsolete(self, context):
         return 'Kündigung zurückgezogen' if 'zurückgezogen' in context.subject.notes else None

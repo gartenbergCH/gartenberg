@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block body_extra_classes %}wide-layout{% endblock %}
+
+{% block page_title %}
+    <h3>{{ page.label }}</h3>
+{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'process-list' %}">Zu den Prozessen</a></p>
+
+    {% if page.problem %}
+        <div class="alert alert-warning" id="process-problem">
+            {{ page.problem }} Die Schritte lassen sich deshalb nicht bearbeiten; zuweisen und abbrechen lässt sich der Prozess trotzdem.
+        </div>
+    {% endif %}
+
+    <dl class="row" id="process-summary">
+        <dt class="col-sm-3">Person</dt>
+        <dd class="col-sm-9">{{ process.member_name }}</dd>
+        <dt class="col-sm-3">Status</dt>
+        <dd class="col-sm-9" id="process-status" data-status="{{ process.status }}">{{ process.get_status_display }}</dd>
+        <dt class="col-sm-3">Beginn</dt>
+        <dd class="col-sm-9">{{ process.started_at|date:"d.m.Y H:i" }}</dd>
+        {% if not running %}
+            <dt class="col-sm-3">Ende</dt>
+            <dd class="col-sm-9">{{ process.ended_at|date:"d.m.Y H:i" }}</dd>
+        {% endif %}
+        {% if process.end_reason %}
+            <dt class="col-sm-3">Grund des Abbruchs</dt>
+            <dd class="col-sm-9" id="process-end-reason">{{ process.end_reason|linebreaksbr }}</dd>
+        {% endif %}
+        <dt class="col-sm-3">Zuständig</dt>
+        <dd class="col-sm-9" id="process-assignee">
+            {% if running %}
+                <form method="post" action="{% url 'process-assign' process.pk %}" class="form-inline" id="assign-form">
+                    {% csrf_token %}
+                    <label class="sr-only" for="{{ assign_form.member.id_for_label }}">Zuständig</label>
+                    {{ assign_form.member }}
+                    <button type="submit" class="btn btn-sm btn-outline-secondary ml-sm-2 mt-1 mt-sm-0">Zuweisen</button>
+                </form>
+            {% else %}
+                {{ assignee.get_name|default:"nicht zugewiesen" }}
+            {% endif %}
+        </dd>
+        {% include "gartenberg/processes/info.html" with info=page.info only %}
+    </dl>
+
+    {% if page.diagram %}
+        {% include "gartenberg/processes/diagram.html" with diagram=page.diagram only %}
+    {% endif %}
+
+    <h4>Schritte</h4>
+    {% for entry in page.steps %}
+        {% include "gartenberg/processes/step.html" %}
+    {% empty %}
+        <p>Es ist kein Schritt festgehalten.</p>
+    {% endfor %}
+
+    {% if running %}
+        <details class="mt-4" id="abort"{% if page.abort_form.errors %} open{% endif %}>
+            <summary>Prozess abbrechen</summary>
+            {# novalidate: Die Meldung kommt wie bei den übrigen Eingaben vom Server #}
+            <form method="post" action="{% url 'process-abort' process.pk %}" class="process-input mt-2" novalidate>
+                {% csrf_token %}
+                {% load crispy_forms_filters %}{{ page.abort_form|crispy }}
+                <button type="submit" class="btn btn-danger">Prozess abbrechen</button>
+            </form>
+        </details>
+    {% else %}
+        <button type="button" class="btn btn-outline-danger mt-4" data-toggle="modal" data-target="#delete-dialog">Prozess löschen</button>
+        <div class="modal fade" id="delete-dialog" tabindex="-1" role="dialog" aria-labelledby="delete-title" aria-hidden="true">
+            <div class="modal-dialog" role="document">
+                <form method="post" action="{% url 'process-delete' process.pk %}" class="modal-content">
+                    {% csrf_token %}
+                    <div class="modal-header"><h5 class="modal-title" id="delete-title">Prozess endgültig löschen?</h5></div>
+                    <div class="modal-body">
+                        Der Prozess wird samt Schritten und Mailvermerken gelöscht. Besteht sein Anlass weiterhin, startet
+                        innert einer Stunde ein neuer Prozess dazu.
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Behalten</button>
+                        <button type="submit" class="btn btn-danger">Endgültig löschen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}

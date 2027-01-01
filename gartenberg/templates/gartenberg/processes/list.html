@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block body_extra_classes %}wide-layout{% endblock %}
+
+{% block page_title %}
+    <h3>Prozesse</h3>
+{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'process-flows' %}" id="process-flows-link">Abläufe ansehen</a></p>
+    <form method="get" id="process-filter" class="form-row align-items-end mb-3">
+        {% for field in form %}
+            <div class="form-group col-sm-6 col-lg-3">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+            </div>
+        {% endfor %}
+        <div class="form-group col-sm-6 col-lg-3">
+            <button type="submit" class="btn btn-success">Filtern</button>
+            {% if form.is_active %}<a class="btn btn-outline-secondary" href="{% url 'process-list' %}">Zurücksetzen</a>{% endif %}
+        </div>
+    </form>
+
+    {% if not running and not ended %}
+        <p id="processes-empty">
+            {% if form.is_active %}
+                Zu dieser Auswahl gibt es keine Prozesse.
+            {% else %}
+                Es gibt noch keine Prozesse. Sie starten von selbst, sobald ein Anlass dafür besteht.
+            {% endif %}
+        </p>
+    {% endif %}
+
+    {% if running %}
+        <h4>Laufend</h4>
+        <div class="table-responsive">
+            <table class="table process-table" id="running-processes">
+                <thead>
+                    <tr>
+                        <th>Person</th>
+                        <th>Prozessart</th>
+                        <th>Offene Schritte</th>
+                        <th>Fortschritt</th>
+                        <th>Zuständig</th>
+                        <th>Beginn</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in running %}
+                        <tr data-process="{{ row.process.pk }}">
+                            <td data-label="Person"><a href="{% url 'process-detail' row.process.pk %}">{{ row.process.member_name }}</a></td>
+                            <td data-label="Prozessart">{{ row.label }}</td>
+                            {% if row.problem %}
+                                <td data-label="Hinweis" colspan="2"><span class="text-danger process-problem">{{ row.problem }}</span></td>
+                            {% else %}
+                                <td data-label="Offene Schritte">
+                                    {% for state in row.open_steps %}
+                                        <div class="open-step{% if state.overdue %} overdue{% endif %}" data-step="{{ state.step.key }}">
+                                            {{ state.step.label }}{% if state.due %},
+                                            <span class="text-nowrap">{{ state.due|date:"d.m.Y" }}</span>{% endif %}
+                                            {% if state.overdue %}<span class="badge badge-danger">überfällig</span>{% endif %}
+                                        </div>
+                                    {% endfor %}
+                                </td>
+                                <td data-label="Fortschritt" class="text-nowrap">{{ row.done }} / {{ row.applicable }}</td>
+                            {% endif %}
+                            <td data-label="Zuständig">{% if row.process.assignee_id in manager_ids %}{{ row.process.assignee.get_name }}{% else %}<em class="text-muted">nicht zugewiesen</em>{% endif %}</td>
+                            <td data-label="Beginn">{{ row.process.started_at|date:"d.m.Y" }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+
+    {% if ended %}
+        <h4>Beendet</h4>
+        <div class="table-responsive">
+            <table class="table process-table" id="ended-processes">
+                <thead>
+                    <tr>
+                        <th>Person</th>
+                        <th>Prozessart</th>
+                        <th>Ausgang</th>
+                        <th>Fortschritt</th>
+                        <th>Zuständig</th>
+                        <th>Beginn</th>
+                        <th>Ende</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for process, label in ended %}
+                        <tr data-process="{{ process.pk }}">
+                            <td data-label="Person"><a href="{% url 'process-detail' process.pk %}">{{ process.member_name }}</a></td>
+                            <td data-label="Prozessart">{{ label }}</td>
+                            <td data-label="Ausgang">{{ process.get_status_display }}</td>
+                            <td data-label="Fortschritt" class="text-nowrap">{{ process.done }} erledigt</td>
+                            <td data-label="Zuständig">{% if process.assignee_id in manager_ids %}{{ process.assignee.get_name }}{% else %}<em class="text-muted">nicht zugewiesen</em>{% endif %}</td>
+                            <td data-label="Beginn">{{ process.started_at|date:"d.m.Y" }}</td>
+                            <td data-label="Ende">{{ process.ended_at|date:"d.m.Y" }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+{% endblock %}

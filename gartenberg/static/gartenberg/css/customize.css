@@ -44,3 +44,101 @@
 .key-figure-history {
     max-width: 24rem;
 }
+
+/* Prozesse: Das Diagramm behält seine Grösse und scrollt auf schmalen Bildschirmen in seinem Rahmen */
+.process-diagram {
+    overflow-x: auto;
+    margin-bottom: 1.5rem;
+}
+
+.process-diagram svg {
+    display: block;
+}
+
+.process-diagram .arrow {
+    fill: none;
+    stroke: #888;
+    stroke-width: 1.5;
+}
+
+.process-diagram .arrow-head {
+    fill: #888;
+}
+
+.process-diagram rect {
+    fill: #fff;
+    stroke: #888;
+}
+
+.process-diagram .done rect {
+    fill: #e3f5e3;
+    stroke: #4a4;
+}
+
+.process-diagram .open rect {
+    fill: #fff3cd;
+    stroke: #c90;
+    stroke-width: 2.5;
+}
+
+.process-diagram .not_applicable rect {
+    fill: #f4f4f4;
+    stroke-dasharray: 5 4;
+}
+
+.process-diagram text {
+    font-size: 12px;
+    fill: #555;
+}
+
+.process-diagram text.label {
+    font-family: "Source Sans Pro Regular", sans-serif;
+    font-size: 15px;
+    fill: #000;
+}
+
+.process-diagram text.status {
+    font-family: "Source Sans Pro Regular", sans-serif;
+    fill: #000;
+}
+
+.process-input {
+    max-width: 36rem;
+}
+
+.process-step.waiting,
+.process-step.not_applicable {
+    opacity: .75;
+}
+
+.process-step summary,
+#abort summary {
+    cursor: pointer;
+}
+
+/* Auf schmalen Bildschirmen steht jeder Prozess der Übersicht als Block, die Spaltentitel vor den Werten */
+@media (max-width: 767px) {
+    .process-table thead {
+        display: none;
+    }
+
+    .process-table tr,
+    .process-table td {
+        display: block;
+    }
+
+    .process-table tr {
+        border-top: 1px solid #dee2e6;
+        padding: .5rem 0;
+    }
+
+    .process-table td {
+        border: 0;
+        padding: .15rem 0;
+    }
+
+    .process-table td::before {
+        content: attr(data-label) ": ";
+        color: #6c757d;
+    }
+}

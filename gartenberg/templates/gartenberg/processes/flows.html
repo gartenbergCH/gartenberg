@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block body_extra_classes %}wide-layout{% endblock %}
+
+{% block page_title %}
+    <h3>Abläufe</h3>
+{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'process-list' %}">Zu den Prozessen</a></p>
+    {% for diagram in diagrams %}
+        <h4>{{ diagram.label }}</h4>
+        {% include "gartenberg/processes/diagram.html" %}
+    {% empty %}
+        <p id="flows-empty">Es gibt noch keine Prozessarten.</p>
+    {% endfor %}
+{% endblock %}
