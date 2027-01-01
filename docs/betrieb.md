@@ -22,6 +22,20 @@ registriert.
 Fehlermails gehen an `CONTACTS['general']`, solange niemand die Berechtigung dafür hat. Ist der Mailserver nicht
 erreichbar, holt das nächste Auslösen sie nach.
 
+## Neue Prozessart einführen
+
+Eine Prozessart ist ein Modul in `gartenberg/processes/types/`, registriert in dessen `__init__.py`. Die stündliche Aufgabe
+startet nach dem Deployment **sofort** zu allen bestehenden Anlässen einen Prozess. Deshalb:
+
+1. Vor dem Deployment mit dem Produktionsstand (`tooling/docker.sh dump-up`) unter «Aufgabenläufe» die Vorschau von «Prozesse
+   abgleichen und starten» ausführen. Unerwartete Starts schliesst `candidates()` aus.
+2. Deployen, samt `migrate`: Erst dieses legt die leeren Mailvorlagen an.
+3. Unter «Mailvorlagen der Prozesse» Betreff, Text und Beilagen erfassen, bis alle «Ausgefüllt» sind. Bis dahin lassen sich
+   Mails im Schritt von Hand schreiben, gehen aber ohne Beilagen hinaus.
+4. Die neuen Prozesse in der Übersicht zuweisen (Filter «Nicht zugewiesen»).
+
+Entfällt eine Mail, bleibt ihre Vorlage als nicht verwendet stehen und lässt sich löschen.
+
 ## Brevo
 
 * **Einrichtung:** «Brevo-Konten» in der Datenverwaltung enthält je Konto die Nummern der Listen, die Schlüssel stehen in den

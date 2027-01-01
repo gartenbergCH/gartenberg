@@ -106,6 +106,10 @@
     max-width: 36rem;
 }
 
+.process-mail {
+    max-width: 48rem;
+}
+
 .process-step.waiting,
 .process-step.not_applicable {
     opacity: .75;

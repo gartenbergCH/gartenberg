@@ -1,4 +1,5 @@
 """Stündliche Aufgabe der Prozesse (openspec: process-automation)."""
+import dataclasses
 import re
 
 from django.core import mail
@@ -9,8 +10,9 @@ from gartenberg.jobs.registry import jobs
 from gartenberg.jobs.runner import run_job
 from gartenberg.models import JobRun, Process, ProcessStep
 from gartenberg.processes import registry, types
-from gartenberg.processes.definition import Start
+from gartenberg.processes.definition import Start, Step
 from gartenberg.processes.engine import abort, build_context, complete_step, delete, save_step
+from gartenberg.processes.mails import variable_values
 from gartenberg.processes.types.example import SENT, WISH, ExampleProcess
 from gartenberg.tests.processes_base import ProcessMixin, at, moment, noted, step
 from gartenberg.tests.test_assignment_amount import make_member
@@ -263,14 +265,14 @@ class ExampleProcessTest(AutomationTestBase):
         user = self.start_example(notes=f'{WISH}, {SENT}', mobile_phone='079 555 01 01')
         with at(3):
             save_step(self.process, 'termin', data={'date': '2026-05-20', 'children': '2'})
-            self.assertStates(termin='open', unterlagen='done', zusage='waiting', fuehrung='waiting', kinder='waiting',
-                              warteliste='waiting', ablegen='waiting')
+            self.assertStates(termin='open', unterlagen='done', bestaetigung='waiting', zusage='waiting',
+                              fuehrung='waiting', kinder='waiting', warteliste='waiting', ablegen='waiting')
             complete_step(self.process, 'termin', user, data={'date': '2026-05-20', 'children': '2'})
             complete_step(self.process, 'zusage', user, outcome='ja')
-            self.assertStates(termin='done', unterlagen='done', zusage='done', fuehrung='open', kinder='open',
-                              warteliste='not_applicable', ablegen='waiting')
+            self.assertStates(termin='done', unterlagen='done', bestaetigung='open', zusage='done', fuehrung='open',
+                              kinder='open', warteliste='not_applicable', ablegen='waiting')
             self.assertEqual(self.states()['fuehrung'].due, moment(20).date())
-            for key in ('fuehrung', 'kinder', 'ablegen'):
+            for key in ('bestaetigung', 'fuehrung', 'kinder', 'ablegen'):
                 complete_step(self.process, key, user)
         self.assertStatus(Process.COMPLETED)
 
@@ -285,6 +287,22 @@ class ExampleProcessTest(AutomationTestBase):
         self.assertIsNone(states['warteliste'].due)
         context = build_context(self.process)
         self.assertIn('Mobilnummer', context.definition.step('fuehrung').obstacle(context))
+
+    def test_verwendet_jede_moeglichkeit(self):
+        for field in dataclasses.fields(Step):
+            if field.default is not dataclasses.MISSING:
+                with self.subTest(field=field.name):
+                    self.assertTrue(any(getattr(step, field.name) != field.default for step in ExampleProcess.steps))
+
+    def test_variablen(self):
+        user = self.start_example()
+        values = variable_values(build_context(self.process), user.member)
+        self.assertIsNone(values['datum der führung'])
+        with at(3):
+            save_step(self.process, 'termin', data={'date': '2026-05-20', 'children': '0'})
+        values = variable_values(build_context(Process.objects.get()), user.member)
+        self.assertEqual(values['datum der führung'], '20. Mai 2026')
+        self.assertEqual(values['webseite'].address, 'https://www.gartenberg.ch')
 
     def test_informationen_und_links(self):
         self.start_example()

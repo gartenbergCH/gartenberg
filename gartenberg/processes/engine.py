@@ -4,6 +4,7 @@ Jede Handlung sperrt den Prozess und urteilt nach dem Stand, der danach gilt. Zw
 nacheinander, und die zweite wird abgewiesen, wenn sie nicht mehr passt.
 """
 import datetime
+import logging
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 
@@ -11,10 +12,14 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from gartenberg.models import Process, ProcessStep
+from gartenberg.models import Process, ProcessMail, ProcessStep
+from gartenberg.processes import mails
 from gartenberg.processes.access import can_manage
 from gartenberg.processes.definition import Context, Step
+from gartenberg.processes.forms import MailForm
 from gartenberg.processes.registry import process_types
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_PERIOD = datetime.timedelta(days=7)
 
@@ -186,6 +191,50 @@ def save_step(process, key, note='', data=None):
         _save_record(locked, step, **fields)
 
 
+def send_mail(process, key, user, data):
+    """Versendet die Mail eines offenen Schritts und erledigt ihn, falls so definiert; `data` sind die Eingaben zu `MailForm`.
+
+    Der Vermerk folgt nach dem Versand statt davor: So bleibt bei einem Fehler der Eintrag im Protokoll der beobachteten
+    Adressen erhalten. Abgeglichen wird vorher, denn ein Fehler danach machte den Vermerk einer versendeten Mail
+    rückgängig; was sie auslöst, holt das nächste Öffnen der Seite nach.
+    """
+    with _locked(process) as locked:
+        _settle(locked)
+        if locked.status != Process.RUNNING:
+            raise ActionRejected('Der Prozess ist inzwischen beendet.')
+        context, step = _open_step(locked, key)
+        if step.mail is None:
+            raise ActionRejected(f'«{step.label}» sieht keine Mail vor.')
+        if problem := step.obstacle and step.obstacle(context) or mails.recipient_problem(locked.member):
+            raise ActionRejected(problem)
+        form = MailForm(data)
+        if not form.is_valid():
+            raise ValidationError(form.errors.as_data())
+        if form.cleaned_data['previous'] != len(context.mails(key)):
+            raise ActionRejected(f'Aus «{step.label}» ging inzwischen bereits eine Mail hinaus.')
+        subject, attachments = form.cleaned_data['subject'], mails.attachments(context, step)
+        sent = _deliver(locked, mails.compose(locked.member, subject, form.cleaned_data['body'], attachments))
+        if sent:
+            now, name = timezone.now(), user.member.get_name()
+            ProcessMail.objects.create(
+                process=locked, step_key=key, sent_at=now, sent_by=user, sent_by_name=name, subject=subject,
+                attachments=[attachment.name for attachment in attachments])
+            _save_record(locked, step, **({
+                'completed_at': now, 'completed_by': user, 'completed_by_name': name, 'source': ProcessStep.MAIL,
+            } if step.mail.completes else {}))
+    if not sent:
+        raise ValidationError('Die Mail liess sich nicht versenden. Der Schritt ist weiterhin offen.')
+
+
+def _deliver(process, message):
+    """Gibt zurück, ob der Mailserver die Mail angenommen hat."""
+    try:
+        return bool(message.send())  # 0, wenn im Debug-Modus die Whitelist die Adresse entfernt
+    except Exception:
+        logger.exception('Mail aus Prozess %s («%s») nicht versendet', process.pk, process.type)
+        return False
+
+
 def reopen_step(process, key):
     """Öffnet einen Schritt wieder, den jemand erledigt hat. Angaben und Notiz bleiben, der Ausgang entfällt."""
     with _running(process) as locked:
@@ -233,12 +282,19 @@ def delete(process):
 
 
 @contextmanager
-def _running(process):
-    """Sperrt den laufenden Prozess für eine Handlung und gleicht ihn danach ab, alles in einer Transaktion."""
+def _locked(process):
+    """Sperrt den laufenden Prozess bis zum Ende der Transaktion."""
     with transaction.atomic():
         locked = Process.objects.select_for_update().get(pk=process.pk)
         if locked.status != Process.RUNNING:
             raise ActionRejected('Der Prozess ist bereits beendet.')
+        yield locked
+
+
+@contextmanager
+def _running(process):
+    """Sperrt den laufenden Prozess für eine Handlung und gleicht ihn danach ab, alles in einer Transaktion."""
+    with _locked(process) as locked:
         yield locked
         if locked.status == Process.RUNNING:
             with suppress(NotAssessable):  # zuweisen lässt er sich trotzdem

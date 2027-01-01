@@ -1,5 +1,5 @@
 """Verzeichnis der Prozessarten. Registriert wird in `gartenberg/processes/types/__init__.py`."""
-from gartenberg.processes.definition import ProcessDefinition
+from gartenberg.processes.definition import ProcessDefinition, StepMail
 
 process_types: dict[str, ProcessDefinition] = {}
 
@@ -10,3 +10,13 @@ def register(definition):
     if definition.key in process_types:
         raise ValueError(f'Die Prozessart «{definition.key}» ist bereits registriert.')
     process_types[definition.key] = definition
+
+
+def process_mails() -> dict[str, tuple[ProcessDefinition, StepMail]]:
+    """Alle vorgesehenen Mails nach dem Schlüssel ihrer Vorlage (`ProcessMailTemplate.key`)."""
+    return {mail_key(definition, step.mail): (definition, step.mail)
+            for definition in process_types.values() for step in definition.steps if step.mail}
+
+
+def mail_key(definition, mail):
+    return f'{definition.key}.{mail.key}'

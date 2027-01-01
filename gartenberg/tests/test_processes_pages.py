@@ -319,7 +319,7 @@ class ActionViewTest(DetailTestBase):
     def test_nur_post(self):
         self.start(step('a'))
         for action, key in (('assign', None), ('abort', None), ('delete', None), ('step-complete', 'a'),
-                            ('step-save', 'a'), ('step-reopen', 'a'), ('step-due', 'a')):
+                            ('step-save', 'a'), ('step-reopen', 'a'), ('step-due', 'a'), ('step-mail', 'a')):
             with self.subTest(action=action):
                 args = [self.process.pk] + ([key] if key else [])
                 self.assertEqual(self.client.get(reverse(f'process-{action}', args=args)).status_code, 405)

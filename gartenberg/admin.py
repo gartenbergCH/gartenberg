@@ -13,6 +13,7 @@ from juntagrico.util import addons
 
 from .jobs.registry import jobs
 from .jobs.runner import start_in_background
+from .processes import mail_admin  # noqa: F401 (registriert die Mailvorlagen)
 from .models import (
     ApiAccessLog, ApiToken, BrevoAccount, BrevoProtectedAddress, EmailAuditLog, JobRun, ShareLoan,
     SubscriptionTypeProductSize, WatchedEmailAddress, WatchedEmailLog,

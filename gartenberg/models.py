@@ -1,6 +1,7 @@
 import datetime
 import secrets
 
+from django.apps import apps as global_apps
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
@@ -394,6 +395,51 @@ class ProcessMail(models.Model):
         return f'{self.process_id}: {self.step_key}'
 
 
+class ProcessMailTemplate(models.Model):
+    """Vorlage einer Mail, die eine Prozessart vorsieht; nach `migrate` automatisch leer angelegt."""
+    key = models.CharField('Schlüssel', max_length=101, unique=True)  # `registry.mail_key`
+    subject = models.CharField('Betreff', max_length=500, blank=True)
+    body = models.TextField('Text', blank=True)
+
+    class Meta:
+        ordering = ['key']
+        default_permissions = ('view', 'change', 'delete')
+        verbose_name = 'Mailvorlage der Prozesse'
+        verbose_name_plural = 'Mailvorlagen der Prozesse'
+
+    def __str__(self):
+        from gartenberg.processes.registry import process_mails
+        definition, mail = process_mails().get(self.key, (None, None))
+        return f'{definition.label}: {mail.label}' if mail else self.key
+
+
+class ProcessMailAttachmentManager(models.Manager):
+    """Lädt den Inhalt erst, wenn er gebraucht wird, damit ihn keine Liste und kein Formular mitlädt."""
+    def get_queryset(self):
+        return super().get_queryset().defer('content')
+
+
+class ProcessMailAttachment(models.Model):
+    """Datei, die mit jeder Mail einer Vorlage mitgeht. In der Datenbank, damit sie im Dump mitgesichert ist."""
+    template = models.ForeignKey(
+        ProcessMailTemplate, on_delete=models.CASCADE, related_name='attachments', verbose_name='Vorlage')
+    name = models.CharField('Dateiname', max_length=255)
+    content_type = models.CharField('Inhaltstyp', max_length=50)
+    size = models.PositiveIntegerField('Grösse in Bytes')
+    content = models.BinaryField('Inhalt')
+
+    objects = ProcessMailAttachmentManager()
+
+    class Meta:
+        ordering = ['id']
+        default_permissions = ()  # es gelten die der Vorlage
+        verbose_name = 'Beilage'
+        verbose_name_plural = 'Beilagen'
+
+    def __str__(self):
+        return self.name
+
+
 class BrevoAccount(models.Model):
     """Einstellungen eines Brevo-Kontos für den Kontaktsync (`gartenberg.brevo`); der Schlüssel kommt aus der Umgebung.
 
@@ -509,3 +555,17 @@ def create_api_token(sender, **kwargs):
     using = kwargs.get('using', 'default')
     if not ApiToken.objects.using(using).exists():
         ApiToken.objects.using(using).create(token=secrets.token_urlsafe(32))
+
+
+@receiver(post_migrate, dispatch_uid='gartenberg_create_process_mail_templates')
+def create_process_mail_templates(sender, apps=global_apps, using='default', **kwargs):
+    """Legt zu jeder Mail der Prozessarten eine leere Vorlage an; vorhandene bleiben unverändert."""
+    from gartenberg.processes.registry import process_mails
+    if sender.name != 'gartenberg':
+        return
+    try:
+        templates = apps.get_model('gartenberg', 'ProcessMailTemplate').objects.using(using)
+    except LookupError:  # Migration auf einen früheren Stand
+        return
+    existing = set(templates.values_list('key', flat=True))
+    templates.bulk_create(templates.model(key=key) for key in process_mails() if key not in existing)

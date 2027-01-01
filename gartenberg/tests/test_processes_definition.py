@@ -6,7 +6,7 @@ from django.apps import apps
 from django.test import SimpleTestCase
 
 from gartenberg.processes import registry
-from gartenberg.processes.definition import Condition, Outcome, StepMail, outcome_is
+from gartenberg.processes.definition import Condition, Outcome, StepMail, Variable, outcome_is
 from gartenberg.processes.forms import StepForm
 from gartenberg.tests.processes_base import Flow, step
 
@@ -58,6 +58,13 @@ class DefinitionTest(SimpleTestCase):
         mail = StepMail('willkommen', 'Willkommen')
         self.assertRejected(
             '«test»', '«b»', '«willkommen» ist doppelt', steps=[step('a', mail=mail), step('b', mail=mail)])
+
+    def test_ungueltige_variable(self):
+        for names, text in ((['a{b'], 'nur Buchstaben'), (['<b>'], 'nur Buchstaben'), (['Datum', 'DATUM'], 'bereits'),
+                            (['vorname'], 'bereits')):
+            with self.subTest(names=names):
+                self.assertRejected('«test»', f'«{names[-1]}»', text, steps=[step('a')],
+                                    variables={name: Variable('', lambda context: '') for name in names})
 
     def test_bedingung_ohne_passenden_entscheid(self):
         for steps, text in (

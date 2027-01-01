@@ -33,6 +33,12 @@
                     {% endif %}
                 {% endif %}
             {% endwith %}
+            {% for mail in entry.sent %}
+                <dt class="col-sm-3">Mail versendet</dt>
+                <dd class="col-sm-9 step-sent">
+                    {{ mail.sent_at|date:"d.m.Y H:i" }}, {{ mail.sent_by_name }}: «{{ mail.subject }}»{% if mail.attachments %}<br>Beilagen: {{ mail.attachments|join:", " }}{% endif %}
+                </dd>
+            {% endfor %}
         </dl>
         {% if entry.links %}
             <p>{% for label, address in entry.links %}<a class="mr-3" href="{{ address }}">{{ label }}</a>{% endfor %}</p>
@@ -47,6 +53,33 @@
                 <button type="submit" class="btn btn-outline-secondary">Nur speichern</button>
             </form>
         {% endif %}
+        {% with mail=entry.mail %}{% if mail %}
+            <div class="step-mail mt-3">
+                <h5>Mail: {{ mail.label }}</h5>
+                {% if mail.problem %}
+                    <div class="alert alert-warning">{{ mail.problem }}</div>
+                {% else %}
+                    {% if mail.template_missing %}
+                        <div class="alert alert-info">Die Vorlage dieser Mail ist noch nicht ausgefüllt. Erfassen lässt sie sich in der Datenverwaltung unter «Mailvorlagen der Prozesse».</div>
+                    {% endif %}
+                    <form method="post" action="{% url 'process-step-mail' process.pk entry.key %}" class="process-mail" novalidate>
+                        {% csrf_token %}
+                        <p class="mail-recipient">An: {{ mail.recipient }}</p>
+                        {{ mail.form|crispy }}
+                        {% if mail.attachments %}
+                            <p class="mb-1">Beilagen:</p>
+                            <ul class="mail-attachments">
+                                {% for attachment in mail.attachments %}
+                                    <li><a href="{% url 'process-attachment' attachment.pk %}">{{ attachment.name }}</a> ({{ attachment.size|filesizeformat }})</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                        <button type="submit" class="btn btn-success">Mail versenden</button>
+                        <small class="text-muted ml-2">{% if mail.completes %}Erledigt den Schritt.{% else %}Der Schritt bleibt danach offen.{% endif %}</small>
+                    </form>
+                {% endif %}
+            </div>
+        {% endif %}{% endwith %}
         {% if entry.can_reopen %}
             <form method="post" action="{% url 'process-step-reopen' process.pk entry.key %}">
                 {% csrf_token %}

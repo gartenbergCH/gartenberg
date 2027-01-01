@@ -51,6 +51,8 @@ Alles in `gartenberg/settings.py`:
 * **Prozesse:** mehrstufige Abläufe zu Mitgliedern, Abos und Anteilscheinen mit Schritten, Fälligkeiten und Zuweisung;
   sie starten stündlich von selbst. Übersicht, Ansicht je Prozess und Ablaufdiagramme. Noch ist keine Prozessart
   definiert, ausser dem Beispielprozess der Demo.
+* **Mails der Prozesse:** direkt aus einem Schritt an das Mitglied, aus «Mailvorlagen der Prozesse» in der Datenverwaltung mit
+  grafischem Editor, Variablen und Beilagen; vor dem Versand anpassbar.
 * **Aufgabenläufe:** stündliche, tägliche, wöchentliche und monatliche Aufgaben mit Protokoll, Fehlermail, Start von Hand und
   Vorschau.
 * **Mail-Protokolle:** versendete Rundmails sowie alle Mails an «Beobachtete E-Mail-Adressen».
@@ -68,6 +70,7 @@ auch bei Superusern.
 | Tellidepot verwalten (`manage_tellidepot`) | Seite «Tellidepot» und tägliche Mail |
 | Kontaktsync ansehen und Meldungen erhalten (`view_contact_sync`) | Seite «Kontaktsync» und Mails dazu |
 | Prozesse bearbeiten (`manage_processes`) | Seiten unter «Prozesse»; macht zuweisbar. Auch Superuser brauchen eine ausdrückliche Zuweisung |
+| Mailvorlagen der Prozesse ansehen, ändern, löschen (`view_`, `change_`, `delete_processmailtemplate`) | Vorlagen samt Beilagen in der Datenverwaltung |
 | Meldung verfrühter Arbeitseinsätze erhalten (`receive_early_assignments`) | nur die Mail; die Seite braucht das Recht, Arbeitseinsätze anzusehen |
 | Meldung von Ersteinschreibungen erhalten (`receive_first_signups`) | tägliche Mail |
 | Meldung nicht gepinnter Einsätze erhalten (`receive_unpinned_jobs`) | tägliche Mail |

@@ -86,6 +86,26 @@ class StepMail(NamedTuple):
     completes: bool = True  # erledigt den Schritt
 
 
+class Link(NamedTuple):
+    """Wert einer Variable, der in der Mail als Link erscheint."""
+    label: str
+    address: str  # vollständig, mit https://
+
+
+class Variable(NamedTuple):
+    """Variable für die Mails einer Prozessart. Ohne Wert (`None` oder leer) lässt sich die Mail so nicht versenden."""
+    description: str  # Erklärung an der Vorlage
+    value: Callable[[Context], str | Link | None]
+
+
+# In jeder Mail verfügbar, die Werte setzt `gartenberg.processes.mails` ein
+COMMON_VARIABLES = {
+    'Vorname': 'Vorname des Mitglieds',
+    'Nachname': 'Nachname des Mitglieds',
+    'Absender': 'Name der Person, welche die Mail versendet',
+}
+
+
 def no_due(context):
     """Für `Step.due`: Der Schritt wird nie fällig."""
     return None
@@ -122,6 +142,7 @@ class ProcessDefinition(ABC):
     key: str
     label: str
     steps: tuple[Step, ...]
+    variables: Mapping[str, Variable] = {}  # zusätzliche Variablen für die Mails, nach Name
 
     @abstractmethod
     def candidates(self) -> Iterable[Start]:
@@ -163,6 +184,7 @@ class ProcessDefinition(ABC):
             preceding[step.key] = self._check_prerequisites(step, preceding, where)
             self._check_completion(step, where)
         self._check_mails()
+        self._check_variables()
 
     def _check_prerequisites(self, step, preceding, where):
         """Gibt alle direkten und indirekten Voraussetzungen zurück."""
@@ -203,6 +225,16 @@ class ProcessDefinition(ABC):
             if step.mail.key in keys:
                 raise ValueError(f'{where}: Die Mail «{step.mail.key}» ist doppelt definiert.')
             keys.add(step.mail.key)
+
+    def _check_variables(self):
+        names = {name.casefold() for name in COMMON_VARIABLES}
+        for name in self.variables:
+            where = f'Prozessart «{self.key}», Variable «{name}»'
+            if not re.fullmatch(r'\w+([ -]\w+)*', name):
+                raise ValueError(f'{where}: Der Name darf nur Buchstaben, Ziffern, einzelne Leerzeichen, _ und - enthalten.')
+            if name.casefold() in names:
+                raise ValueError(f'{where}: Den Namen gibt es bereits; Gross- und Kleinschreibung spielt keine Rolle.')
+            names.add(name.casefold())
 
 
 def _check_key(key, where):

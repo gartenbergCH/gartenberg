@@ -7,9 +7,13 @@ import datetime
 
 from django import forms
 from django.urls import reverse
+from django.utils.formats import date_format
+from juntagrico.config import Config
 from juntagrico.entity.member import Member
 
-from gartenberg.processes.definition import Condition, Info, Outcome, ProcessDefinition, Start, Step, no_due, outcome_is
+from gartenberg.processes.definition import (
+    Condition, Info, Link, Outcome, ProcessDefinition, Start, Step, StepMail, Variable, no_due, outcome_is,
+)
 from gartenberg.processes.forms import StepForm, date_input
 
 WISH = 'Hofführung gewünscht'
@@ -30,6 +34,15 @@ class TourForm(StepForm):
 def _tour_date(context):
     date = context.data('termin').get('date')
     return datetime.date.fromisoformat(date) if date else None
+
+
+def _formatted_tour_date(context):
+    date = _tour_date(context)
+    return date and date_format(date, 'j. F Y')
+
+
+def _website(context):
+    return Link(Config.organisation_website('name'), Config.organisation_website('url'))
 
 
 def _children_take_part(context):
@@ -54,6 +67,8 @@ class ExampleProcess(ProcessDefinition):
              detect=lambda context: SENT in context.subject.notes, manual=False,
              outcomes=(Outcome('nicht_noetig', 'Nicht nötig', note_required=True),),
              links=lambda context: [('Notizen bearbeiten', _member_link(context))]),
+        Step('bestaetigung', 'Termin bestätigen', 'Dem Mitglied den Termin schriftlich bestätigen.', after=('termin',),
+             mail=StepMail('bestaetigung', 'Bestätigung des Termins')),
         Step('zusage', 'Teilnahme klären', 'Nimmt das Mitglied an der Führung teil?', after=('termin',),
              outcomes=(Outcome('ja', 'Nimmt teil'), Outcome('nein', 'Nimmt nicht teil', note_required=True))),
         Step('fuehrung', 'Führung durchführen', 'Die Mobilnummer braucht es für Rückfragen unterwegs.',
@@ -62,8 +77,12 @@ class ExampleProcess(ProcessDefinition):
              condition=Condition('Mit Kindern', _children_take_part), due=_tour_date),
         Step('warteliste', 'Auf die Warteliste setzen', after=('zusage',), condition=outcome_is('zusage', 'nein'),
              due=no_due),
-        Step('ablegen', 'Ablegen', after=('unterlagen', 'fuehrung', 'kinder', 'warteliste')),
+        Step('ablegen', 'Ablegen', after=('unterlagen', 'bestaetigung', 'fuehrung', 'kinder', 'warteliste')),
     )
+    variables = {
+        'Datum der Führung': Variable('Vereinbarter Termin, etwa «3. Mai 2027»', _formatted_tour_date),
+        'Webseite': Variable('Link auf die Webseite', _website),
+    }
 
     def candidates(self):
         return [Start(str(member.pk), member.pk, member) for member in Member.objects.filter(notes__contains=WISH)]

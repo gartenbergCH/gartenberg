@@ -101,3 +101,71 @@ class ProcessPage:
         expect(dialog).to_have_css("opacity", "1")
         with navigation(self.page, url=f"**{AdminProcessesPage.PATH}"):
             dialog.get_by_role("button", name="Endgültig löschen").click()
+
+    def mail_form(self, key: str):
+        return self.step(key).locator(".process-mail")
+
+    def mail_editor(self, key: str) -> "MailEditor":
+        return MailEditor(self.page, f"mail-{key}-body")
+
+    def send_mail(self, key: str):
+        with navigation(self.page):
+            self.mail_form(key).get_by_role("button", name="Mail versenden").click()
+
+
+class MailEditor:
+    """Grafischer Editor (TinyMCE) für den Text einer Mail; `field_id` ist die Id des Eingabefelds dahinter."""
+
+    def __init__(self, page: Page, field_id: str):
+        # Vorher Geschriebenes ginge beim Einrichten des Editors verloren
+        page.wait_for_function("id => window.tinymce?.get(id)?.initialized", arg=field_id)
+        self.page = page
+        self.content = page.frame_locator(f"#{field_id}_ifr").locator("body")
+
+    def clear(self):
+        self.content.click()
+        self.page.keyboard.press("Control+a")
+        self.page.keyboard.press("Delete")
+
+    def write(self, text: str, bold: bool = False):
+        """Schreibt an der Stelle des Cursors weiter, `\n` beginnt einen Absatz."""
+        if bold:
+            self.page.keyboard.press("Control+b")
+        self.page.keyboard.type(text)
+        if bold:
+            self.page.keyboard.press("Control+b")
+
+    def append(self, text: str):
+        self.content.click()
+        self.page.keyboard.press("Control+End")
+        self.write(text)
+
+
+class AdminMailTemplatePage:
+    """Mailvorlagen der Prozesse in der Datenverwaltung."""
+
+    PATH = "/admin/gartenberg/processmailtemplate/"
+
+    def __init__(self, page: Page):
+        self.page = page
+
+    def open(self, label: str):
+        goto(self.page, self.PATH)
+        with navigation(self.page):
+            self.page.get_by_role("link", name=label).click()
+
+    def editor(self) -> MailEditor:
+        return MailEditor(self.page, "id_body")
+
+    def replace_attachments(self, name: str, content: bytes):
+        """Entfernt die bisherigen Beilagen und lädt eine neue hoch."""
+        for checkbox in self.page.locator("#attachments-group input[type='checkbox'][name$='-DELETE']").all():
+            checkbox.check()
+        self.page.locator("#attachments-group input[type='file']:visible").set_input_files(
+            {"name": name, "mimeType": "application/pdf", "buffer": content})
+
+    def save(self):
+        """Speichert und bleibt auf der Vorlage."""
+        with navigation(self.page):
+            self.page.locator("input[name='_continue']").click()
+        expect(self.page.locator(".messagelist .success")).to_be_visible()

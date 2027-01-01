@@ -36,12 +36,12 @@ Die Tests zu den Prozessen liegen in `gartenberg/tests/test_processes_*.py` und 
 
 ## 5. Mails
 
-- [ ] 5.1 Variablen in `mails.py`: Ersetzen, Maskieren, Links, nicht ersetzte finden. Prüfung: Tests zu «Variablen», «Wert mit Sonderzeichen», Zeilenumbruch im Betreff
-- [ ] 5.2 Modell `ProcessMailTemplate` mit Migration, Editor-Profil `gartenberg.process_mail` in `settings.py`, Admin für die Vorlagen mit Liste der Variablen, Anlegen über `post_migrate`. Prüfung: Tests zu «Vorlagen in der Datenverwaltung», «Grafischer Editor» (Skript entfernt) und abgewiesener unbekannter Variable; zweites `migrate` ändert keine Vorlage
-- [ ] 5.3 Beilagen: Modell `ProcessMailAttachment` mit Migration, Prüfung beim Hochladen, Inline an der Vorlage, Route zum Herunterladen. Prüfung: Tests zu «Beilagen einer Vorlage», «Zulässige Beilagen» und «Ohne Zugriff», Umlaute im Dateinamen, nur Leserecht; die Liste der Vorlagen lädt keine Inhalte
-- [ ] 5.4 Mailformular in der Ansicht des Prozesses und Versand mit HTML- und Textfassung und Beilagen. Prüfung: Tests zu «Mail vorbereiten», «Beilagen beim Versand», «Keine unvollständigen Mails», «Versand», «Wirkung auf den Schritt» und «Kein falscher oder doppelter Versand»; eine beobachtete Adresse erscheint im Protokoll
-- [ ] 5.5 Mailschritt im Beispielprozess, E2E-Test erweitern: Vorlage im Editor mit Beilage erfassen, Mail anpassen und versenden. Prüfung: Test, dass der Beispielprozess jede Möglichkeit von `Step` verwendet; E2E-Test grün, Mail in MailHog formatiert und mit Anhang
-- [ ] 5.6 README um die Mailvorlagen und `docs/betrieb.md` um das Einführen einer neuen Prozessart (Vorlagen und Beilagen erfassen, Vorschau, zuweisen) ergänzen. Prüfung: Schritte am Beispielprozess durchgespielt
+- [x] 5.1 Variablen in `mails.py`: Ersetzen, Maskieren, Links, nicht ersetzte finden. Prüfung: Tests zu «Variablen», «Wert mit Sonderzeichen», Zeilenumbruch im Betreff
+- [x] 5.2 Modell `ProcessMailTemplate` mit Migration, Editor-Profil `gartenberg.process_mail` in `settings.py`, Admin für die Vorlagen mit Liste der Variablen, Anlegen über `post_migrate`. Prüfung: Tests zu «Vorlagen in der Datenverwaltung», «Grafischer Editor» (Skript entfernt) und abgewiesener unbekannter Variable; zweites `migrate` ändert keine Vorlage
+- [x] 5.3 Beilagen: Modell `ProcessMailAttachment` mit Migration, Prüfung beim Hochladen, Inline an der Vorlage, Route zum Herunterladen. Prüfung: Tests zu «Beilagen einer Vorlage», «Zulässige Beilagen» und «Ohne Zugriff», Umlaute im Dateinamen, nur Leserecht; die Liste der Vorlagen lädt keine Inhalte
+- [x] 5.4 Mailformular in der Ansicht des Prozesses und Versand mit HTML- und Textfassung und Beilagen. Prüfung: Tests zu «Mail vorbereiten», «Beilagen beim Versand», «Keine unvollständigen Mails», «Versand», «Wirkung auf den Schritt» und «Kein falscher oder doppelter Versand»; eine beobachtete Adresse erscheint im Protokoll
+- [x] 5.5 Mailschritt im Beispielprozess, E2E-Test erweitern: Vorlage im Editor mit Beilage erfassen, Mail anpassen und versenden. Prüfung: Test, dass der Beispielprozess jede Möglichkeit von `Step` verwendet; E2E-Test grün, Mail in MailHog formatiert und mit Anhang
+- [x] 5.6 README um die Mailvorlagen und `docs/betrieb.md` um das Einführen einer neuen Prozessart (Vorlagen und Beilagen erfassen, Vorschau, zuweisen) ergänzen. Prüfung: Schritte am Beispielprozess durchgespielt
 
 ## 6. Meldungen und Gesamtprüfung
 

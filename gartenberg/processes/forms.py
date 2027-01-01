@@ -3,9 +3,11 @@ from django import forms
 from django.forms.utils import pretty_name
 from django.utils import formats
 from django.utils.dateparse import parse_date
+from djrichtextfield.widgets import RichTextWidget
 
 from gartenberg.processes.access import unassigned
 from gartenberg.processes.definition import Info
+from gartenberg.processes.mails import is_blank, syntax_error, variables_in
 from gartenberg.processes.registry import process_types
 
 
@@ -64,6 +66,48 @@ class RecordForm(forms.Form):
         for name in self.fields:
             if errors and name in errors.error_dict and not self.has_error(name):
                 self.add_error(name, errors.error_dict[name])
+
+
+class MailContentForm(forms.Form):
+    """Betreff und Text, an der Vorlage und am Schritt im selben Editor. Nicht vorgesehenes HTML entfernt das Widget."""
+    subject = forms.CharField(label='Betreff', max_length=500, required=False)
+    body = forms.CharField(
+        label='Text', required=False, widget=RichTextWidget(field_settings='gartenberg.process_mail'))
+
+    def clean_subject(self):
+        return self._checked(' '.join(self.cleaned_data['subject'].split()))  # Kopfzeilen vertragen keinen Umbruch
+
+    def clean_body(self):
+        body = self.cleaned_data['body']
+        return '' if is_blank(body) else self._checked(body)
+
+    def _checked(self, text):
+        if error := syntax_error(text):
+            raise forms.ValidationError(error)
+        return text
+
+
+class MailForm(MailContentForm):
+    """Mail aus einem Schritt; versendet wird sie nur vollständig."""
+    # Anzahl der Mails, die beim Öffnen der Seite schon aus dem Schritt versendet waren
+    previous = forms.IntegerField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, error=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if error:
+            self.add_error(None, error)
+
+    def _checked(self, text):
+        text = super()._checked(text)
+        if names := variables_in(text):
+            raise forms.ValidationError(
+                f'Ohne Wert: {", ".join(names)}. Bitte die Variable von Hand ersetzen oder entfernen.')
+        return text
+
+    def clean(self):
+        for name, error in (('subject', 'Bitte einen Betreff eingeben.'), ('body', 'Bitte einen Text eingeben.')):
+            if self.cleaned_data.get(name) == '':
+                self.add_error(name, error)
 
 
 class DueForm(forms.Form):

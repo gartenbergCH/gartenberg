@@ -1,13 +1,15 @@
 """Seiten der Prozesse: Übersicht, Abläufe, ein einzelner Prozess und die Handlungen daran (openspec: processes)."""
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.contrib.auth.mixins import AccessMixin
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
-from django.shortcuts import redirect, render
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import content_disposition_header
 from django.views import View
 from django.views.generic import TemplateView
 
-from gartenberg.models import Process
+from gartenberg.models import Process, ProcessMailAttachment, ProcessMailTemplate
 from gartenberg.processes import engine
 from gartenberg.processes.access import can_manage, managers
 from gartenberg.processes.diagram import build_diagram
@@ -19,9 +21,12 @@ from gartenberg.processes.registry import process_types
 class ProcessAccessMixin(AccessMixin):
     """Für alle Seiten der Prozesse: ohne Anmeldung zur Anmeldeseite, ohne Zuweisung der Berechtigung 403."""
     def dispatch(self, request, *args, **kwargs):
-        if not can_manage(request.user):
+        if not self.has_access():
             return self.handle_no_permission()
         return super().dispatch(request, *args, **kwargs)
+
+    def has_access(self):
+        return can_manage(self.request.user)
 
 
 def _sorted_managers():
@@ -51,6 +56,19 @@ class ProcessFlowsView(ProcessAccessMixin, TemplateView):
             diagrams=[build_diagram(definition) for definition in process_types.values()], **kwargs)
 
 
+class AttachmentView(ProcessAccessMixin, View):
+    """Beilage einer Mailvorlage herunterladen, auch für jene, die nur die Vorlagen ansehen dürfen."""
+    def has_access(self):
+        templates = admin.site.get_model_admin(ProcessMailTemplate)
+        return super().has_access() or (
+            admin.site.has_permission(self.request) and templates.has_view_permission(self.request))
+
+    def get(self, request, pk):
+        attachment = get_object_or_404(ProcessMailAttachment, pk=pk)
+        return HttpResponse(bytes(attachment.content), content_type=attachment.content_type, headers={
+            'Content-Disposition': content_disposition_header(True, attachment.name)})
+
+
 class ProcessView(ProcessAccessMixin, View):
     """Basis für Ansicht und Handlungen; ein gelöschter Prozess führt zur Übersicht."""
     def dispatch(self, request, *args, **kwargs):
@@ -61,7 +79,7 @@ class ProcessView(ProcessAccessMixin, View):
             return redirect('process-list')
 
     def render_page(self, process, rejected=None):
-        page = process_page(process, rejected)
+        page = process_page(process, self.request.user.member, rejected)
         members = _sorted_managers()
         return render(self.request, 'gartenberg/processes/detail.html', {
             'page': page, 'process': process, 'running': process.status == Process.RUNNING,
@@ -137,11 +155,13 @@ class DeleteView(ProcessActionView):
 
 class StepInputView(ProcessActionView):
     """Basis für die Handlungen mit Angaben zum Schritt."""
+    form = 'record'  # Formular auf der Seite, siehe `Rejected`
+
     def perform(self, process, data, key):
         try:
             self.record(process, data, key)
         except ValidationError as errors:
-            raise InvalidInput(Rejected('record', data, key, errors)) from errors
+            raise InvalidInput(Rejected(self.form, data, key, errors)) from errors
 
     def record(self, process, data, key):
         raise NotImplementedError
@@ -160,6 +180,14 @@ class SaveStepView(StepInputView):
 
     def record(self, process, data, key):
         engine.save_step(process, key, note=data.get('note', ''), data=data)
+
+
+class SendMailView(StepInputView):
+    message = 'Die Mail ist versendet.'
+    form = 'mail'
+
+    def record(self, process, data, key):
+        engine.send_mail(process, key, self.request.user, data)
 
 
 class ReopenStepView(ProcessActionView):

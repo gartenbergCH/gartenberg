@@ -51,6 +51,7 @@
     {% endif %}
 
     <h4>Schritte</h4>
+    {{ page.media }}
     {% for entry in page.steps %}
         {% include "gartenberg/processes/step.html" %}
     {% empty %}

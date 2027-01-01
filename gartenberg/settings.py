@@ -6,7 +6,7 @@ import os
 from datetime import timedelta
 
 from juntagrico import defaults
-from juntagrico.defaults import richtextfield_config
+from juntagrico.defaults import richtextfield_config, sanitize_html
 
 from gartenberg.depot_lists import DEPOT_LISTS  # noqa: F401 (von juntagrico aus den Settings gelesen)
 
@@ -230,7 +230,12 @@ CRISPY_TEMPLATE_PACK = 'bootstrap4'
      Rich-Text-Editor (djrichtextfield, ab 2.0)
      Lädt das lokale TinyMCE für die Mail-/Admin-Textfelder.
 """
-DJRICHTEXTFIELD_CONFIG = richtextfield_config(LANGUAGE_CODE)
+DJRICHTEXTFIELD_CONFIG = richtextfield_config(LANGUAGE_CODE, **{
+    # Mails der Prozesse und ihre Vorlagen. Links bleiben, wie sie eingegeben sind: In einer Mail wären relative defekt
+    'gartenberg.process_mail': {'height': 350, 'relative_urls': False, 'remove_script_host': False},
+})
+# Lässt genau das durch, was die Werkzeugleiste bietet
+DJRICHTEXTFIELD_CONFIG['sanitizer_profiles']['gartenberg.process_mail'] = sanitize_html
 
 """
      juntagrico Settings

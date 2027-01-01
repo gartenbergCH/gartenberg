@@ -31,8 +31,10 @@ class RouteAccessTest(ProcessMixin, TestCase):
                 with self.subTest(address=address, method=method):
                     yield address, getattr(self.client, method)(address)
 
-    def assertDenied(self):
-        for _, response in self.responses():
+    def assertDenied(self, *allowed):
+        for address, response in self.responses():
+            if address in allowed:
+                continue
             self.assertEqual(response.status_code, 403)
             self.assertNotContains(response, 'Mia', status_code=403)
         self.assertNotContains(self.client.get('/'), MENU)
@@ -57,7 +59,10 @@ class RouteAccessTest(ProcessMixin, TestCase):
 
     def test_superuser_ohne_zuweisung(self):
         self.client.force_login(self.superuser())
-        self.assertDenied()
+        # Beilagen gehören zu den Vorlagen, die Superuser in der Datenverwaltung sehen
+        attachment = reverse('process-attachment', args=[self.process.pk])
+        self.assertDenied(attachment)
+        self.assertEqual(self.client.get(attachment).status_code, 404)
 
     def test_superuser_mit_zuweisung(self):
         user = self.superuser()

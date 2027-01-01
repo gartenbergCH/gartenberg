@@ -9,14 +9,16 @@ from itertools import groupby
 from typing import Any
 
 from django.core.exceptions import ValidationError
+from django.forms import Media
 
-from gartenberg.models import Process, ProcessStep
+from gartenberg.models import Process, ProcessMail, ProcessMailAttachment, ProcessStep
+from gartenberg.processes import mails
 from gartenberg.processes.definition import Info
 from gartenberg.processes.diagram import STATUS_LABELS, Diagram, build_diagram
 from gartenberg.processes.engine import (
     DONE, NOT_APPLICABLE, OPEN, NotAssessable, StepState, build_context, evaluate, reconcile,
 )
-from gartenberg.processes.forms import AbortForm, DueForm, RecordForm, StepForm
+from gartenberg.processes.forms import AbortForm, DueForm, MailForm, RecordForm, StepForm
 from gartenberg.processes.registry import process_types
 
 logger = logging.getLogger(__name__)
@@ -101,10 +103,22 @@ def _running_row(process, subjects):
 @dataclass(frozen=True)
 class Rejected:
     """Abgewiesene Eingabe, damit die Seite sie mit den Fehlern wieder zeigt."""
-    form: str  # record, due oder abort
+    form: str  # record, mail, due oder abort
     data: Any
     step_key: str = ''
     errors: ValidationError | None = None
+
+
+@dataclass
+class MailEntry:
+    """Mail, die sich aus einem offenen Schritt versenden lässt."""
+    label: str
+    recipient: str
+    completes: bool
+    form: MailForm
+    attachments: list[ProcessMailAttachment]
+    template_missing: bool
+    problem: str
 
 
 @dataclass
@@ -116,6 +130,7 @@ class StepEntry:
     record: ProcessStep | None = None
     outcome: str = ''
     data: list[Info] = field(default_factory=list)
+    sent: list[ProcessMail] = field(default_factory=list)
     # Ab hier nur in laufenden Prozessen
     state: StepState | None = None
     description: str = ''
@@ -126,6 +141,7 @@ class StepEntry:
     can_reopen: bool = False
     forms: list = field(default_factory=list)  # Eingaben zum Schritt, falls es welche gibt
     can_complete: bool = False
+    mail: MailEntry | None = None
     due_form: DueForm | None = None
 
 
@@ -139,9 +155,14 @@ class ProcessPage:
     problem: str = ''
     abort_form: AbortForm | None = None
 
+    @property
+    def media(self):
+        """Skripte des Editors, nur wenn er auf der Seite vorkommt."""
+        return sum((entry.mail.form.media for entry in self.steps if entry.mail), Media())
 
-def process_page(process, rejected=None):
-    """Gleicht den Prozess ab und stellt zusammen, was seine Seite zeigt."""
+
+def process_page(process, member, rejected=None):
+    """Gleicht den Prozess ab und stellt zusammen, was seine Seite dem angemeldeten Mitglied zeigt."""
     abort_form = AbortForm(rejected.data if rejected and rejected.form == 'abort' else None)
     problem = ''
     if process.status == Process.RUNNING:
@@ -151,11 +172,11 @@ def process_page(process, rejected=None):
                 return ProcessPage(
                     process, type_label(process), info=context.definition.info(context),
                     diagram=build_diagram(context.definition, states), abort_form=abort_form,
-                    steps=[_step_entry(state, context, rejected) for state in states.values()] + _removed(context))
+                    steps=[_step_entry(state, context, member, rejected) for state in states.values()] + _removed(context))
         except Exception as error:
             problem = _problem(process, error)
     records = [_record_entry(process, record) for record in process.steps.all()
-               if record.completed_at or record.note or record.data]
+               if record.completed_at or record.note or record.data or _sent(process, record.key)]
     return ProcessPage(process, type_label(process), records, info=_info(process), problem=problem, abort_form=abort_form)
 
 
@@ -177,6 +198,10 @@ def _removed(context):
             if record.completed_at and context.definition.step(record.key) is None]
 
 
+def _sent(process, step_key):
+    return [mail for mail in process.mails.all() if mail.step_key == step_key]
+
+
 def _record_entry(process, record):
     """Schritt so, wie er festgehalten ist."""
     definition = process_types.get(process.type)
@@ -185,14 +210,15 @@ def _record_entry(process, record):
         record.key, record.label, DONE if record.completed_at else '',
         STATUS_LABELS[DONE] if record.completed_at else 'nicht erledigt', record=record,
         outcome=step.outcome_label(record.outcome) if step else record.outcome,
-        data=(step and step.form or StepForm).describe(record.data))
+        data=(step and step.form or StepForm).describe(record.data), sent=_sent(process, record.key))
 
 
-def _step_entry(state, context, rejected):
+def _step_entry(state, context, member, rejected):
     step, record = state.step, state.record
     entry = StepEntry(
         step.key, step.label, state.status, STATUS_LABELS[state.status], record=record, state=state,
         description=step.description, condition=context.definition.condition_label(step),
+        sent=context.mails(step.key),
         info=step.info(context) if step.info else [], links=step.links(context) if step.links else [])
     if record:
         entry.outcome = step.outcome_label(record.outcome)
@@ -211,7 +237,22 @@ def _step_entry(state, context, rejected):
         entry.can_complete = step.completable_by_hand and not entry.obstacle
         if step.completable_by_hand or step.form:
             entry.forms = _input_forms(step, context, rejected if rejected and rejected.form == 'record' else None)
+        if step.mail and not entry.obstacle:
+            entry.mail = _mail_entry(step, context, member, rejected if rejected and rejected.form == 'mail' else None)
     return entry
+
+
+def _mail_entry(step, context, member, rejected):
+    recipient = context.process.member
+    subject, body = mails.prepare(context, step, member)
+    # Fehler an den Feldern findet das Formular selbst, übrig bleibt der gescheiterte Versand
+    error = rejected and not hasattr(rejected.errors, 'error_dict') and rejected.errors or None
+    form = MailForm(
+        rejected.data if rejected else None, auto_id=f'mail-{step.key}-%s', error=error,
+        initial={'subject': subject, 'body': body, 'previous': len(context.mails(step.key))})
+    return MailEntry(
+        step.mail.label, f'{recipient.get_name()} <{recipient.email}>', step.mail.completes, form,
+        mails.attachments(context, step), template_missing=not (subject and body), problem=mails.recipient_problem(recipient))
 
 
 def _input_forms(step, context, rejected):

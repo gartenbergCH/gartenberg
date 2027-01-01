@@ -1,4 +1,6 @@
 import base64
+import email
+import email.policy
 import os
 import quopri
 import re
@@ -91,6 +93,19 @@ def wait_for_email(recipient: str, timeout: int = 60) -> str:
                 content = msg.get("Content") or {}
                 return content.get("Body", "")
         time.sleep(2)
+    raise TimeoutError(f"No email for {recipient} found within {timeout}s")
+
+
+def wait_for_message(recipient: str, timeout: int = 60) -> email.message.EmailMessage:
+    """Die ganze Mail statt nur ihres Texts, etwa um Formatierung und Anhänge zu prüfen."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        resp = requests.get(f"{MAILHOG_URL}/api/v2/messages", timeout=5)
+        resp.raise_for_status()
+        for msg in resp.json().get("items", []):
+            if any(recipient.lower() in to.lower() for to in msg["Raw"]["To"]):
+                return email.message_from_string(msg["Raw"]["Data"], policy=email.policy.default)
+        time.sleep(0.5)
     raise TimeoutError(f"No email for {recipient} found within {timeout}s")
 
 
