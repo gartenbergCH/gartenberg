@@ -1,0 +1,29 @@
+{% extends "juntagrico/mails/admin/base.txt" %}
+
+{% block message %}{% if pending %}
+Anstehende Rechnungen
+
+Für diese Mitglieder ist noch eine Rechnung zu erstellen:
+{% for year, members in pending %}- Geschäftsjahr {{ year }}: {{ members|length }} {{ members|length|pluralize:"Mitglied,Mitglieder" }}
+{% endfor %}
+Geschäftsjahr wählen und Rechnungen erstellen:
+{{ server_url }}{% url 'jb:pending-bills-list' %}
+{% endif %}{% if unpublished %}
+Unveröffentlichte Rechnungen
+
+{{ unpublished|length }} {{ unpublished|length|pluralize:"Rechnung ist,Rechnungen sind" }} erstellt, für die Mitglieder aber noch nicht sichtbar. Veröffentlichen:
+{{ server_url }}{% url 'jb:unpublished-bills-list' %}
+{% endif %}{% if unannounced %}
+Noch nicht per Mail angekündigte Rechnungen
+
+{{ unannounced|length }} {{ unannounced|length|pluralize:"Rechnung ist,Rechnungen sind" }} veröffentlicht, aber noch nicht per Mail angekündigt. Mails senden:
+{{ server_url }}{% url 'jb:bills-notify' %}
+{% endif %}{% if unpaid %}
+Unbezahlte Rechnungen
+
+{% if unpaid|length == 1 %}Diese Rechnung ist{% else %}Diese {{ unpaid|length }} Rechnungen sind{% endif %} seit mindestens {{ days }} Tagen unbezahlt, offen sind insgesamt CHF {{ total_open|floatformat:"2u" }}:
+{% for bill in unpaid %}
+- Nr. {{ bill.pk }}, {{ bill.member.get_name }}, {{ bill.bill_date|date:"d.m.Y" }}, Geschäftsjahr {{ bill.business_year }}
+  Betrag CHF {{ bill.amount|floatformat:"2u" }}, offen CHF {{ bill.amount_open|floatformat:"2u" }}
+  {{ server_url }}{% url 'admin:juntagrico_billing_bill_change' bill.pk %}
+{% endfor %}{% endif %}{% endblock %}

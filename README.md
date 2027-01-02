@@ -47,8 +47,8 @@ Alles in `gartenberg/settings.py`:
 * **Tellidepot:** Abgleich des WhatsApp-Chats mit den Mitgliedern des Depots; tägliche Mail bei offenen Mutationen.
 * **Kontaktsync:** täglicher Abgleich der Brevo-Verteilerlisten, Anzeige und Meldung blockierter Kontakte.
 * **Meldungen:** tägliche Mails zu Ersteinschreibungen, nicht gepinnten Einsätzen und inkonsistenten Abos, wöchentliche zu
-  unbezahlten Anteilscheinen und Rechnungen sowie zum fehlenden laufenden Geschäftsjahr, monatliche zur Besetzung der
-  Ernteverteilung. Ohne Anlass keine Mail.
+  unbezahlten Anteilscheinen, zu offenen Punkten bei Rechnungen (anstehend, unveröffentlicht, nicht angekündigt, unbezahlt)
+  und zum fehlenden laufenden Geschäftsjahr, monatliche zur Besetzung der Ernteverteilung. Ohne Anlass keine Mail.
 * **Prozesse:** mehrstufige Abläufe zu Mitgliedern, Abos und Anteilscheinen mit Schritten, Fälligkeiten und Zuweisung;
   sie starten stündlich von selbst. Übersicht, Ansicht je Prozess und Ablaufdiagramme. Tägliche Mail zu neuen, fälligen und
   hinfälligen; beendete werden nach 24 Monaten gelöscht. Noch ist keine Prozessart definiert, ausser dem Beispielprozess
@@ -79,16 +79,17 @@ auch bei Superusern.
 | Meldung nicht gepinnter Einsätze erhalten (`receive_unpinned_jobs`) | tägliche Mail |
 | Meldung inkonsistenter Abos erhalten (`receive_inconsistent_subscriptions`) | tägliche Mail |
 | Meldung unbezahlter Anteilscheine erhalten (`receive_unpaid_shares`) | wöchentliche Mail |
-| Meldung unbezahlter Rechnungen erhalten (`receive_unpaid_bills`) | wöchentliche Mail |
+| Meldung zu Rechnungen erhalten (`receive_unpaid_bills`) | wöchentliche Mail |
 | Meldung eines fehlenden Geschäftsjahrs erhalten (`receive_missing_business_year`) | wöchentliche Mail |
 | Meldung zur Besetzung der Ernteverteilung erhalten (`receive_distribution_staffing`) | monatliche Mail |
 | Aufgabenläufe ansehen (`view_jobrun`) | Protokoll der wiederkehrenden Aufgaben |
 | Aufgaben starten (`run_jobs`) | «Jetzt ausführen» und «Vorschau», zusätzlich zu `view_jobrun` |
 | Fehlermeldungen der Aufgaben erhalten (`receive_job_failures`) | Mail bei fehlgeschlagener Aufgabe |
 
-Die Links in den Mails zu nicht gepinnten Einsätzen, Abos, Anteilscheinen und Rechnungen führen in die Datenverwaltung und
-brauchen das Recht, den jeweiligen Eintrag anzusehen; jener zum fehlenden Geschäftsjahr das Recht, Geschäftsjahre
-hinzuzufügen.
+Die Links in den Mails zu nicht gepinnten Einsätzen, Abos, Anteilscheinen und unbezahlten Rechnungen führen in die
+Datenverwaltung und brauchen das Recht, den jeweiligen Eintrag anzusehen; jener zum fehlenden Geschäftsjahr das Recht,
+Geschäftsjahre hinzuzufügen; jene zu anstehenden, unveröffentlichten und nicht angekündigten Rechnungen das Recht für die
+Buchhaltung (`is_book_keeper`).
 
 Die übrigen Seiten verwenden die bestehenden Rechte von juntagrico.
 

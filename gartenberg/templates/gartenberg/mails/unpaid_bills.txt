@@ -1,9 +1,0 @@
-{% extends "juntagrico/mails/admin/base.txt" %}
-
-{% block message %}
-{% if bills|length == 1 %}Diese Rechnung ist{% else %}Diese {{ bills|length }} Rechnungen sind{% endif %} seit mindestens {{ days }} Tagen unbezahlt, offen sind insgesamt CHF {{ total_open|floatformat:"2u" }}:
-{% for bill in bills %}
-- Nr. {{ bill.pk }}, {{ bill.member.get_name }}, {{ bill.bill_date|date:"d.m.Y" }}, Geschäftsjahr {{ bill.business_year }}
-  Betrag CHF {{ bill.amount|floatformat:"2u" }}, offen CHF {{ bill.amount_open|floatformat:"2u" }}
-  {{ server_url }}{% url 'admin:juntagrico_billing_bill_change' bill.pk %}
-{% endfor %}{% endblock %}

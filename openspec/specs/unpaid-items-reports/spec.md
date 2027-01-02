@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Die für Finanzen und Mitglieder zuständigen Personen sehen wöchentlich, welche Anteilscheine und Rechnungen seit längerem unbezahlt sind, ohne selbst danach suchen zu müssen.
+Die für Finanzen und Mitglieder zuständigen Personen sehen wöchentlich, welche Anteilscheine und Rechnungen seit längerem unbezahlt sind und welche Rechnungen noch zu erstellen, zu veröffentlichen oder per Mail anzukündigen sind, ohne selbst danach suchen zu müssen.
 
 ## Requirements
 

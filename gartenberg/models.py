@@ -220,7 +220,7 @@ class JobRun(models.Model):
             ('receive_unpinned_jobs', 'Meldung nicht gepinnter Einsätze erhalten'),
             ('receive_inconsistent_subscriptions', 'Meldung inkonsistenter Abos erhalten'),
             ('receive_unpaid_shares', 'Meldung unbezahlter Anteilscheine erhalten'),
-            ('receive_unpaid_bills', 'Meldung unbezahlter Rechnungen erhalten'),
+            ('receive_unpaid_bills', 'Meldung zu Rechnungen erhalten'),
             ('receive_missing_business_year', 'Meldung eines fehlenden Geschäftsjahrs erhalten'),
             ('receive_distribution_staffing', 'Meldung zur Besetzung der Ernteverteilung erhalten'),
         ]

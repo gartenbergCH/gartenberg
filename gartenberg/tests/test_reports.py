@@ -5,6 +5,7 @@ from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from juntagrico.entity.member import SubscriptionMembership
 from juntagrico.entity.share import Share
+from juntagrico.entity.subs import Subscription
 from juntagrico_billing.models.bill import Bill, BusinessYear
 
 from gartenberg.jobs import registry
@@ -26,14 +27,18 @@ REPORTS = {
 
 class AllReportsTest(ReportTestBase):
     def add_cases(self):
-        """Je Meldung ein Fall, alle zu Anna. Das Geschäftsjahr endet gestern, damit das laufende fehlt."""
+        """Je Meldung ein Fall, bei den Rechnungen je Punkt, alle zu Anna. Das Geschäftsjahr endet gestern, damit das
+        laufende fehlt."""
         long_ago = self.days(-60)
         self.assignment(self.days(5))  # Ersteinschreibung und nicht gepinnt
         self.join(self.anna, long_ago)
+        Subscription.objects.update(primary_member=self.anna)  # sonst steht keine Rechnung an
         SubscriptionMembership.objects.update(join_date=None)
         Share.objects.create(member=self.anna, creation_date=long_ago)
         year = BusinessYear.objects.create(name='A', start_date=long_ago, end_date=self.days(-1))
-        Bill.objects.create(business_year=year, member=self.anna, bill_date=long_ago, booking_date=long_ago, published=True)
+        for published in (True, False):
+            Bill.objects.create(
+                business_year=year, member=self.anna, bill_date=long_ago, booking_date=long_ago, published=published)
         next_month = (self.today.replace(day=1) + datetime.timedelta(days=32)).replace(day=15)
         self.job(next_month, job_type=self.tour, pinned=True)
 
@@ -101,6 +106,9 @@ class AllReportsTest(ReportTestBase):
                 self.assertRegex(run.log, r'\d\d:\d\d:\d\d \D+ \d+')
                 for text in ('Anna', 'Rita', 'Test', '@'):
                     self.assertNotIn(text, run.log + run.result)
+                if name == 'unpaid-bills':
+                    self.assertIn(
+                        'Rechnungen: 1 anstehend, 1 unveröffentlicht, 1 nicht angekündigt, 1 unbezahlt.', run.result)
 
     def test_keine_vorschau(self):
         self.assertFalse(any(registry.jobs[name].has_preview for name in REPORTS))
