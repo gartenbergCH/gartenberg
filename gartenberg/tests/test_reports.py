@@ -19,19 +19,20 @@ REPORTS = {
     'inconsistent-subscriptions': 'receive_inconsistent_subscriptions',
     'unpaid-shares': 'receive_unpaid_shares',
     'unpaid-bills': 'receive_unpaid_bills',
+    'missing-business-year': 'receive_missing_business_year',
     'distribution-staffing': 'receive_distribution_staffing',
 }
 
 
 class AllReportsTest(ReportTestBase):
     def add_cases(self):
-        """Je Meldung ein Fall, alle zu Anna."""
+        """Je Meldung ein Fall, alle zu Anna. Das Geschäftsjahr endet gestern, damit das laufende fehlt."""
         long_ago = self.days(-60)
         self.assignment(self.days(5))  # Ersteinschreibung und nicht gepinnt
         self.join(self.anna, long_ago)
         SubscriptionMembership.objects.update(join_date=None)
         Share.objects.create(member=self.anna, creation_date=long_ago)
-        year = BusinessYear.objects.create(name='A', start_date=long_ago, end_date=self.today)
+        year = BusinessYear.objects.create(name='A', start_date=long_ago, end_date=self.days(-1))
         Bill.objects.create(business_year=year, member=self.anna, bill_date=long_ago, booking_date=long_ago, published=True)
         next_month = (self.today.replace(day=1) + datetime.timedelta(days=32)).replace(day=15)
         self.job(next_month, job_type=self.tour, pinned=True)
@@ -81,6 +82,7 @@ class AllReportsTest(ReportTestBase):
                 self.assertEqual(self.recipients(name)[1], ['emil'])
 
     def test_ohne_anlass(self):
+        BusinessYear.objects.create(name='A', start_date=self.today, end_date=self.today)
         for name, codename in REPORTS.items():
             self.assign(self.anna, codename)
             with self.subTest(name=name):

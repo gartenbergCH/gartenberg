@@ -1,0 +1,8 @@
+{% extends "juntagrico/mails/admin/base.txt" %}
+
+{% block message %}
+Das laufende Geschäftsjahr vom {{ start|date:"d.m.Y" }} bis {{ end|date:"d.m.Y" }} ist noch nicht angelegt. Ohne dieses lassen sich keine Rechnungen dafür erstellen.
+
+Geschäftsjahr anlegen:
+{{ server_url }}{% url 'admin:juntagrico_billing_businessyear_add' %}
+{% endblock %}
