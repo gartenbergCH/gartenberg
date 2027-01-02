@@ -245,7 +245,7 @@ Eine Meldung mit eigener Berechtigung SHALL an jedes aktive Mitglied gehen, dem 
 - **THEN** erhält nur dieser eine Mail
 
 #### Scenario: Berechtigung einer anderen Meldung
-- **GIVEN** Carla ist nur die Meldung unbezahlter Rechnungen zugewiesen
+- **GIVEN** Carla ist nur die Meldung zu Rechnungen zugewiesen
 - **WHEN** es unbezahlte Anteilscheine und unbezahlte Rechnungen zu melden gibt
 - **THEN** erhält sie nur die Mail zu den Rechnungen
 
